@@ -245,12 +245,46 @@ describe('splitDesktopScan', () => {
       image('Artist/Other/folder.jpg', 3000, 3000),
     ]
 
-    const [batch] = splitDesktopScan(scan(files), { budgetBytes: 5000 })
+    const [batch] = splitDesktopScan(scan(files), { budgetBytes: 8000 })
 
     expect(attachedPaths(batch)).toEqual([
       'Artist/Album1/cover.jpg',
       'Artist/Other/folder.jpg',
     ])
+  })
+
+  it('treats mixed disc and side folders as separate releases when shrinking', () => {
+    const files = [
+      audio('Box/CD1/01.flac'),
+      image('Box/CD1/cover.jpg', 3000, 3000),
+      image('Box/CD1/back.jpg', 3000, 3000),
+      audio('Box/Side A/01.flac'),
+      image('Box/Side A/cover.jpg', 3000, 3000),
+    ]
+
+    const [batch] = splitDesktopScan(scan(files), { budgetBytes: 8000 })
+
+    expect(attachedPaths(batch)).toEqual([
+      'Box/CD1/cover.jpg',
+      'Box/Side A/cover.jpg',
+    ])
+  })
+
+  it('drops the largest covers when a release still exceeds the budget', () => {
+    const files = [
+      audio('Artist/Album1/01.flac'),
+      image('Artist/Album1/cover.jpg', 4000, 4000),
+      audio('Artist/Other/01.flac'),
+      image('Artist/Other/cover.jpg', 3000, 3000),
+    ]
+
+    const batches = splitDesktopScan(scan(files), { budgetBytes: 5000 })
+
+    expect(batches).toHaveLength(1)
+    expect(attachedPaths(batches[0])).toEqual(['Artist/Other/cover.jpg'])
+    expect(
+      new TextEncoder().encode(JSON.stringify(batches[0])).length,
+    ).toBeLessThanOrEqual(5000)
   })
 
   it('sends diagnostics and ignored files only with the first batch', () => {

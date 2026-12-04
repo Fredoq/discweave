@@ -36,7 +36,8 @@ Files of one release, including its disc and side folders (recognized by the
 collection's active disc-folder templates), stay in one request
 so release grouping matches a single submission. A single release that is still
 too large keeps only the bytes of the cover selected from each release folder;
-its other images stay as paths. Diagnostics and the ignored file count travel
+its other images stay as paths. If it still does not fit, the largest
+remaining cover bytes are dropped until it does. Diagnostics and the ignored file count travel
 with the first request.
 
 ## Request Contract

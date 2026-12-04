@@ -41,6 +41,11 @@ export type DesktopScanSplitOptions = {
 
 const utf8 = new TextEncoder()
 
+type FolderKinds = {
+  isDisc: (name: string) => boolean
+  isSide: (name: string) => boolean
+}
+
 type ReleaseUnit = {
   /** Lowercase relative folder that is the release root of the unit. */
   root: string
@@ -76,13 +81,15 @@ export function splitDesktopScan(
   const batches: number[][] = []
   let current: number[] = []
   let currentSize = fixedSize
-  const isDiscLike = discFolderMatcher(options.discTemplates ?? [])
+  const kinds = folderKinds(options.discTemplates ?? [])
+  const isDiscLike = (name: string) => kinds.isDisc(name) || kinds.isSide(name)
   for (const unit of releaseUnits(files, isDiscLike)) {
     if (fixedSize + unitSize(unit, fileSizes) > budgetBytes) {
-      keepOnlyReleaseCovers(files, unit, isDiscLike)
+      keepOnlyReleaseCovers(files, unit, kinds)
       for (const index of unit.indexes) {
         fileSizes[index] = jsonByteLength(files[index])
       }
+      dropCoversUntilFits(files, unit, fileSizes, budgetBytes - fixedSize)
     }
 
     const size = unitSize(unit, fileSizes)
@@ -121,9 +128,9 @@ function unitSize(unit: ReleaseUnit, fileSizes: number[]) {
 function keepOnlyReleaseCovers(
   files: DesktopFolderScanFileRequest[],
   unit: ReleaseUnit,
-  isDiscLike: (name: string) => boolean,
+  kinds: FolderKinds,
 ) {
-  const roots = unitReleaseRoots(files, unit, isDiscLike)
+  const roots = unitReleaseRoots(files, unit, kinds)
   const imagesByRoot = new Map<string, number[]>()
   for (const index of unit.indexes) {
     const folder = folderKey(files[index].relativePath)
@@ -145,12 +152,35 @@ function keepOnlyReleaseCovers(
   }
 }
 
-// Mirrors the backend release roots: an audio folder, or its parent when every
-// audio subfolder of that parent is a disc or side folder (up to two levels).
+// Last resort for a release that is still too large: drop the largest
+// remaining cover bytes until it fits. Those covers stay as paths.
+function dropCoversUntilFits(
+  files: DesktopFolderScanFileRequest[],
+  unit: ReleaseUnit,
+  fileSizes: number[],
+  budgetBytes: number,
+) {
+  const withCovers = unit.indexes
+    .filter((index) => files[index].coverArtifact !== null)
+    .sort((left, right) => fileSizes[right] - fileSizes[left])
+  for (const index of withCovers) {
+    if (unitSize(unit, fileSizes) <= budgetBytes) {
+      return
+    }
+
+    files[index] = { ...files[index], coverArtifact: null }
+    fileSizes[index] = jsonByteLength(files[index])
+  }
+}
+
+// Mirrors the backend release roots: an audio folder; a disc folder's parent
+// when all its audio subfolders are disc folders; a side folder's parent when
+// all are side folders; and for a side folder inside a disc folder, the disc
+// folder or, when all its siblings are disc folders, their parent.
 function unitReleaseRoots(
   files: DesktopFolderScanFileRequest[],
   unit: ReleaseUnit,
-  isDiscLike: (name: string) => boolean,
+  kinds: FolderKinds,
 ) {
   const audioFolders = unit.indexes
     .filter((index) => isAudio(files[index]))
@@ -167,26 +197,32 @@ function unitReleaseRoots(
     })
   }
 
-  const onlyDiscChildren = (folder: string) =>
-    [...(audioChildren.get(folder) ?? [])].every(isDiscLike)
+  const onlyChildren = (folder: string, matches: (name: string) => boolean) =>
+    [...(audioChildren.get(folder) ?? [])].every(matches)
+  const parentOf = (folder: string) => folder.split('/').slice(0, -1).join('/')
+  const nameOf = (folder: string) => folder.split('/').at(-1) ?? ''
+  const canClimb = (folder: string) => folder !== unit.root && folder.length > 0
   return new Set(
     audioFolders.map((folder) => {
-      let root = folder
-      for (let level = 0; level < releaseRootLevelsAboveAudio; level++) {
-        const parent = root.split('/').slice(0, -1).join('/')
-        const name = root.split('/').at(-1) ?? ''
-        if (
-          root === unit.root ||
-          !isDiscLike(name) ||
-          !onlyDiscChildren(parent)
-        ) {
-          break
-        }
-
-        root = parent
+      if (!canClimb(folder)) {
+        return folder
       }
 
-      return root
+      const parent = parentOf(folder)
+      if (!kinds.isSide(nameOf(folder))) {
+        return kinds.isDisc(nameOf(folder)) &&
+          onlyChildren(parent, kinds.isDisc)
+          ? parent
+          : folder
+      }
+
+      if (canClimb(parent) && kinds.isDisc(nameOf(parent))) {
+        return onlyChildren(parentOf(parent), kinds.isDisc)
+          ? parentOf(parent)
+          : parent
+      }
+
+      return onlyChildren(parent, kinds.isSide) ? parent : folder
     }),
   )
 }
@@ -391,12 +427,14 @@ function folderNode(name: string): FolderNode {
   return { name, fileIndexes: [], children: new Map(), hasAudio: false }
 }
 
-function discFolderMatcher(templates: string[]) {
+function folderKinds(templates: string[]): FolderKinds {
   const patterns = templates.flatMap(compileDiscTemplate)
-  return (name: string) =>
-    sideFolderPattern.test(name) ||
-    discFolderPattern.test(name) ||
-    patterns.some((pattern) => pattern.test(name.trim()))
+  return {
+    isDisc: (name) =>
+      discFolderPattern.test(name) ||
+      patterns.some((pattern) => pattern.test(name.trim())),
+    isSide: (name) => sideFolderPattern.test(name),
+  }
 }
 
 // Mirrors the backend import template matching closely enough to recognize
