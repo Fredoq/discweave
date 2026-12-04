@@ -57,6 +57,18 @@ export function DiscoverSettings({
     setConsented(saved?.consented ?? false)
   }
 
+  // Consent covers one destination: a different custom endpoint must be
+  // approved again before it can receive metadata.
+  function changeBaseUrl(next: string) {
+    setBaseUrl(next)
+    const savedUrl = status?.providers.custom.baseUrl ?? ''
+    if (sameEndpoint(next, savedUrl)) {
+      setConsented(status?.providers.custom.consented ?? false)
+    } else {
+      setConsented(false)
+    }
+  }
+
   async function perform(action: 'save' | 'remove' | 'test') {
     if (!bridge || busy.current) return
     busy.current = true
@@ -149,7 +161,7 @@ export function DiscoverSettings({
                 provider={provider}
                 onProviderChange={(next) => selectProvider(next, status)}
                 baseUrl={baseUrl}
-                onBaseUrlChange={setBaseUrl}
+                onBaseUrlChange={changeBaseUrl}
                 model={model}
                 onModelChange={setModel}
                 apiKey={apiKey}
@@ -282,4 +294,9 @@ function DiscoverSettingsHeader({
       </div>
     </header>
   )
+}
+
+function sameEndpoint(value: string, saved: string) {
+  const trim = (url: string) => url.trim().replace(/\/$/, '')
+  return Boolean(saved) && trim(value) === trim(saved)
 }

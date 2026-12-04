@@ -262,4 +262,34 @@ describe('Recommendation settings', () => {
       baseUrl: 'http://localhost:11434/v1',
     })
   })
+
+  it('requires fresh consent when the custom endpoint URL changes', async () => {
+    const saved = testDiscoverStatus()
+    installDiscoverBridge({
+      status: vi.fn().mockResolvedValue({
+        ...saved,
+        providers: {
+          ...saved.providers,
+          custom: {
+            configured: true,
+            model: 'llama3.2',
+            consented: true,
+            baseUrl: 'https://llm.example.com/v1',
+          },
+        },
+      }),
+    })
+    const user = userEvent.setup()
+    render(<DiscoverSettings />)
+    const providerSelect = await screen.findByRole('combobox', {
+      name: 'Provider',
+    })
+    await waitFor(() => expect(providerSelect).toBeEnabled())
+    await user.selectOptions(providerSelect, 'custom')
+    expect(screen.getByRole('checkbox')).toBeChecked()
+    const url = screen.getByLabelText('Endpoint URL')
+    await user.clear(url)
+    await user.type(url, 'https://other.example.com/v1')
+    expect(screen.getByRole('checkbox')).not.toBeChecked()
+  })
 })
