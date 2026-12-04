@@ -346,11 +346,11 @@ function discFolderMatcher(templates: string[]) {
 // Mirrors the backend import template matching closely enough to recognize
 // disc folders; templates without a {disc} token never name disc folders.
 function compileDiscTemplate(template: string): RegExp[] {
-  if (!template.includes(discToken) || /\{[^}]*$/.test(template)) {
+  const parts = template.includes(discToken) ? templateParts(template) : null
+  if (!parts) {
     return []
   }
 
-  const parts = template.split(/(\{[^}]*\})/)
   let expression = String.raw`^\s*`
   for (const [index, part] of parts.entries()) {
     if (part.startsWith('{')) {
@@ -366,6 +366,33 @@ function compileDiscTemplate(template: string): RegExp[] {
   }
 
   return [new RegExp(expression + String.raw`\s*$`, 'i')]
+}
+
+// Splits a template into literal text and {token} parts; null when a token
+// is not closed.
+function templateParts(template: string) {
+  const parts: string[] = []
+  let rest = template
+  while (rest.length > 0) {
+    const open = rest.indexOf('{')
+    if (open < 0) {
+      parts.push(rest)
+      break
+    }
+
+    const close = rest.indexOf('}', open)
+    if (close < 0) {
+      return null
+    }
+
+    if (open > 0) {
+      parts.push(rest.slice(0, open))
+    }
+    parts.push(rest.slice(open, close + 1))
+    rest = rest.slice(close + 1)
+  }
+
+  return parts
 }
 
 function literalExpression(text: string, beforeDiscToken: boolean) {
