@@ -1,7 +1,7 @@
 // @vitest-environment node
 const { EventEmitter } = require('node:events')
 const { createDiscoverBroker } = require('./discover-broker.cjs')
-const { createDiscoverOpenAI } = require('./discover-openai.cjs')
+const { createDiscoverProvider } = require('./discover-provider.cjs')
 
 const ratedProfile = {
   profileToken: 'local-token',
@@ -11,14 +11,10 @@ const ratedProfile = {
 function fixture() {
   const fetchImpl = vi.fn().mockImplementation(async (url) =>
     Response.json(
-      url.endsWith('/responses')
+      url.endsWith('/chat/completions')
         ? {
-            status: 'completed',
-            output: [
-              {
-                type: 'message',
-                content: [{ type: 'output_text', text: '{"leads":[]}' }],
-              },
+            choices: [
+              { finish_reason: 'stop', message: { content: '{"leads":[]}' } },
             ],
           }
         : { id: 'gpt-6-luna' },
@@ -32,13 +28,14 @@ function fixture() {
   })
   const vault = {
     credentials: vi.fn().mockResolvedValue({
+      provider: 'openai',
       apiKey: 'test-private-key',
       model: 'gpt-6-luna',
       consented: true,
     }),
   }
   const sender = new EventEmitter()
-  const provider = createDiscoverOpenAI({ fetchImpl })
+  const provider = createDiscoverProvider({ fetchImpl })
   const broker = createDiscoverBroker({ vault, provider, backend })
   return { fetchImpl, backend, sender, broker }
 }
@@ -49,7 +46,7 @@ async function expectSixRemainingConnections(broker, sender, fetchImpl) {
   expect(fetchImpl).toHaveBeenCalledTimes(6)
 }
 
-describe('Discover quota accounting at the OpenAI HTTP boundary', () => {
+describe('Discover quota accounting at the AI provider HTTP boundary', () => {
   it.each([
     [
       'unconfigured Discogs',

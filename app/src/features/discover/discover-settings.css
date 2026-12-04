@@ -108,7 +108,8 @@
   font-size: 13px;
 }
 
-.discover-settings-storage {
+.discover-settings-storage,
+.discover-settings-hint {
   color: var(--color-muted);
 }
 

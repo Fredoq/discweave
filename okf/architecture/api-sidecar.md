@@ -3,7 +3,7 @@ type: Architecture Decision
 title: API Sidecar
 description: The Electron desktop app owns a local ASP.NET Core API sidecar lifecycle.
 tags: [architecture, api, electron, aspnetcore, sidecar]
-timestamp: 2026-06-27T00:00:00Z
+timestamp: 2026-12-04T00:00:00Z
 ---
 
 # API Sidecar
@@ -48,8 +48,8 @@ service by default.
 
 ## Optional Discover Broker
 
-The separate Discover recommendation workflow keeps OpenAI credentials and
-provider requests in Electron, not the renderer or API settings. A narrow
+The separate Discover recommendation workflow keeps AI provider credentials
+and provider requests in Electron, not the renderer or API settings. A narrow
 trusted-frame bridge performs a bounded profile → untrusted leads → verified
 release pipeline. The API owns collection-scoped profile snapshots, catalog
 resolution, eligibility/history, and import validation; a provider response

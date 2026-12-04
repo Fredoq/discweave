@@ -1,3 +1,4 @@
+import type { AiProvider } from '../discover/discoverTypes'
 export type PlaylistSuggestion = {
   trackId: string
   title: string
@@ -15,7 +16,12 @@ export type PlaylistSuggestionResult = {
   shortlisted: number
 }
 
-export type PlaylistSuggestionStatus = { configured: boolean; model: string }
+export type PlaylistSuggestionStatus = {
+  configured: boolean
+  model: string
+  provider?: AiProvider
+  baseUrl?: string
+}
 
 export type PlaylistSuggestionsBridge = {
   status: () => Promise<PlaylistSuggestionStatus>

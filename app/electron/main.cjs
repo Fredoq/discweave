@@ -38,7 +38,7 @@ const { createImportScanAccess } = require('./import-scan-access.cjs')
 const { createFolderWatch } = require('./folder-watch.cjs')
 const { scanFolder } = require('./scanner.cjs')
 const { createDiscoverVault } = require('./discover-vault.cjs')
-const { createDiscoverOpenAI } = require('./discover-openai.cjs')
+const { createDiscoverProvider } = require('./discover-provider.cjs')
 const { createDiscoverBroker } = require('./discover-broker.cjs')
 const { registerDiscoverIpc } = require('./discover-ipc.cjs')
 const {
@@ -48,8 +48,8 @@ const {
   createPlaylistSuggestionBroker,
 } = require('./playlist-suggestion-broker.cjs')
 const {
-  createPlaylistSuggestionOpenAI,
-} = require('./playlist-suggestion-openai.cjs')
+  createPlaylistSuggestionProvider,
+} = require('./playlist-suggestion-provider.cjs')
 const {
   createPlaylistSuggestionCatalog,
 } = require('./playlist-suggestion-catalog.cjs')
@@ -113,7 +113,7 @@ app.whenReady().then(async () => {
       safeStorage,
       storePath: path.join(app.getPath('userData'), 'discover-credentials.enc'),
     }),
-    provider: createDiscoverOpenAI({}),
+    provider: createDiscoverProvider({}),
     backend: fetchDiscoverBackend,
   })
   registerDiscoverIpc({
@@ -129,7 +129,7 @@ app.whenReady().then(async () => {
     ipcMain,
     broker: createPlaylistSuggestionBroker({
       discoverBroker,
-      provider: createPlaylistSuggestionOpenAI({}),
+      provider: createPlaylistSuggestionProvider({}),
       loadCatalog: loadPlaylistSuggestionCatalogForSender,
     }),
     trustedOrigin: () => discoverOrigin,

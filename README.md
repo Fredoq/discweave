@@ -55,7 +55,8 @@ may differ from the latest release._
 - **Take your catalog with you.** Export collection data in human-readable
   formats.
 - **Explore beyond your collection.** Optional Discover recommendations use
-  your ratings and your own OpenAI API key. Suggestions are checked against
+  your ratings and your own AI provider account (OpenAI, OpenRouter, or any
+  OpenAI-compatible endpoint). Suggestions are checked against
   catalog providers and reviewed before anything is added to Wanted.
 
 ## Optional integrations
@@ -78,8 +79,11 @@ Discogs identifiers.
 
 ### AI Discover: recommendations from your collection
 
-In the desktop app, open **Discover → Recommendation settings** to configure
-**your own OpenAI API key** and consent to metadata sharing. Configure Discogs
+In the desktop app, open **Discover → Recommendation settings** to choose an
+AI provider, enter **your own API key** and consent to metadata sharing.
+Supported providers are **OpenAI**, **OpenRouter** and a **custom
+OpenAI-compatible endpoint** (for example Groq, DeepSeek, Ollama or LM Studio).
+Each provider keeps its own key and consent. Configure Discogs
 as well: Discover checks AI-generated release suggestions against Discogs
 before showing them.
 
@@ -90,7 +94,7 @@ releases outside your collection. You can inspect a suggestion, mark it
 
 This is metadata-based discovery, not audio analysis or an AI tag editor.
 With your consent, requests include selected artist/title/rating metadata and
-exclusion hints, not audio files, local paths, or private notes. OpenAI API usage
+exclusion hints, not audio files, local paths, or private notes. AI API usage
 is billed by the provider; it is not included with DiscWeave. See the
 [Discover guide](okf/product/discover.md) for data handling and request limits.
 
@@ -151,7 +155,7 @@ Some metadata will need your judgment.
   before retrying. See the [local-file workflow](okf/product/local-first-desktop.md).
 - **Optional online services:** metadata lookup and discovery contact external
   providers. Discover asks for consent before sending selected rating metadata
-  to OpenAI; it does not send your audio files. Your API use may incur provider
+  to the AI provider you choose; it does not send your audio files. Your API use may incur provider
   charges. See [Discover privacy and limits](okf/product/discover.md).
 
 ## Help shape DiscWeave

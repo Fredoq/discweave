@@ -41,6 +41,7 @@ describe('Recommendation settings', () => {
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Save settings' }))
     expect(bridge.save).toHaveBeenCalledWith({
+      provider: 'openai',
       apiKey: 'test-secret-not-real',
       model: 'gpt-6-luna',
       consented: true,
@@ -78,8 +79,8 @@ describe('Recommendation settings', () => {
       expect(screen.getByRole('button', { name: 'Remove key' })).toBeEnabled(),
     )
     await user.click(screen.getByRole('button', { name: 'Remove key' }))
-    expect(bridge.remove).toHaveBeenCalledTimes(1)
-    expect(await screen.findByText('OpenAI key removed.')).toBeVisible()
+    expect(bridge.remove).toHaveBeenCalledWith({ provider: 'openai' })
+    expect(await screen.findByText('OpenAI connection removed.')).toBeVisible()
     expect(
       screen.getByRole('button', { name: 'Test connection' }),
     ).toBeDisabled()
@@ -119,6 +120,7 @@ describe('Recommendation settings', () => {
     await user.click(screen.getByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Save settings' }))
     expect(bridge.save).toHaveBeenCalledWith({
+      provider: 'openai',
       apiKey: '',
       model: 'gpt-6-luna',
       consented: false,
@@ -171,7 +173,7 @@ describe('Recommendation settings', () => {
     render(<DiscoverSettings />)
     expect(await screen.findByText('Key configured')).toBeVisible()
     expect(
-      screen.getByRole('region', { name: 'OpenAI connection' }),
+      screen.getByRole('region', { name: 'Provider connection' }),
     ).toBeVisible()
     expect(
       screen.getByRole('region', { name: 'Data sharing and consent' }),
@@ -179,10 +181,10 @@ describe('Recommendation settings', () => {
     expect(screen.getByLabelText('Provider: OpenAI')).toHaveTextContent(
       'OpenAI',
     )
-    expect(
-      screen.queryByRole('textbox', { name: 'Provider' }),
-    ).not.toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Model' })).toBeEnabled()
+    expect(screen.getByRole('combobox', { name: 'Provider' })).toHaveValue(
+      'openai',
+    )
+    expect(screen.getByRole('textbox', { name: 'Model' })).toBeEnabled()
     expect(screen.getByLabelText('API key')).toHaveAttribute('type', 'password')
     await user.click(screen.getByText('Request limits and connection checks'))
     expect(
@@ -191,5 +193,73 @@ describe('Recommendation settings', () => {
     expect(
       screen.getByText(/Test connection checks model access/),
     ).toHaveTextContent('does not generate recommendations')
+  })
+
+  it('switches to OpenRouter with its own key, model and consent wording', async () => {
+    const bridge = installDiscoverBridge()
+    const user = userEvent.setup()
+    render(<DiscoverSettings />)
+    const providerSelect = await screen.findByRole('combobox', {
+      name: 'Provider',
+    })
+    await waitFor(() => expect(providerSelect).toBeEnabled())
+    await user.selectOptions(providerSelect, 'openrouter')
+    expect(screen.getByRole('textbox', { name: 'Model' })).toHaveValue(
+      'openai/gpt-6-luna',
+    )
+    const consent = screen.getByRole('checkbox', {
+      name: 'I allow Discover to send this metadata to OpenRouter when I generate recommendations.',
+    })
+    expect(consent).not.toBeChecked()
+    expect(screen.getByText(/OpenRouter bills actual usage/)).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Test connection' }),
+    ).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Save settings' })).toBeDisabled()
+    expect(
+      screen.getByText(/Saving makes OpenRouter the provider/),
+    ).toBeVisible()
+    await user.type(screen.getByLabelText('API key'), 'sk-or-not-real')
+    await user.click(consent)
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(bridge.save).toHaveBeenCalledWith({
+      provider: 'openrouter',
+      apiKey: 'sk-or-not-real',
+      model: 'openai/gpt-6-luna',
+      consented: true,
+    })
+  })
+
+  it('configures a keyless custom OpenAI-compatible endpoint named by its host', async () => {
+    const bridge = installDiscoverBridge()
+    const user = userEvent.setup()
+    render(<DiscoverSettings />)
+    const providerSelect = await screen.findByRole('combobox', {
+      name: 'Provider',
+    })
+    await waitFor(() => expect(providerSelect).toBeEnabled())
+    await user.selectOptions(providerSelect, 'custom')
+    await user.type(
+      screen.getByLabelText('Endpoint URL'),
+      'http://localhost:11434/v1',
+    )
+    await user.type(screen.getByRole('textbox', { name: 'Model' }), 'llama3.2')
+    expect(screen.getByLabelText('API key')).toHaveAttribute(
+      'placeholder',
+      'Optional for local servers',
+    )
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: 'I allow Discover to send this metadata to localhost:11434 when I generate recommendations.',
+      }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(bridge.save).toHaveBeenCalledWith({
+      provider: 'custom',
+      apiKey: '',
+      model: 'llama3.2',
+      consented: true,
+      baseUrl: 'http://localhost:11434/v1',
+    })
   })
 })

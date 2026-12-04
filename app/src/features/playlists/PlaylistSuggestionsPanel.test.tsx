@@ -296,7 +296,7 @@ describe('PlaylistSuggestionsPanel', () => {
       />,
     )
     expect(
-      await screen.findByText(/Configure your OpenAI API key in Settings/),
+      await screen.findByText(/Configure an AI provider in Settings/),
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Generate suggestions' }),

@@ -1,9 +1,17 @@
 // @vitest-environment node
 const {
-  createDiscoverOpenAI,
+  createDiscoverProvider,
   minimizedExamples,
-} = require('./discover-openai.cjs')
-const credentials = { apiKey: 'test-private-key', model: 'gpt-6-luna' }
+} = require('./discover-provider.cjs')
+const credentials = {
+  provider: 'openai',
+  apiKey: 'test-private-key',
+  model: 'gpt-6-luna',
+}
+const requestBody = (fetchImpl, call = 0) =>
+  JSON.parse(fetchImpl.mock.calls[call][1].body)
+const requestInput = (fetchImpl, call = 0) =>
+  JSON.parse(requestBody(fetchImpl, call).messages[1].content)
 const profile = {
   profileToken: 'private-capability',
   examples: [
@@ -18,33 +26,37 @@ const profile = {
   ],
   collectionId: 'private-collection',
 }
-const result = (leads = [{ artist: 'Other', title: 'Album' }]) => ({
-  status: 'completed',
-  output: [
+const result = (
+  leads = [{ artist: 'Other', title: 'Album' }],
+  finishReason = 'stop',
+) => ({
+  choices: [
     {
-      type: 'message',
-      content: [{ type: 'output_text', text: JSON.stringify({ leads }) }],
+      finish_reason: finishReason,
+      message: { role: 'assistant', content: JSON.stringify({ leads }) },
     },
   ],
 })
 
-describe('Discover OpenAI transport', () => {
+describe('Discover AI provider transport', () => {
   it('sends only minimized metadata with structured output, bounded tokens and no response storage', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(Response.json(result()))
-    const provider = createDiscoverOpenAI({ fetchImpl })
+    const provider = createDiscoverProvider({ fetchImpl })
     const signal = new AbortController().signal
     expect(
       await provider.generate(credentials, profile, 'familiar', signal),
     ).toEqual([{ artist: 'Other', title: 'Album' }])
     const [url, options] = fetchImpl.mock.calls[0]
-    expect(url).toBe('https://api.openai.com/v1/responses')
+    expect(url).toBe('https://api.openai.com/v1/chat/completions')
     expect(options.redirect).toBe('error')
     expect(options.signal).toBe(signal)
     expect(options.headers.Authorization).toBe('Bearer test-private-key')
     const body = JSON.parse(options.body)
     expect(body.store).toBe(false)
-    expect(body.max_output_tokens).toBe(2000)
-    expect(body.text.format.strict).toBe(true)
+    expect(body.max_completion_tokens).toBe(2000)
+    expect(body.reasoning_effort).toBe('low')
+    expect(body.response_format.type).toBe('json_schema')
+    expect(body.response_format.json_schema.strict).toBe(true)
     for (const secret of [
       'private-capability',
       'private-collection',
@@ -53,7 +65,7 @@ describe('Discover OpenAI transport', () => {
       'test-private-key',
     ])
       expect(options.body).not.toContain(secret)
-    expect(JSON.parse(body.input).examples).toEqual([
+    expect(JSON.parse(body.messages[1].content).examples).toEqual([
       {
         artist: 'Artist',
         title: 'Release',
@@ -67,7 +79,7 @@ describe('Discover OpenAI transport', () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValue(Response.json({ id: credentials.model }))
-    const response = await createDiscoverOpenAI({ fetchImpl }).test(
+    const response = await createDiscoverProvider({ fetchImpl }).test(
       credentials,
       new AbortController().signal,
     )
@@ -84,16 +96,16 @@ describe('Discover OpenAI transport', () => {
         .fn()
         .mockResolvedValue(new Response('private upstream body', { status }))
       await expect(
-        createDiscoverOpenAI({ fetchImpl }).test(credentials),
-      ).rejects.toThrow(/^OpenAI /)
+        createDiscoverProvider({ fetchImpl }).test(credentials),
+      ).rejects.toThrow(/^AI provider /)
     },
   )
   it('rejects incomplete generations instead of accepting partial leads', async () => {
     const fetchImpl = vi
       .fn()
-      .mockResolvedValue(Response.json({ ...result(), status: 'incomplete' }))
+      .mockResolvedValue(Response.json(result(undefined, 'length')))
     await expect(
-      createDiscoverOpenAI({ fetchImpl }).generate(
+      createDiscoverProvider({ fetchImpl }).generate(
         credentials,
         profile,
         'familiar',
@@ -103,13 +115,13 @@ describe('Discover OpenAI transport', () => {
   it('rejects oversized responses', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response('x'.repeat(65537)))
     await expect(
-      createDiscoverOpenAI({ fetchImpl }).test(credentials),
+      createDiscoverProvider({ fetchImpl }).test(credentials),
     ).rejects.toThrow('size limit')
   })
   it('rejects empty profiles before network access', async () => {
     const fetchImpl = vi.fn()
     await expect(
-      createDiscoverOpenAI({ fetchImpl }).generate(
+      createDiscoverProvider({ fetchImpl }).generate(
         credentials,
         { examples: [] },
         'familiar',
@@ -146,7 +158,7 @@ describe('Discover OpenAI transport', () => {
         Response.json(result(Array(21).fill({ artist: 'A', title: 'T' }))),
       )
     await expect(
-      createDiscoverOpenAI({ fetchImpl }).generate(
+      createDiscoverProvider({ fetchImpl }).generate(
         credentials,
         profile,
         'familiar',
@@ -155,7 +167,7 @@ describe('Discover OpenAI transport', () => {
   })
   it('supports unscored contextual discovery without inventing ratings or exposing extra context', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(Response.json(result()))
-    await createDiscoverOpenAI({ fetchImpl }).generate(
+    await createDiscoverProvider({ fetchImpl }).generate(
       credentials,
       {
         examples: [],
@@ -169,7 +181,7 @@ describe('Discover OpenAI transport', () => {
       },
       'familiar',
     )
-    const input = JSON.parse(JSON.parse(fetchImpl.mock.calls[0][1].body).input)
+    const input = requestInput(fetchImpl)
     expect(input.context).toEqual({
       artist: 'Context artist',
       title: 'Context title',
@@ -183,7 +195,7 @@ describe('Discover OpenAI transport', () => {
       .fn()
       .mockRejectedValue(new Error('network unavailable'))
     await expect(
-      createDiscoverOpenAI({ fetchImpl }).generate(
+      createDiscoverProvider({ fetchImpl }).generate(
         credentials,
         profile,
         'familiar',
@@ -192,16 +204,23 @@ describe('Discover OpenAI transport', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
   it('rejects refusals and malformed JSON rather than fabricating releases', async () => {
-    const fetchImpl = vi
-      .fn()
-      .mockResolvedValue(Response.json({ status: 'completed', output: [] }))
+    const fetchImpl = vi.fn().mockResolvedValue(
+      Response.json({
+        choices: [
+          {
+            finish_reason: 'stop',
+            message: { content: null, refusal: 'I cannot help' },
+          },
+        ],
+      }),
+    )
     await expect(
-      createDiscoverOpenAI({ fetchImpl }).generate(
+      createDiscoverProvider({ fetchImpl }).generate(
         credentials,
         profile,
         'familiar',
       ),
-    ).rejects.toThrow('invalid recommendation')
+    ).rejects.toThrow('invalid response')
   })
   it('keeps track examples distinct from release examples', () => {
     expect(
@@ -226,7 +245,7 @@ describe('Discover OpenAI transport', () => {
         ),
       )
     expect(
-      await createDiscoverOpenAI({ fetchImpl }).generate(
+      await createDiscoverProvider({ fetchImpl }).generate(
         credentials,
         profile,
         'familiar',
@@ -245,19 +264,21 @@ describe('Discover OpenAI transport', () => {
       notes: 'private notes',
       path: '/private/history',
     }))
-    await createDiscoverOpenAI({ fetchImpl }).generate(
+    await createDiscoverProvider({ fetchImpl }).generate(
       credentials,
       { ...profile, avoid },
       'familiar',
     )
-    const body = JSON.parse(fetchImpl.mock.calls[0][1].body)
-    const input = JSON.parse(body.input)
+    const body = requestBody(fetchImpl)
+    const input = requestInput(fetchImpl)
     expect(input.avoid).toHaveLength(20)
     expect(input.avoid[0]).toEqual({
       artist: 'a'.repeat(120),
       title: 't'.repeat(120),
     })
-    expect(body.instructions).toContain('Do not suggest releases in avoid')
+    expect(body.messages[0].content).toContain(
+      'Do not suggest releases in avoid',
+    )
     for (const secret of [
       'private-external-id',
       'private-collection-id',
@@ -266,7 +287,7 @@ describe('Discover OpenAI transport', () => {
       'private notes',
       '/private/history',
     ]) {
-      expect(body.input).not.toContain(secret)
+      expect(body.messages[1].content).not.toContain(secret)
     }
   })
   it.each([
@@ -278,14 +299,12 @@ describe('Discover OpenAI transport', () => {
     'ignores malformed avoid hints without failing recommendations',
     async (avoid) => {
       const fetchImpl = vi.fn().mockResolvedValue(Response.json(result()))
-      await createDiscoverOpenAI({ fetchImpl }).generate(
+      await createDiscoverProvider({ fetchImpl }).generate(
         credentials,
         { ...profile, avoid },
         'familiar',
       )
-      expect(
-        JSON.parse(JSON.parse(fetchImpl.mock.calls[0][1].body).input).avoid,
-      ).toEqual([])
+      expect(requestInput(fetchImpl).avoid).toEqual([])
     },
   )
 })

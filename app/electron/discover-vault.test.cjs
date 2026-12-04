@@ -9,6 +9,7 @@ describe('Discover credential storage', () => {
   let storePath
   let safeStorage
   const settings = {
+    provider: 'openai',
     apiKey: 'test-private-key',
     model: DEFAULT_MODEL,
     consented: true,
@@ -32,12 +33,14 @@ describe('Discover credential storage', () => {
   it('stores only encrypted credentials and returns no secret in status', async () => {
     const instance = vault()
     const status = await instance.save(settings)
-    expect(status).toEqual({
+    expect(status).toMatchObject({
+      provider: 'openai',
       configured: true,
       storage: 'secure',
       model: DEFAULT_MODEL,
       consented: true,
     })
+    expect(JSON.stringify(status)).not.toContain(settings.apiKey)
     expect((await fs.readFile(storePath)).toString()).not.toContain(
       settings.apiKey,
     )
@@ -83,12 +86,98 @@ describe('Discover credential storage', () => {
   it.each([
     { apiKey: 'short' },
     { apiKey: 'private\nkey' },
-    { model: 'unbounded-expensive-model' },
+    { model: 'model with spaces' },
+    { model: '' },
     { consented: 'true' },
   ])('rejects malformed or unsupported settings %j', async (patch) => {
     await expect(vault().save({ ...settings, ...patch })).rejects.toThrow(
-      'valid OpenAI key',
+      'valid OpenAI API key',
     )
+  })
+  it('rejects unknown providers', async () => {
+    await expect(
+      vault().save({ ...settings, provider: 'evil' }),
+    ).rejects.toThrow('supported AI provider')
+  })
+  it('keeps a separate key and consent per provider and switches the active one', async () => {
+    const instance = vault()
+    await instance.save(settings)
+    const status = await instance.save({
+      provider: 'openrouter',
+      apiKey: 'sk-or-private-key',
+      model: 'anthropic/claude-sonnet-5.5',
+      consented: false,
+    })
+    expect(status).toMatchObject({
+      provider: 'openrouter',
+      configured: true,
+      consented: false,
+      model: 'anthropic/claude-sonnet-5.5',
+    })
+    expect(status.providers.openai).toMatchObject({
+      configured: true,
+      consented: true,
+    })
+    expect(await vault().credentials()).toEqual({
+      provider: 'openrouter',
+      apiKey: 'sk-or-private-key',
+      model: 'anthropic/claude-sonnet-5.5',
+      consented: false,
+    })
+    await instance.save({ ...settings, apiKey: '' })
+    expect((await instance.credentials()).apiKey).toBe(settings.apiKey)
+    const removed = await instance.remove({ provider: 'openai' })
+    expect(removed.provider).toBe('openrouter')
+    expect(removed.providers.openai.configured).toBe(false)
+    expect((await vault().credentials()).provider).toBe('openrouter')
+  })
+  it('allows keyless custom endpoints and never reuses a key for a new URL', async () => {
+    const instance = vault()
+    const custom = {
+      provider: 'custom',
+      apiKey: 'custom-private-key',
+      model: 'llama3.2',
+      baseUrl: 'https://llm.example.com/v1/',
+      consented: true,
+    }
+    expect((await instance.save(custom)).baseUrl).toBe(
+      'https://llm.example.com/v1',
+    )
+    await instance.save({ ...custom, apiKey: '' })
+    expect((await instance.credentials()).apiKey).toBe('custom-private-key')
+    await instance.save({
+      ...custom,
+      apiKey: '',
+      baseUrl: 'http://localhost:11434/v1',
+    })
+    expect(await instance.credentials()).toEqual({
+      provider: 'custom',
+      apiKey: '',
+      model: 'llama3.2',
+      baseUrl: 'http://localhost:11434/v1',
+      consented: true,
+    })
+    await expect(
+      instance.save({ ...custom, baseUrl: 'http://example.com/v1' }),
+    ).rejects.toThrow('valid HTTPS endpoint')
+  })
+  it('migrates a version 1 OpenAI credential', async () => {
+    await fs.writeFile(
+      storePath,
+      safeStorage.encryptString(
+        JSON.stringify({
+          apiKey: 'legacy-private-key',
+          model: 'gpt-6-luna',
+          consented: true,
+        }),
+      ),
+    )
+    expect(await vault().credentials()).toEqual({
+      provider: 'openai',
+      apiKey: 'legacy-private-key',
+      model: 'gpt-6-luna',
+      consented: true,
+    })
   })
   it('treats corrupt storage as unconfigured without exposing its contents', async () => {
     await fs.writeFile(storePath, 'private-invalid-json')

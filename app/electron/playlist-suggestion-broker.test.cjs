@@ -19,9 +19,12 @@ const plan = {
 }
 function fixture() {
   const vault = {
-    credentials: vi
-      .fn()
-      .mockResolvedValue({ apiKey: 'secret', consented: false }),
+    credentials: vi.fn().mockResolvedValue({
+      provider: 'openai',
+      apiKey: 'secret',
+      model: 'gpt-6-luna',
+      consented: false,
+    }),
     status: vi.fn().mockResolvedValue({ configured: true }),
   }
   const provider = {
@@ -54,7 +57,12 @@ function fixture() {
 const request = { prompt: 'Ambient', excludedTrackIds: [], consented: true }
 it('requires fresh consent even with Discover consent', async () => {
   const f = fixture()
-  f.vault.credentials.mockResolvedValue({ apiKey: 'secret', consented: true })
+  f.vault.credentials.mockResolvedValue({
+    provider: 'openai',
+    apiKey: 'secret',
+    model: 'gpt-6-luna',
+    consented: true,
+  })
   await expect(
     f.broker.generate(f.sender, { ...request, consented: false }),
   ).rejects.toThrow('consent')
@@ -64,7 +72,12 @@ it('requires fresh consent even with Discover consent', async () => {
 it('shares six HTTP attempts without requiring Discover consent', async () => {
   const f = fixture()
   for (let i = 0; i < 5; i++) await f.broker.generate(f.sender, request)
-  f.vault.credentials.mockResolvedValue({ apiKey: 'secret', consented: true })
+  f.vault.credentials.mockResolvedValue({
+    provider: 'openai',
+    apiKey: 'secret',
+    model: 'gpt-6-luna',
+    consented: true,
+  })
   await f.discoverBroker.test(f.sender)
   await expect(f.broker.generate(f.sender, request)).rejects.toThrow()
   expect(f.provider.plan).toHaveBeenCalledTimes(5)
@@ -147,7 +160,12 @@ it('maps only ephemeral references to local identities in provider order', async
 })
 it('another sender cannot cancel an active playlist request', async () => {
   const f = fixture()
-  f.vault.credentials.mockResolvedValue({ apiKey: 'secret', consented: true })
+  f.vault.credentials.mockResolvedValue({
+    provider: 'openai',
+    apiKey: 'secret',
+    model: 'gpt-6-luna',
+    consented: true,
+  })
   let resolve
   const pending = f.discoverBroker.runPlaylist(f.sender, async (_c, signal) => {
     await new Promise((done) => {
@@ -165,8 +183,8 @@ it('integrates real loader, retrieval and provider with metadata-only requests',
     createPlaylistSuggestionCatalog,
   } = require('./playlist-suggestion-catalog.cjs')
   const {
-    createPlaylistSuggestionOpenAI,
-  } = require('./playlist-suggestion-openai.cjs')
+    createPlaylistSuggestionProvider,
+  } = require('./playlist-suggestion-provider.cjs')
   const f = fixture()
   const records = {
     '/api/tracks': [
@@ -214,7 +232,7 @@ it('integrates real loader, retrieval and provider with metadata-only requests',
     }
   }
   const fetchImpl = vi.fn(async (_url, options) => {
-    const input = JSON.parse(JSON.parse(options.body).input)
+    const input = JSON.parse(JSON.parse(options.body).messages[1].content)
     const value = input.candidates
       ? {
           selections: [
@@ -224,11 +242,10 @@ it('integrates real loader, retrieval and provider with metadata-only requests',
       : plan
     return new Response(
       JSON.stringify({
-        status: 'completed',
-        output: [
+        choices: [
           {
-            type: 'message',
-            content: [{ type: 'output_text', text: JSON.stringify(value) }],
+            finish_reason: 'stop',
+            message: { content: JSON.stringify(value) },
           },
         ],
       }),
@@ -236,7 +253,7 @@ it('integrates real loader, retrieval and provider with metadata-only requests',
   })
   const broker = createPlaylistSuggestionBroker({
     discoverBroker: f.discoverBroker,
-    provider: createPlaylistSuggestionOpenAI({ fetchImpl }),
+    provider: createPlaylistSuggestionProvider({ fetchImpl }),
     loadCatalog: createPlaylistSuggestionCatalog({ backend }),
   })
   const response = await broker.generate(f.sender, request)
@@ -246,7 +263,9 @@ it('integrates real loader, retrieval and provider with metadata-only requests',
     artist: 'Artist',
     releaseTitle: 'Album',
   })
-  const payload = JSON.parse(JSON.parse(fetchImpl.mock.calls[1][1].body).input)
+  const payload = JSON.parse(
+    JSON.parse(fetchImpl.mock.calls[1][1].body).messages[1].content,
+  )
   expect(payload.candidates[0]).toMatchObject({
     artist: 'Artist',
     durationSeconds: 180,

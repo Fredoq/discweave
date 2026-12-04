@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { SettingsMode } from '../settings/settingsModel'
 import { ViewModeSwitch } from '../settings/settingsShared'
+import { aiProvider, aiProviderDestination, aiProviders } from './aiProviders'
 import { discoverBridge } from './discoverApi'
-import type { DiscoverStatus } from './discoverTypes'
+import type { AiProvider, DiscoverStatus } from './discoverTypes'
 import './discover-settings.css'
 
 export function DiscoverSettings({
@@ -11,9 +12,12 @@ export function DiscoverSettings({
   const bridge = discoverBridge()
   const disclosureId = useId()
   const billingId = useId()
+  const modelHintId = useId()
   const [status, setStatus] = useState<DiscoverStatus | null>(null)
+  const [provider, setProvider] = useState<AiProvider>('openai')
   const [apiKey, setApiKey] = useState('')
   const [model, setModel] = useState('')
+  const [baseUrl, setBaseUrl] = useState('')
   const [consented, setConsented] = useState(false)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
@@ -28,8 +32,7 @@ export function DiscoverSettings({
       .then((next) => {
         if (!current) return
         setStatus(next)
-        setModel(next.model)
-        setConsented(next.consented)
+        selectProvider(next.provider, next)
       })
       .catch(() => {
         if (current) setMessage('Recommendation settings could not be loaded.')
@@ -39,6 +42,16 @@ export function DiscoverSettings({
       mounted.current = false
     }
   }, [bridge])
+
+  // Each provider keeps its own saved model, endpoint and consent.
+  function selectProvider(next: AiProvider, from: DiscoverStatus | null) {
+    const saved = from?.providers[next]
+    setProvider(next)
+    setApiKey('')
+    setModel(saved?.model ?? '')
+    setBaseUrl(saved?.baseUrl ?? '')
+    setConsented(saved?.consented ?? false)
+  }
 
   async function perform(action: 'save' | 'remove' | 'test') {
     if (!bridge || busy.current) return
@@ -54,15 +67,20 @@ export function DiscoverSettings({
       } else {
         const next =
           action === 'save'
-            ? await bridge.save({ apiKey: key, model: model.trim(), consented })
-            : await bridge.remove()
+            ? await bridge.save({
+                provider,
+                apiKey: key,
+                model: model.trim(),
+                consented,
+                ...(provider === 'custom' ? { baseUrl: baseUrl.trim() } : {}),
+              })
+            : await bridge.remove({ provider })
         if (!mounted.current) return
         setStatus(next)
-        setModel(next.model)
-        setConsented(next.consented)
+        selectProvider(action === 'save' ? provider : next.provider, next)
         setMessage(
           action === 'remove'
-            ? 'OpenAI key removed.'
+            ? `${option.label} connection removed.`
             : 'Recommendation settings saved.',
         )
       }
@@ -76,6 +94,16 @@ export function DiscoverSettings({
       if (mounted.current) setPending(false)
     }
   }
+
+  const option = aiProvider(provider)
+  const saved = status?.providers[provider]
+  const active = status?.provider === provider
+  const destination = aiProviderDestination(provider, baseUrl)
+  const keyPlaceholder = saved?.configured
+    ? 'Leave blank to keep the saved key'
+    : option.keyRequired
+      ? `Enter your ${option.label} API key`
+      : 'Optional for local servers'
 
   return (
     <section className="discover-settings" aria-label="Recommendation settings">
@@ -105,32 +133,65 @@ export function DiscoverSettings({
             <div className="discover-settings-columns">
               <section
                 className="discover-settings-connection"
-                aria-label="OpenAI connection"
+                aria-label="Provider connection"
               >
                 <h3>Connection</h3>
                 <label className="settings-control">
-                  <span>Model</span>
+                  <span>Provider</span>
                   <select
+                    value={provider}
+                    onChange={(event) =>
+                      selectProvider(event.target.value as AiProvider, status)
+                    }
+                    disabled={pending || !status}
+                  >
+                    {aiProviders.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.id === 'custom'
+                          ? 'Custom (OpenAI-compatible)'
+                          : item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {provider === 'custom' ? (
+                  <label className="settings-control">
+                    <span>Endpoint URL</span>
+                    <input
+                      type="url"
+                      value={baseUrl}
+                      onChange={(event) => setBaseUrl(event.target.value)}
+                      placeholder="https://api.example.com/v1"
+                      disabled={pending || !status}
+                      autoComplete="off"
+                      spellCheck={false}
+                      required
+                    />
+                  </label>
+                ) : null}
+                <label className="settings-control">
+                  <span>Model</span>
+                  <input
+                    type="text"
                     value={model}
                     onChange={(event) => setModel(event.target.value)}
                     disabled={pending || !status}
+                    aria-describedby={modelHintId}
+                    autoComplete="off"
+                    spellCheck={false}
                     required
-                  >
-                    {!model ? <option value="">Loading model…</option> : null}
-                    <option value="gpt-6-luna">gpt-6-luna</option>
-                  </select>
+                  />
                 </label>
+                <p id={modelHintId} className="discover-settings-hint">
+                  {option.modelHint}
+                </p>
                 <label className="settings-control">
                   <span>API key</span>
                   <input
                     type="password"
                     value={apiKey}
                     onChange={(event) => setApiKey(event.target.value)}
-                    placeholder={
-                      status?.configured
-                        ? 'Leave blank to keep the saved key'
-                        : 'Enter your OpenAI API key'
-                    }
+                    placeholder={keyPlaceholder}
                     disabled={pending || !status}
                     autoComplete="off"
                     spellCheck={false}
@@ -151,17 +212,15 @@ export function DiscoverSettings({
               >
                 <h3>What you share</h3>
                 <p id={disclosureId}>
-                  OpenAI receives up to 40 rated examples: artists, release and
-                  track titles, Overall ratings and standout marks; up to 20
-                  recently shown or dismissed artist/title hints; and the
-                  selected release or track for Find similar. No audio, local
-                  paths, notes, account details or feedback labels are sent.
+                  {destination} receives up to 40 rated examples: artists,
+                  release and track titles, Overall ratings and standout marks;
+                  up to 20 recently shown or dismissed artist/title hints; and
+                  the selected release or track for Find similar. No audio,
+                  local paths, notes, account details or feedback labels are
+                  sent.
                 </p>
                 <p id={billingId} className="discover-settings-billing">
-                  <strong>Paid API usage.</strong> OpenAI bills actual usage;
-                  cancelled generations may still be billed. Response storage is
-                  disabled, but provider abuse-monitoring retention may still
-                  apply.
+                  <strong>Paid API usage.</strong> {option.billing}
                 </p>
                 <label className="discover-settings-consent">
                   <input
@@ -172,8 +231,8 @@ export function DiscoverSettings({
                     aria-describedby={`${disclosureId} ${billingId}`}
                   />
                   <span>
-                    I allow Discover to send this metadata to OpenAI when I
-                    generate recommendations.
+                    I allow Discover to send this metadata to {destination} when
+                    I generate recommendations.
                   </span>
                 </label>
               </section>
@@ -187,7 +246,8 @@ export function DiscoverSettings({
                     pending ||
                     !status ||
                     !model.trim() ||
-                    (!apiKey.trim() && !status.configured)
+                    (provider === 'custom' && !baseUrl.trim()) ||
+                    (option.keyRequired && !apiKey.trim() && !saved?.configured)
                   }
                 >
                   Save settings
@@ -195,7 +255,7 @@ export function DiscoverSettings({
                 <button
                   className="button button-secondary"
                   type="button"
-                  disabled={pending || !status?.configured}
+                  disabled={pending || !active || !saved?.configured}
                   onClick={() => void perform('test')}
                 >
                   Test connection
@@ -203,12 +263,18 @@ export function DiscoverSettings({
                 <button
                   className="button discover-settings-remove"
                   type="button"
-                  disabled={pending || !status?.configured}
+                  disabled={pending || !saved?.configured}
                   onClick={() => void perform('remove')}
                 >
-                  Remove key
+                  {provider === 'custom' ? 'Remove endpoint' : 'Remove key'}
                 </button>
               </div>
+              {status && !active ? (
+                <p className="discover-settings-hint">
+                  Saving makes {option.label} the provider for Discover and
+                  playlist suggestions.
+                </p>
+              ) : null}
               <details className="discover-settings-details">
                 <summary>Request limits and connection checks</summary>
                 {status ? (
@@ -220,9 +286,10 @@ export function DiscoverSettings({
                   </p>
                 ) : null}
                 <p>
-                  Test connection checks model access with the saved key; it
-                  does not generate recommendations. Suggestions are checked
-                  against Discogs before they appear.
+                  Test connection checks model access for the saved provider; it
+                  does not generate recommendations. OpenRouter checks use two
+                  requests: one for the key and one for the model. Suggestions
+                  are checked against Discogs before they appear.
                 </p>
               </details>
             </footer>
@@ -245,13 +312,20 @@ function DiscoverSettingsHeader({
   return (
     <header className="discover-settings-heading">
       <div>
-        <h2>OpenAI recommendations</h2>
-        <p>Optional, metadata-only discovery using your own API key.</p>
+        <h2>AI recommendations</h2>
+        <p>
+          Optional, metadata-only discovery using your own AI provider account.
+        </p>
       </div>
       <div className="discover-settings-badges">
-        <span className="discover-settings-badge" aria-label="Provider: OpenAI">
-          OpenAI
-        </span>
+        {status ? (
+          <span
+            className="discover-settings-badge"
+            aria-label={`Provider: ${aiProvider(status.provider).label}`}
+          >
+            {aiProvider(status.provider).label}
+          </span>
+        ) : null}
         {desktopAvailable && status ? (
           <span
             className="discover-settings-badge"

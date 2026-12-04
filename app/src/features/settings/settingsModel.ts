@@ -62,7 +62,15 @@ export const settingsModeNavigationItems: SettingsModeNavigationItem[] = [
   {
     mode: 'recommendations',
     label: 'Recommendations',
-    searchTerms: ['openai', 'discover', 'recommendations', 'privacy'],
+    searchTerms: [
+      'ai',
+      'openai',
+      'openrouter',
+      'provider',
+      'discover',
+      'recommendations',
+      'privacy',
+    ],
   },
   {
     mode: 'integrations',
