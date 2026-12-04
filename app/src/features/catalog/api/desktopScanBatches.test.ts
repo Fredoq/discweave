@@ -1,0 +1,203 @@
+import { describe, expect, it } from 'vitest'
+import type {
+  DesktopAudioScanFileRequest,
+  DesktopCoverScanFileRequest,
+  DesktopFolderScanRequest,
+} from './catalogTypes'
+import { splitDesktopScan, trimCoverArtifacts } from './desktopScanBatches'
+
+const sourceRoot = '/Music/Other/2015'
+
+function audio(relativePath: string): DesktopAudioScanFileRequest {
+  return {
+    filePath: `${sourceRoot}/${relativePath}`,
+    relativePath,
+    sizeBytes: 1000,
+    lastModifiedAt: '2026-01-01T00:00:00.000Z',
+    format: 'flac',
+    contentHash: null,
+    audioMetadata: null,
+    coverArtifact: null,
+  }
+}
+
+function image(
+  relativePath: string,
+  sizeBytes = 100,
+  contentLength = 16,
+): DesktopCoverScanFileRequest {
+  const fileName = relativePath.split('/').at(-1) ?? relativePath
+  return {
+    filePath: `${sourceRoot}/${relativePath}`,
+    relativePath,
+    sizeBytes,
+    lastModifiedAt: '2026-01-01T00:00:00.000Z',
+    format: null,
+    audioMetadata: null,
+    coverArtifact: {
+      fileName,
+      extension: '.jpg',
+      contentType: 'image/jpeg',
+      sizeBytes,
+      contentBase64: 'A'.repeat(contentLength),
+    },
+  }
+}
+
+function scan(
+  files: DesktopFolderScanRequest['files'],
+  scanMode: DesktopFolderScanRequest['scanMode'] = 'full',
+): DesktopFolderScanRequest {
+  return {
+    sourceRoot,
+    scanMode,
+    files,
+    ignoredFileCount: 3,
+    diagnostics: [
+      {
+        code: 'unsupported_extension',
+        severity: 'info',
+        message: 'Skipped',
+        filePath: `${sourceRoot}/notes.txt`,
+        relativePath: 'notes.txt',
+        extension: '.txt',
+        sizeBytes: null,
+        source: 'scanner',
+      },
+    ],
+  }
+}
+
+function paths(request: DesktopFolderScanRequest) {
+  return request.files.map((file) => file.relativePath)
+}
+
+function attachedPaths(request: DesktopFolderScanRequest) {
+  return request.files
+    .filter((file) => file.coverArtifact !== null)
+    .map((file) => file.relativePath)
+}
+
+describe('trimCoverArtifacts', () => {
+  it('drops image bytes from folders that cannot be a release root', () => {
+    const result = trimCoverArtifacts(
+      scan([
+        audio('Release/01.flac'),
+        image('Release/cover.jpg'),
+        image('Release/Scans/Booklet/page1.jpg'),
+        image('Artwork only/poster.jpg'),
+      ]),
+    )
+
+    expect(attachedPaths(result)).toEqual(['Release/cover.jpg'])
+    expect(paths(result)).toContain('Release/Scans/Booklet/page1.jpg')
+  })
+
+  it('keeps image bytes in the parent folder of disc folders', () => {
+    const result = trimCoverArtifacts(
+      scan([
+        audio('Release/CD1/01.flac'),
+        audio('Release/CD2/01.flac'),
+        image('Release/folder.jpg'),
+      ]),
+    )
+
+    expect(attachedPaths(result)).toEqual(['Release/folder.jpg'])
+  })
+
+  it('caps candidates per folder but keeps the preferred cover', () => {
+    const big = 30 * 1024 * 1024
+    const result = trimCoverArtifacts(
+      scan([
+        audio('Release/01.flac'),
+        image('Release/a.jpg', big),
+        image('Release/b.jpg', big),
+        image('Release/c.jpg', big),
+        image('Release/front.jpg', 100),
+      ]),
+    )
+
+    expect(attachedPaths(result)).toEqual([
+      'Release/a.jpg',
+      'Release/b.jpg',
+      'Release/front.jpg',
+    ])
+  })
+
+  it('leaves names-only scans unchanged', () => {
+    const request = scan([image('Artwork only/poster.jpg')], 'namesOnly')
+
+    expect(trimCoverArtifacts(request)).toBe(request)
+  })
+})
+
+describe('splitDesktopScan', () => {
+  it('sends a small scan as one request', () => {
+    const request = scan([audio('A/01.flac'), image('A/cover.jpg')])
+
+    expect(splitDesktopScan(request)).toEqual([request])
+  })
+
+  it('splits release folders into batches within the budget', () => {
+    const files = ['A', 'B', 'C', 'D'].flatMap((release) => [
+      audio(`${release}/01.flac`),
+      audio(`${release}/02.flac`),
+      image(`${release}/cover.jpg`, 3000, 3000),
+    ])
+
+    const batches = splitDesktopScan(scan(files), 8000)
+
+    expect(batches.length).toBeGreaterThan(1)
+    expect(batches.flatMap(paths).sort()).toEqual(paths(scan(files)).sort())
+    for (const batch of batches) {
+      const releases = new Set(paths(batch).map((path) => path.split('/')[0]))
+      for (const release of releases) {
+        expect(
+          batches.filter((other) =>
+            paths(other).some((path) => path.startsWith(`${release}/`)),
+          ),
+        ).toHaveLength(1)
+      }
+    }
+  })
+
+  it('keeps disc folders of one release in the same batch', () => {
+    const files = [
+      audio('Multi/CD1/01.flac'),
+      image('Multi/CD1/scan.jpg', 3000, 3000),
+      audio('Multi/CD2/01.flac'),
+      image('Multi/CD2/scan.jpg', 3000, 3000),
+      audio('Single/01.flac'),
+      image('Single/cover.jpg', 3000, 3000),
+    ]
+
+    const batches = splitDesktopScan(scan(files), 5000)
+    const multi = batches.filter((batch) =>
+      paths(batch).some((path) => path.startsWith('Multi/')),
+    )
+
+    expect(multi).toHaveLength(1)
+    expect(paths(multi[0])).toEqual(
+      expect.arrayContaining(['Multi/CD1/01.flac', 'Multi/CD2/01.flac']),
+    )
+  })
+
+  it('sends diagnostics and ignored files only with the first batch', () => {
+    const files = ['A', 'B'].flatMap((release) => [
+      audio(`${release}/01.flac`),
+      image(`${release}/cover.jpg`, 3000, 3000),
+    ])
+
+    const [first, ...rest] = splitDesktopScan(scan(files), 4000)
+
+    expect(rest.length).toBeGreaterThan(0)
+    expect(first.ignoredFileCount).toBe(3)
+    expect(first.diagnostics).toHaveLength(1)
+    for (const batch of rest) {
+      expect(batch.ignoredFileCount).toBe(0)
+      expect(batch.diagnostics).toEqual([])
+      expect(batch.sourceRoot).toBe(sourceRoot)
+      expect(batch.scanMode).toBe('full')
+    }
+  })
+})

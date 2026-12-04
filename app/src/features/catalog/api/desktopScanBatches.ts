@@ -1,0 +1,304 @@
+import type {
+  DesktopFolderScanFileRequest,
+  DesktopFolderScanRequest,
+} from './catalogTypes'
+
+/**
+ * Upper bound for one desktop scan request body. The backend rejects scan
+ * bodies above 128 MiB with HTTP 413; batches stay well below that.
+ */
+export const desktopScanBatchBudgetBytes = 32 * 1024 * 1024
+
+// Mirrors the backend import preview budget for cover candidates per folder.
+const maxCoverCandidatesPerFolder = 32
+const maxCoverCandidateBytesPerFolder = 64 * 1024 * 1024
+
+// A release root is the audio folder itself, or up to two levels above it
+// for disc folders and vinyl side folders.
+const releaseRootLevelsAboveAudio = 2
+
+const sideFolderPattern = /^side\s+[a-z0-9]+$/i
+// Conservative match for disc folders such as "CD1", "Disc 2 - Bonus" or
+// "Part 3". A false match only keeps more files in one batch.
+const discFolderPattern = /^(\p{L}+[\s._-]*\d+(\b|$)|\d{1,2}$)/u
+
+const utf8 = new TextEncoder()
+
+type FolderNode = {
+  name: string
+  fileIndexes: number[]
+  children: Map<string, FolderNode>
+  hasAudio: boolean
+}
+
+/**
+ * Splits a desktop scan into requests that each fit the batch budget. Files of
+ * one release always stay in the same request, so the backend groups them the
+ * same way as a single request. The first request carries the diagnostics and
+ * ignored-file count.
+ */
+export function splitDesktopScan(
+  scan: DesktopFolderScanRequest,
+  budgetBytes = desktopScanBatchBudgetBytes,
+): DesktopFolderScanRequest[] {
+  const trimmed = trimCoverArtifacts(scan)
+  const fileSizes = trimmed.files.map(jsonByteLength)
+  const fixedSize = jsonByteLength({ ...trimmed, files: [] })
+  if (fixedSize + sum(fileSizes) <= budgetBytes) {
+    return [trimmed]
+  }
+
+  const batches: number[][] = []
+  let current: number[] = []
+  let currentSize = fixedSize
+  for (const unit of releaseUnits(trimmed.files)) {
+    const unitSize = sum(unit.map((index) => fileSizes[index]))
+    if (current.length > 0 && currentSize + unitSize > budgetBytes) {
+      batches.push(current)
+      current = []
+      currentSize = fixedSize
+    }
+
+    current.push(...unit)
+    currentSize += unitSize
+  }
+
+  if (current.length > 0 || batches.length === 0) {
+    batches.push(current)
+  }
+
+  return batches.map((indexes, batchIndex) => ({
+    ...trimmed,
+    files: [...indexes]
+      .sort((left, right) => left - right)
+      .map((index) => trimmed.files[index]),
+    ignoredFileCount: batchIndex === 0 ? trimmed.ignoredFileCount : 0,
+    diagnostics: batchIndex === 0 ? trimmed.diagnostics : [],
+  }))
+}
+
+/**
+ * Drops cover image bytes that the backend would discard: images outside any
+ * possible release root folder, and candidates beyond the per-folder preview
+ * budget. The image a draft would select as its cover keeps its bytes.
+ */
+export function trimCoverArtifacts(
+  scan: DesktopFolderScanRequest,
+): DesktopFolderScanRequest {
+  if (scan.scanMode !== 'full') {
+    return scan
+  }
+
+  const releaseRootFolders = possibleReleaseRootFolders(scan.files)
+  const imagesByFolder = new Map<string, number[]>()
+  scan.files.forEach((file, index) => {
+    if (isAudio(file)) {
+      return
+    }
+
+    const folder = folderKey(file.relativePath)
+    imagesByFolder.set(folder, [...(imagesByFolder.get(folder) ?? []), index])
+  })
+
+  const kept = new Set<number>()
+  for (const [folder, indexes] of imagesByFolder) {
+    if (releaseRootFolders.has(folder)) {
+      for (const index of keptCoverIndexes(scan.files, indexes)) {
+        kept.add(index)
+      }
+    }
+  }
+
+  return {
+    ...scan,
+    files: scan.files.map((file, index) =>
+      isAudio(file) || file.coverArtifact === null || kept.has(index)
+        ? file
+        : { ...file, coverArtifact: null },
+    ),
+  }
+}
+
+function keptCoverIndexes(
+  files: DesktopFolderScanFileRequest[],
+  indexes: number[],
+) {
+  const kept = new Set<number>()
+  const selected = preferredCoverIndex(files, indexes)
+  if (selected !== null) {
+    kept.add(selected)
+  }
+
+  let keptBytes = 0
+  let keptCount = 0
+  for (const index of indexes) {
+    const artifact = files[index].coverArtifact
+    if (!artifact) {
+      continue
+    }
+
+    if (
+      keptCount >= maxCoverCandidatesPerFolder ||
+      keptBytes + artifact.sizeBytes > maxCoverCandidateBytesPerFolder
+    ) {
+      break
+    }
+
+    kept.add(index)
+    keptCount++
+    keptBytes += artifact.sizeBytes
+  }
+
+  return kept
+}
+
+// Mirrors the backend cover choice: cover, folder, front, AlbumArt*Large,
+// then the largest image in the release folder.
+function preferredCoverIndex(
+  files: DesktopFolderScanFileRequest[],
+  indexes: number[],
+) {
+  const stem = (index: number) =>
+    fileName(files[index].relativePath)
+      .replace(/\.[^.]*$/, '')
+      .toLowerCase()
+  const name = (index: number) => fileName(files[index].relativePath)
+  const rules = [
+    (index: number) => stem(index) === 'cover',
+    (index: number) => stem(index) === 'folder',
+    (index: number) => stem(index) === 'front',
+    (index: number) =>
+      name(index).toLowerCase().startsWith('albumart') &&
+      name(index).toLowerCase().includes('large'),
+  ]
+  for (const rule of rules) {
+    const match = indexes.find(rule)
+    if (match !== undefined) {
+      return match
+    }
+  }
+
+  return indexes.reduce<number | null>(
+    (largest, index) =>
+      largest === null || files[index].sizeBytes > files[largest].sizeBytes
+        ? index
+        : largest,
+    null,
+  )
+}
+
+function possibleReleaseRootFolders(files: DesktopFolderScanFileRequest[]) {
+  const folders = new Set<string>()
+  for (const file of files) {
+    if (!isAudio(file)) {
+      continue
+    }
+
+    let segments = pathSegments(file.relativePath).slice(0, -1)
+    for (let level = 0; level <= releaseRootLevelsAboveAudio; level++) {
+      folders.add(segments.join('/').toLowerCase())
+      if (segments.length === 0) {
+        break
+      }
+
+      segments = segments.slice(0, -1)
+    }
+  }
+
+  return folders
+}
+
+// Splits the folder tree into units that never separate files of one release.
+// A folder is split into its subfolders only when none of its subfolders with
+// audio looks like a disc or side folder of a multi-disc release.
+function releaseUnits(files: DesktopFolderScanFileRequest[]) {
+  const root = buildFolderTree(files)
+  const units: number[][] = []
+  const visit = (node: FolderNode) => {
+    const children = [...node.children.values()].sort((left, right) =>
+      left.name.localeCompare(right.name),
+    )
+    if (children.some((child) => child.hasAudio && isDiscLike(child.name))) {
+      units.push(subtreeFileIndexes(node))
+      return
+    }
+
+    if (node.fileIndexes.length > 0) {
+      units.push(node.fileIndexes)
+    }
+
+    children.forEach(visit)
+  }
+  visit(root)
+  return units
+}
+
+function buildFolderTree(files: DesktopFolderScanFileRequest[]) {
+  const root = folderNode('')
+  files.forEach((file, index) => {
+    let node = root
+    if (isAudio(file)) {
+      node.hasAudio = true
+    }
+
+    for (const segment of pathSegments(file.relativePath).slice(0, -1)) {
+      const key = segment.toLowerCase()
+      let child = node.children.get(key)
+      if (!child) {
+        child = folderNode(segment)
+        node.children.set(key, child)
+      }
+
+      node = child
+      if (isAudio(file)) {
+        node.hasAudio = true
+      }
+    }
+
+    node.fileIndexes.push(index)
+  })
+
+  return root
+}
+
+function subtreeFileIndexes(node: FolderNode): number[] {
+  return [
+    ...node.fileIndexes,
+    ...[...node.children.values()].flatMap(subtreeFileIndexes),
+  ]
+}
+
+function folderNode(name: string): FolderNode {
+  return { name, fileIndexes: [], children: new Map(), hasAudio: false }
+}
+
+function isDiscLike(name: string) {
+  return sideFolderPattern.test(name) || discFolderPattern.test(name)
+}
+
+function isAudio(file: DesktopFolderScanFileRequest) {
+  return file.format !== null
+}
+
+function folderKey(relativePath: string) {
+  return pathSegments(relativePath).slice(0, -1).join('/').toLowerCase()
+}
+
+function fileName(relativePath: string) {
+  return pathSegments(relativePath).at(-1) ?? ''
+}
+
+function pathSegments(relativePath: string) {
+  return relativePath
+    .replaceAll('\\', '/')
+    .split('/')
+    .filter((segment) => segment.length > 0)
+}
+
+function jsonByteLength(value: unknown) {
+  return utf8.encode(JSON.stringify(value)).length
+}
+
+function sum(values: number[]) {
+  return values.reduce((total, value) => total + value, 0)
+}

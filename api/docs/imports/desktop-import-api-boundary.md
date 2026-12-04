@@ -27,6 +27,15 @@ Successful submissions return `201 Created` with the persisted
 `ReleaseImportSession` detail response. The `Location` header points to
 `/api/imports/{sessionId}`.
 
+Scan request bodies are limited to 128 MiB; larger bodies are rejected with
+`413 Payload Too Large`. The desktop client therefore drops cover bytes the
+backend would discard (images outside a possible release folder and candidates
+beyond the per-folder preview budget) and, when a scan is still larger than
+32 MiB, sends it as one create request followed by appends to the same session.
+Files of one release, including its disc and side folders, stay in one request
+so release grouping matches a single submission. Diagnostics and the ignored
+file count travel with the first request.
+
 ## Request Contract
 
 ```json

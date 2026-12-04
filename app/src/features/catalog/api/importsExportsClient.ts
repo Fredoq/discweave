@@ -26,6 +26,7 @@ import type {
   ReleaseImportDiscogsRowDto,
 } from './catalogTypes'
 import { toCreditRoleCode } from './catalogValueMappers'
+import { splitDesktopScan, trimCoverArtifacts } from './desktopScanBatches'
 
 export async function loadImportSessions(
   options: {
@@ -58,14 +59,18 @@ export async function deleteImportSession(sessionId: string) {
   )
 }
 
+// Large scans are sent as one create request followed by appends, so each
+// request body stays below the backend size limit.
 export async function createDesktopFolderScan(
   request: DesktopFolderScanRequest,
 ) {
-  return sendJson<ReleaseImportSession>(
+  const [first, ...rest] = splitDesktopScan(request)
+  const session = await sendJson<ReleaseImportSession>(
     '/api/imports/desktop-folder-scans',
     'POST',
-    request,
+    first,
   )
+  return appendDesktopScanBatches(session, rest)
 }
 
 export type ImportFolderBaselineFile = {
@@ -101,6 +106,37 @@ export async function appendDesktopFolderScan(
   sessionId: string,
   scan: DesktopFolderScanRequest,
   replaceDraftIds: string[] = [],
+) {
+  // A draft recreation must replace its drafts in one request.
+  if (replaceDraftIds.length > 0) {
+    return sendDesktopScanAppend(
+      sessionId,
+      trimCoverArtifacts(scan),
+      replaceDraftIds,
+    )
+  }
+
+  const [first, ...rest] = splitDesktopScan(scan)
+  const session = await sendDesktopScanAppend(sessionId, first, [])
+  return appendDesktopScanBatches(session, rest)
+}
+
+async function appendDesktopScanBatches(
+  session: ReleaseImportSession,
+  batches: DesktopFolderScanRequest[],
+) {
+  let current = session
+  for (const batch of batches) {
+    current = await sendDesktopScanAppend(current.id, batch, [])
+  }
+
+  return current
+}
+
+function sendDesktopScanAppend(
+  sessionId: string,
+  scan: DesktopFolderScanRequest,
+  replaceDraftIds: string[],
 ) {
   return sendJson<ReleaseImportSession>(
     `/api/imports/${sessionId}/desktop-folder-scans`,
