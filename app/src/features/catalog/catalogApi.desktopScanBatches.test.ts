@@ -88,4 +88,58 @@ describe('catalog API desktop scan batches', () => {
       expect((init?.body as string).length).toBeLessThan(40 * 1024 * 1024)
     }
   })
+
+  it('loads disc templates before shrinking an oversized scan', async () => {
+    const fetchMock = vi.fn<Window['fetch']>().mockImplementation((url) =>
+      Promise.resolve(
+        (url as string).startsWith('/api/settings/import-patterns')
+          ? h.jsonResponse({
+              items: [
+                {
+                  id: 'pattern-1',
+                  kind: 'discFolder',
+                  template: 'CD {disc}',
+                  sortOrder: 10,
+                  isActive: true,
+                  isBuiltin: true,
+                },
+              ],
+              limit: 100,
+              offset: 0,
+              total: 1,
+            })
+          : session(),
+      ),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const [album1Audio, album1Cover] = release('Artist/Album1')
+    const [album2Audio, album2Cover] = release('Artist/Album2')
+    const album1Back = {
+      ...album1Cover,
+      filePath: `${sourceRoot}/Artist/Album1/back.jpg`,
+      relativePath: 'Artist/Album1/back.jpg',
+    }
+
+    await api.createDesktopFolderScan({
+      sourceRoot,
+      scanMode: 'full',
+      ignoredFileCount: 0,
+      diagnostics: [],
+      files: [album1Audio, album1Cover, album1Back, album2Audio, album2Cover],
+    })
+
+    const sent = fetchMock.mock.calls
+      .filter(([url]) => (url as string).includes('desktop-folder-scans'))
+      .flatMap(([, init]) => {
+        const body = JSON.parse(init?.body as string) as
+          | DesktopFolderScanRequest
+          | { scan: DesktopFolderScanRequest }
+        return 'scan' in body ? body.scan.files : body.files
+      })
+    expect(
+      sent
+        .filter((file) => file.coverArtifact !== null)
+        .map((file) => file.relativePath),
+    ).toEqual(['Artist/Album1/cover.jpg', 'Artist/Album2/cover.jpg'])
+  })
 })

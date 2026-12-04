@@ -26,7 +26,11 @@ import type {
   ReleaseImportDiscogsRowDto,
 } from './catalogTypes'
 import { toCreditRoleCode } from './catalogValueMappers'
-import { splitDesktopScan, trimCoverArtifacts } from './desktopScanBatches'
+import {
+  fitsDesktopScanBudget,
+  splitDesktopScan,
+  trimCoverArtifacts,
+} from './desktopScanBatches'
 
 export async function loadImportSessions(
   options: {
@@ -124,9 +128,9 @@ export async function appendDesktopFolderScan(
 // Only an oversized scan is split; it then follows the collection's active
 // disc-folder templates so a multi-disc release stays in one request.
 async function desktopScanBatches(scan: DesktopFolderScanRequest) {
-  const batches = splitDesktopScan(scan)
-  if (batches.length === 1) {
-    return batches
+  const trimmed = trimCoverArtifacts(scan)
+  if (fitsDesktopScanBudget(trimmed)) {
+    return [trimmed]
   }
 
   const patterns = await loadImportPatterns()

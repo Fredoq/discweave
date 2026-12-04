@@ -59,6 +59,18 @@ type FolderNode = {
   hasAudio: boolean
 }
 
+/** Whether a scan can be sent as one request without splitting or shrinking. */
+export function fitsDesktopScanBudget(
+  scan: DesktopFolderScanRequest,
+  budgetBytes = desktopScanBatchBudgetBytes,
+) {
+  return (
+    jsonByteLength({ ...scan, files: [] }) +
+      sum(scan.files.map(fileEntrySize)) <=
+    budgetBytes
+  )
+}
+
 /**
  * Splits a desktop scan into requests that each fit the batch budget. Files of
  * one release always stay in the same request, so the backend groups them the
