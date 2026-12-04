@@ -137,16 +137,17 @@ async function desktopScanBatches(scan: DesktopFolderScanRequest) {
   })
 }
 
-async function appendDesktopScanBatches(
+// Batches are appended one after another so each append sees the drafts the
+// previous ones created.
+function appendDesktopScanBatches(
   session: ReleaseImportSession,
   batches: DesktopFolderScanRequest[],
 ) {
-  let current = session
-  for (const batch of batches) {
-    current = await sendDesktopScanAppend(current.id, batch, [])
-  }
-
-  return current
+  return batches.reduce<Promise<ReleaseImportSession>>(
+    async (previous, batch) =>
+      sendDesktopScanAppend((await previous).id, batch, []),
+    Promise.resolve(session),
+  )
 }
 
 function sendDesktopScanAppend(
