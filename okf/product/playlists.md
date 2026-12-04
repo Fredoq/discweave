@@ -55,8 +55,9 @@ consent for the request and shortlisted metadata: titles, artists, releases,
 labels, years, genres, tags, durations and Overall ratings. Discover's older
 consent is not reused. Audio, local paths, notes, account details and catalog IDs
 are not provider inputs. Candidate references are temporary. Keys stay in the
-existing main-process vault. Requests use `store: false`; provider retention and
-billing terms still apply.
+existing main-process vault. OpenAI requests use `store: false`; OpenRouter
+requests deny data collection; custom endpoints receive neither control.
+Provider retention and billing terms still apply.
 
 The six-attempt hourly session quota and cancellation controller are shared with
 Discover and connection tests. A normal generation consumes two attempts.

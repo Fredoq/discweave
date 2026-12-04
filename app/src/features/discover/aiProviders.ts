@@ -33,7 +33,7 @@ export const aiProviders: readonly AiProviderOption[] = [
     label: 'Custom',
     keyRequired: false,
     modelHint:
-      'Any OpenAI-compatible endpoint, such as Groq, DeepSeek, Ollama or LM Studio. Use HTTPS; plain HTTP is allowed only for localhost.',
+      'An OpenAI-compatible Chat Completions endpoint whose model supports strict JSON schema output, such as Groq, Ollama or LM Studio. Use HTTPS; plain HTTP is allowed only for localhost.',
     billing:
       'The endpoint operator decides billing and retention. Check its data controls before allowing metadata sharing.',
   },

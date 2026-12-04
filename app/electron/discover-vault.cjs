@@ -166,6 +166,7 @@ function createDiscoverVault({ safeStorage, storePath, fileSystem = fs }) {
 function profileStatus(provider, profile) {
   return {
     configured: Boolean(profile && configured(provider, profile)),
+    hasKey: Boolean(profile?.apiKey),
     model: profile?.model ?? PROVIDERS[provider].defaultModel,
     consented: profile?.consented === true,
     ...(provider === 'custom' ? { baseUrl: profile?.baseUrl ?? '' } : {}),

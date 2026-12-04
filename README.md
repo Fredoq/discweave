@@ -55,8 +55,9 @@ may differ from the latest release._
 - **Take your catalog with you.** Export collection data in human-readable
   formats.
 - **Explore beyond your collection.** Optional Discover recommendations use
-  your ratings and your own AI provider account (OpenAI, OpenRouter, or any
-  OpenAI-compatible endpoint). Suggestions are checked against
+  your ratings and an AI provider you choose: OpenAI or OpenRouter with your
+  own API key, or an OpenAI-compatible endpoint such as a local model server
+  that may need no key. Suggestions are checked against
   catalog providers and reviewed before anything is added to Wanted.
 
 ## Optional integrations
@@ -80,10 +81,11 @@ Discogs identifiers.
 ### AI Discover: recommendations from your collection
 
 In the desktop app, open **Discover → Recommendation settings** to choose an
-AI provider, enter **your own API key** and consent to metadata sharing.
-Supported providers are **OpenAI**, **OpenRouter** and a **custom
-OpenAI-compatible endpoint** (for example Groq, DeepSeek, Ollama or LM Studio).
-Each provider keeps its own key and consent. Configure Discogs
+AI provider, enter **your own API key** where the provider requires one, and
+consent to metadata sharing. Supported providers are **OpenAI**, **OpenRouter**
+and a **custom OpenAI-compatible endpoint** whose model supports strict JSON
+schema output (for example Groq, Ollama or LM Studio); local servers can be
+used without a key. Each provider keeps its own key and consent. Configure Discogs
 as well: Discover checks AI-generated release suggestions against Discogs
 before showing them.
 

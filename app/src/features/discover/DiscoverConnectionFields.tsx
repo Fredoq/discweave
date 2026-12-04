@@ -90,7 +90,7 @@ export function DiscoverConnectionFields({
           onChange={(event) => onApiKeyChange(event.target.value)}
           placeholder={keyPlaceholder(
             option,
-            status?.providers[provider].configured === true,
+            savedKeyReusable(provider, baseUrl, status),
           )}
           disabled={disabled}
           autoComplete="off"
@@ -104,10 +104,23 @@ export function DiscoverConnectionFields({
   )
 }
 
-function keyPlaceholder(option: AiProviderOption, configured: boolean) {
-  if (configured) return 'Leave blank to keep the saved key'
+function keyPlaceholder(option: AiProviderOption, reusable: boolean) {
+  if (reusable) return 'Leave blank to keep the saved key'
   if (option.keyRequired) return `Enter your ${option.label} API key`
-  return 'Optional for local servers'
+  return 'Optional for local servers; a saved key is not reused for a new URL'
+}
+
+// The vault reuses a saved key only for the same destination.
+function savedKeyReusable(
+  provider: AiProvider,
+  baseUrl: string,
+  status: DiscoverStatus | null,
+) {
+  const saved = status?.providers[provider]
+  if (!saved?.configured || saved.hasKey === false) return false
+  if (provider !== 'custom') return true
+  const trim = (url: string) => url.trim().replace(/\/$/, '')
+  return trim(baseUrl) === trim(saved.baseUrl ?? '')
 }
 
 function storageLabel(status: DiscoverStatus) {

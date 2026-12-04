@@ -24,6 +24,7 @@ export type AiProvider = 'openai' | 'openrouter' | 'custom'
 
 export type AiProviderStatus = {
   configured: boolean
+  hasKey?: boolean
   model: string
   consented: boolean
   baseUrl?: string

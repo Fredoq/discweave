@@ -189,6 +189,8 @@ describe('Provider settings validation', () => {
     'https://user:pass@example.com/v1',
     'https://example.com/v1?key=secret',
     'https://example.com/v1#fragment',
+    'https://example.com/v1?',
+    'https://example.com/v1#',
     'file:///etc/passwd',
     'not a url',
     '',

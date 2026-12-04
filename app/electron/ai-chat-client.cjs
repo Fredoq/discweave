@@ -61,7 +61,16 @@ function normalizeBaseUrl(value) {
   const secure =
     url.protocol === 'https:' ||
     (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))
-  if (!secure || url.username || url.password || url.search || url.hash)
+  // An empty "?" or "#" leaves url.search/hash blank but stays in href.
+  if (
+    !secure ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    url.href.includes('?') ||
+    url.href.includes('#')
+  )
     return null
   let href = url.href
   while (href.endsWith('/')) href = href.slice(0, -1)

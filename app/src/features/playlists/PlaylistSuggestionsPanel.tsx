@@ -196,7 +196,7 @@ export function PlaylistSuggestionsPanel({
           configured in Settings.
         </p>
       )}
-      <fieldset disabled={pending || disabled}>
+      <fieldset disabled={pending || disabled || !status}>
         <label className="playlist-field">
           <span>What would you like?</span>
           <textarea

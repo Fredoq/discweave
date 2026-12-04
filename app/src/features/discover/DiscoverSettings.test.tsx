@@ -171,7 +171,7 @@ describe('Recommendation settings', () => {
     installDiscoverBridge()
     const user = userEvent.setup()
     render(<DiscoverSettings />)
-    expect(await screen.findByText('Key configured')).toBeVisible()
+    expect(await screen.findByText('Connection configured')).toBeVisible()
     expect(
       screen.getByRole('region', { name: 'Provider connection' }),
     ).toBeVisible()
@@ -246,7 +246,7 @@ describe('Recommendation settings', () => {
     await user.type(screen.getByRole('textbox', { name: 'Model' }), 'llama3.2')
     expect(screen.getByLabelText('API key')).toHaveAttribute(
       'placeholder',
-      'Optional for local servers',
+      'Optional for local servers; a saved key is not reused for a new URL',
     )
     await user.click(
       screen.getByRole('checkbox', {

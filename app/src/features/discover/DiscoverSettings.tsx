@@ -288,7 +288,7 @@ function DiscoverSettingsHeader({
             className="discover-settings-badge"
             data-configured={status.configured}
           >
-            {status.configured ? 'Key configured' : 'No key configured'}
+            {status.configured ? 'Connection configured' : 'Not configured'}
           </span>
         ) : null}
       </div>
