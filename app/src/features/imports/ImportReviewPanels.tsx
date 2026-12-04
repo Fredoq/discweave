@@ -12,6 +12,14 @@ import type {
 } from '../catalog/catalogApi'
 import { DraftWatchBadges } from './ImportFolderWatchPanels'
 import { DraftTrashButton } from './ImportReleaseTrashDialog'
+import {
+  type DraftStatusFilter,
+  draftMatchesStatusFilter,
+  draftStatusFilterCounts,
+  draftStatusFilterOptions,
+  draftStatusLabel,
+  emptyDraftFilterMessage,
+} from './importDraftStatusFilter'
 import type { FolderWatchState, WatchedFolderState } from './folderWatchStore'
 
 const sessionFilterOptions: Array<{
@@ -383,18 +391,15 @@ export function DraftsTable({
   onSelect: (draftId: string) => void
   onTrash?: (draft: ReleaseImportDraft) => void
 }>) {
-  const [showConfirmed, setShowConfirmed] = useState(false)
-  const confirmedCount = drafts.filter(
-    (draft) => draft.status === 'confirmed',
-  ).length
-  const visibleDrafts = showConfirmed
-    ? drafts
-    : drafts.filter((draft) => draft.status !== 'confirmed')
+  const [statusFilter, setStatusFilter] = useState<DraftStatusFilter>('toDo')
+  const counts = draftStatusFilterCounts(drafts)
+  const visibleDrafts = drafts.filter((draft) =>
+    draftMatchesStatusFilter(draft, statusFilter),
+  )
+  const selectedDraft = drafts.find((draft) => draft.id === selectedDraftId)
   const selectedDraftIsHidden =
-    !showConfirmed &&
-    drafts.some(
-      (draft) => draft.id === selectedDraftId && draft.status === 'confirmed',
-    )
+    selectedDraft !== undefined &&
+    !draftMatchesStatusFilter(selectedDraft, statusFilter)
 
   return (
     <section className="panel catalog-panel">
@@ -405,25 +410,34 @@ export function DraftsTable({
             {visibleDrafts.length} shown · {drafts.length} total
           </p>
         </div>
-        <label className="imports-drafts-confirmed-toggle">
-          <input
-            type="checkbox"
-            checked={showConfirmed}
-            onChange={(event) => setShowConfirmed(event.currentTarget.checked)}
-          />
-          <span>Show confirmed ({confirmedCount})</span>
-        </label>
+        <div className="imports-session-filters">
+          <label>
+            <span className="visually-hidden">Draft status</span>
+            <select
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.currentTarget.value as DraftStatusFilter)
+              }}
+            >
+              {draftStatusFilterOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label} ({counts[option.value]})
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
       </div>
       {selectedDraftIsHidden ? (
         <p className="imports-status imports-drafts-filter-note">
-          The selected confirmed release remains open in the editor. Enable Show
-          confirmed to see its row.
+          The selected {draftStatusLabel(selectedDraft.status)} release remains
+          open in the editor. Change the status filter to see its row.
         </p>
       ) : null}
       {visibleDrafts.length === 0 ? (
         <p className="imports-status imports-drafts-filter-note">
-          {confirmedCount > 0 && !showConfirmed
-            ? 'No unconfirmed releases. Enable Show confirmed to review completed imports.'
+          {drafts.length > 0
+            ? emptyDraftFilterMessage(statusFilter)
             : 'No release drafts in this session.'}
         </p>
       ) : null}
