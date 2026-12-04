@@ -25,11 +25,11 @@ const discFolderPattern = /^(\p{L}+[\s._-]*\d+(\b|$)|\d{1,2}$)/u
 const discToken = '{disc}'
 const templateTokenExpressions: Record<string, string> = {
   artist: '.+?',
-  disc: '\\d{1,3}',
+  disc: String.raw`\d{1,3}`,
   discTitle: '.+?',
-  catalogNumber: '[^\\],]+?',
-  position: '\\d{1,3}',
-  releaseDate: '\\d{4}-\\d{2}-\\d{2}',
+  catalogNumber: String.raw`[^\],]+?`,
+  position: String.raw`\d{1,3}`,
+  releaseDate: String.raw`\d{4}-\d{2}-\d{2}`,
   title: '.+?',
 }
 
@@ -40,6 +40,12 @@ export type DesktopScanSplitOptions = {
 }
 
 const utf8 = new TextEncoder()
+
+type ReleaseUnit = {
+  /** Lowercase relative folder that is the release root of the unit. */
+  root: string
+  indexes: number[]
+}
 
 type FolderNode = {
   name: string
@@ -60,7 +66,8 @@ export function splitDesktopScan(
 ): DesktopFolderScanRequest[] {
   const budgetBytes = options.budgetBytes ?? desktopScanBatchBudgetBytes
   const trimmed = trimCoverArtifacts(scan)
-  const fileSizes = trimmed.files.map(jsonByteLength)
+  const files = [...trimmed.files]
+  const fileSizes = files.map(jsonByteLength)
   const fixedSize = jsonByteLength({ ...trimmed, files: [] })
   if (fixedSize + sum(fileSizes) <= budgetBytes) {
     return [trimmed]
@@ -70,16 +77,23 @@ export function splitDesktopScan(
   let current: number[] = []
   let currentSize = fixedSize
   const isDiscLike = discFolderMatcher(options.discTemplates ?? [])
-  for (const unit of releaseUnits(trimmed.files, isDiscLike)) {
-    const unitSize = sum(unit.map((index) => fileSizes[index]))
-    if (current.length > 0 && currentSize + unitSize > budgetBytes) {
+  for (const unit of releaseUnits(files, isDiscLike)) {
+    if (fixedSize + unitSize(unit, fileSizes) > budgetBytes) {
+      keepOnlyRootCover(files, unit)
+      for (const index of unit.indexes) {
+        fileSizes[index] = jsonByteLength(files[index])
+      }
+    }
+
+    const size = unitSize(unit, fileSizes)
+    if (current.length > 0 && currentSize + size > budgetBytes) {
       batches.push(current)
       current = []
       currentSize = fixedSize
     }
 
-    current.push(...unit)
-    currentSize += unitSize
+    current.push(...unit.indexes)
+    currentSize += size
   }
 
   if (current.length > 0 || batches.length === 0) {
@@ -90,10 +104,35 @@ export function splitDesktopScan(
     ...trimmed,
     files: [...indexes]
       .sort((left, right) => left - right)
-      .map((index) => trimmed.files[index]),
+      .map((index) => files[index]),
     ignoredFileCount: batchIndex === 0 ? trimmed.ignoredFileCount : 0,
     diagnostics: batchIndex === 0 ? trimmed.diagnostics : [],
   }))
+}
+
+function unitSize(unit: ReleaseUnit, fileSizes: number[]) {
+  return sum(unit.indexes.map((index) => fileSizes[index]))
+}
+
+// A release too large for one request, such as a box set with large scans in
+// every disc folder, keeps only the cover the backend would select from its
+// release folder. The other images stay as paths and can be uploaded later.
+function keepOnlyRootCover(
+  files: DesktopFolderScanFileRequest[],
+  unit: ReleaseUnit,
+) {
+  const rootImages = unit.indexes.filter(
+    (index) =>
+      !isAudio(files[index]) &&
+      folderKey(files[index].relativePath) === unit.root,
+  )
+  const selected = preferredCoverIndex(files, rootImages)
+  for (const index of unit.indexes) {
+    const file = files[index]
+    if (!isAudio(file) && file.coverArtifact !== null && index !== selected) {
+      files[index] = { ...file, coverArtifact: null }
+    }
+  }
 }
 
 /**
@@ -234,24 +273,26 @@ function releaseUnits(
   files: DesktopFolderScanFileRequest[],
   isDiscLike: (name: string) => boolean,
 ) {
-  const root = buildFolderTree(files)
-  const units: number[][] = []
-  const visit = (node: FolderNode) => {
+  const units: ReleaseUnit[] = []
+  const visit = (node: FolderNode, path: string) => {
     const children = [...node.children.values()].sort((left, right) =>
       left.name.localeCompare(right.name),
     )
     if (children.some((child) => child.hasAudio && isDiscLike(child.name))) {
-      units.push(subtreeFileIndexes(node))
+      units.push({ root: path, indexes: subtreeFileIndexes(node) })
       return
     }
 
     if (node.fileIndexes.length > 0) {
-      units.push(node.fileIndexes)
+      units.push({ root: path, indexes: node.fileIndexes })
     }
 
-    children.forEach(visit)
+    for (const child of children) {
+      const childPath = path ? `${path}/${child.name}` : child.name
+      visit(child, childPath.toLowerCase())
+    }
   }
-  visit(root)
+  visit(buildFolderTree(files), '')
   return units
 }
 
@@ -305,41 +346,50 @@ function discFolderMatcher(templates: string[]) {
 // Mirrors the backend import template matching closely enough to recognize
 // disc folders; templates without a {disc} token never name disc folders.
 function compileDiscTemplate(template: string): RegExp[] {
-  if (!template.includes(discToken)) {
+  if (!template.includes(discToken) || /\{[^}]*$/.test(template)) {
     return []
   }
 
-  let expression = '^\\s*'
-  let index = 0
-  while (index < template.length) {
-    const current = template[index]
-    if (current === '{') {
-      const end = template.indexOf('}', index)
-      const token = end < 0 ? null : template.slice(index + 1, end)
-      const tokenExpression = token ? templateTokenExpressions[token] : null
+  const parts = template.split(/(\{[^}]*\})/)
+  let expression = String.raw`^\s*`
+  for (const [index, part] of parts.entries()) {
+    if (part.startsWith('{')) {
+      const tokenExpression = templateTokenExpressions[part.slice(1, -1)]
       if (!tokenExpression) {
         return []
       }
 
       expression += tokenExpression
-      index = end + 1
-      continue
-    }
-
-    if (/\s/.test(current)) {
-      expression += template.slice(index).trimStart().startsWith(discToken)
-        ? '\\s*'
-        : '\\s+'
-    } else if (current === '-') {
-      expression += '\\s*[-–—]\\s*'
     } else {
-      expression += current.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+      expression += literalExpression(part, parts[index + 1] === discToken)
     }
-
-    index++
   }
 
-  return [new RegExp(`${expression}\\s*$`, 'i')]
+  return [new RegExp(expression + String.raw`\s*$`, 'i')]
+}
+
+function literalExpression(text: string, beforeDiscToken: boolean) {
+  return [...text]
+    .map((character, index) =>
+      literalCharacterExpression(
+        character,
+        beforeDiscToken && text.slice(index).trim() === '',
+      ),
+    )
+    .join('')
+}
+
+function literalCharacterExpression(
+  character: string,
+  beforeDiscToken: boolean,
+) {
+  if (/\s/.test(character)) {
+    return beforeDiscToken ? String.raw`\s*` : String.raw`\s+`
+  }
+
+  return character === '-'
+    ? String.raw`\s*[-–—]\s*`
+    : character.replace(/[.*+?^${}()|[\]\\/]/g, String.raw`\$&`)
 }
 
 function isAudio(file: DesktopFolderScanFileRequest) {

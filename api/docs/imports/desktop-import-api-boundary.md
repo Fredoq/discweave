@@ -34,8 +34,10 @@ beyond the per-folder preview budget) and, when a scan is still larger than
 32 MiB, sends it as one create request followed by appends to the same session.
 Files of one release, including its disc and side folders (recognized by the
 collection's active disc-folder templates), stay in one request
-so release grouping matches a single submission. Diagnostics and the ignored
-file count travel with the first request.
+so release grouping matches a single submission. A single release that is still
+too large keeps only the bytes of the cover selected from its release folder;
+its other images stay as paths. Diagnostics and the ignored file count travel
+with the first request.
 
 ## Request Contract
 

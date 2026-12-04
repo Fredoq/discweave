@@ -203,6 +203,39 @@ describe('splitDesktopScan', () => {
     expect(multiBatches(['# {disc}'])).toHaveLength(1)
   })
 
+  it('matches custom templates with literal punctuation and titles', () => {
+    const files = [
+      audio('Box/Vol.1 - Early/01.flac'),
+      image('Box/Vol.1 - Early/scan.jpg', 3000, 3000),
+      audio('Box/Vol.2 - Late/01.flac'),
+      image('Box/Vol.2 - Late/scan.jpg', 3000, 3000),
+    ]
+
+    const batches = splitDesktopScan(scan(files), {
+      budgetBytes: 5000,
+      discTemplates: ['Vol.{disc} - {discTitle}'],
+    })
+
+    expect(batches).toHaveLength(1)
+  })
+
+  it('keeps only the release cover bytes when one release exceeds the budget', () => {
+    const files = [
+      audio('Box/CD1/01.flac'),
+      image('Box/CD1/scan.jpg', 3000, 3000),
+      audio('Box/CD2/01.flac'),
+      image('Box/CD2/scan.jpg', 3000, 3000),
+      image('Box/back.jpg', 3000, 3000),
+      image('Box/cover.jpg', 3000, 3000),
+    ]
+
+    const batches = splitDesktopScan(scan(files), { budgetBytes: 5000 })
+
+    expect(batches).toHaveLength(1)
+    expect(attachedPaths(batches[0])).toEqual(['Box/cover.jpg'])
+    expect(paths(batches[0])).toEqual(paths(scan(files)))
+  })
+
   it('sends diagnostics and ignored files only with the first batch', () => {
     const files = ['A', 'B'].flatMap((release) => [
       audio(`${release}/01.flac`),
