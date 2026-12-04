@@ -19,8 +19,25 @@ const releaseRootLevelsAboveAudio = 2
 
 const sideFolderPattern = /^side\s+[a-z0-9]+$/i
 // Conservative match for disc folders such as "CD1", "Disc 2 - Bonus" or
-// "Part 3". A false match only keeps more files in one batch.
+// "Part 3", used alongside the collection's disc-folder templates. A false
+// match only keeps more files in one batch.
 const discFolderPattern = /^(\p{L}+[\s._-]*\d+(\b|$)|\d{1,2}$)/u
+const discToken = '{disc}'
+const templateTokenExpressions: Record<string, string> = {
+  artist: '.+?',
+  disc: '\\d{1,3}',
+  discTitle: '.+?',
+  catalogNumber: '[^\\],]+?',
+  position: '\\d{1,3}',
+  releaseDate: '\\d{4}-\\d{2}-\\d{2}',
+  title: '.+?',
+}
+
+export type DesktopScanSplitOptions = {
+  budgetBytes?: number
+  /** Active disc-folder templates of the collection, such as "CD {disc}". */
+  discTemplates?: string[]
+}
 
 const utf8 = new TextEncoder()
 
@@ -39,8 +56,9 @@ type FolderNode = {
  */
 export function splitDesktopScan(
   scan: DesktopFolderScanRequest,
-  budgetBytes = desktopScanBatchBudgetBytes,
+  options: DesktopScanSplitOptions = {},
 ): DesktopFolderScanRequest[] {
+  const budgetBytes = options.budgetBytes ?? desktopScanBatchBudgetBytes
   const trimmed = trimCoverArtifacts(scan)
   const fileSizes = trimmed.files.map(jsonByteLength)
   const fixedSize = jsonByteLength({ ...trimmed, files: [] })
@@ -51,7 +69,8 @@ export function splitDesktopScan(
   const batches: number[][] = []
   let current: number[] = []
   let currentSize = fixedSize
-  for (const unit of releaseUnits(trimmed.files)) {
+  const isDiscLike = discFolderMatcher(options.discTemplates ?? [])
+  for (const unit of releaseUnits(trimmed.files, isDiscLike)) {
     const unitSize = sum(unit.map((index) => fileSizes[index]))
     if (current.length > 0 && currentSize + unitSize > budgetBytes) {
       batches.push(current)
@@ -211,7 +230,10 @@ function possibleReleaseRootFolders(files: DesktopFolderScanFileRequest[]) {
 // Splits the folder tree into units that never separate files of one release.
 // A folder is split into its subfolders only when none of its subfolders with
 // audio looks like a disc or side folder of a multi-disc release.
-function releaseUnits(files: DesktopFolderScanFileRequest[]) {
+function releaseUnits(
+  files: DesktopFolderScanFileRequest[],
+  isDiscLike: (name: string) => boolean,
+) {
   const root = buildFolderTree(files)
   const units: number[][] = []
   const visit = (node: FolderNode) => {
@@ -272,8 +294,52 @@ function folderNode(name: string): FolderNode {
   return { name, fileIndexes: [], children: new Map(), hasAudio: false }
 }
 
-function isDiscLike(name: string) {
-  return sideFolderPattern.test(name) || discFolderPattern.test(name)
+function discFolderMatcher(templates: string[]) {
+  const patterns = templates.flatMap(compileDiscTemplate)
+  return (name: string) =>
+    sideFolderPattern.test(name) ||
+    discFolderPattern.test(name) ||
+    patterns.some((pattern) => pattern.test(name.trim()))
+}
+
+// Mirrors the backend import template matching closely enough to recognize
+// disc folders; templates without a {disc} token never name disc folders.
+function compileDiscTemplate(template: string): RegExp[] {
+  if (!template.includes(discToken)) {
+    return []
+  }
+
+  let expression = '^\\s*'
+  let index = 0
+  while (index < template.length) {
+    const current = template[index]
+    if (current === '{') {
+      const end = template.indexOf('}', index)
+      const token = end < 0 ? null : template.slice(index + 1, end)
+      const tokenExpression = token ? templateTokenExpressions[token] : null
+      if (!tokenExpression) {
+        return []
+      }
+
+      expression += tokenExpression
+      index = end + 1
+      continue
+    }
+
+    if (/\s/.test(current)) {
+      expression += template.slice(index).trimStart().startsWith(discToken)
+        ? '\\s*'
+        : '\\s+'
+    } else if (current === '-') {
+      expression += '\\s*[-–—]\\s*'
+    } else {
+      expression += current.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
+    }
+
+    index++
+  }
+
+  return [new RegExp(`${expression}\\s*$`, 'i')]
 }
 
 function isAudio(file: DesktopFolderScanFileRequest) {

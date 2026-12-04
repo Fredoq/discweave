@@ -56,7 +56,13 @@ describe('catalog API desktop scan batches', () => {
   it('creates a large desktop scan with follow-up appends to the same import', async () => {
     const fetchMock = vi
       .fn<Window['fetch']>()
-      .mockImplementation(() => Promise.resolve(session()))
+      .mockImplementation((url) =>
+        Promise.resolve(
+          (url as string).startsWith('/api/settings/import-patterns')
+            ? h.jsonResponse({ items: [], limit: 100, offset: 0, total: 0 })
+            : session(),
+        ),
+      )
     vi.stubGlobal('fetch', fetchMock)
 
     await api.createDesktopFolderScan({
@@ -67,7 +73,10 @@ describe('catalog API desktop scan batches', () => {
       files: ['A', 'B', 'C', 'D'].flatMap(release),
     })
 
-    const urls = fetchMock.mock.calls.map(([url]) => url)
+    const calls = fetchMock.mock.calls.filter(
+      ([url]) => !(url as string).startsWith('/api/settings/import-patterns'),
+    )
+    const urls = calls.map(([url]) => url)
     expect(urls[0]).toBe('/api/imports/desktop-folder-scans')
     expect(urls.length).toBeGreaterThan(1)
     expect(urls.slice(1)).toEqual(
@@ -75,7 +84,7 @@ describe('catalog API desktop scan batches', () => {
         .slice(1)
         .map(() => '/api/imports/import-session-1/desktop-folder-scans'),
     )
-    for (const [, init] of fetchMock.mock.calls) {
+    for (const [, init] of calls) {
       expect((init?.body as string).length).toBeLessThan(40 * 1024 * 1024)
     }
   })

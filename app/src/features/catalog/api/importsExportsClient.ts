@@ -64,7 +64,7 @@ export async function deleteImportSession(sessionId: string) {
 export async function createDesktopFolderScan(
   request: DesktopFolderScanRequest,
 ) {
-  const [first, ...rest] = splitDesktopScan(request)
+  const [first, ...rest] = await desktopScanBatches(request)
   const session = await sendJson<ReleaseImportSession>(
     '/api/imports/desktop-folder-scans',
     'POST',
@@ -116,9 +116,25 @@ export async function appendDesktopFolderScan(
     )
   }
 
-  const [first, ...rest] = splitDesktopScan(scan)
+  const [first, ...rest] = await desktopScanBatches(scan)
   const session = await sendDesktopScanAppend(sessionId, first, [])
   return appendDesktopScanBatches(session, rest)
+}
+
+// Only an oversized scan is split; it then follows the collection's active
+// disc-folder templates so a multi-disc release stays in one request.
+async function desktopScanBatches(scan: DesktopFolderScanRequest) {
+  const batches = splitDesktopScan(scan)
+  if (batches.length === 1) {
+    return batches
+  }
+
+  const patterns = await loadImportPatterns()
+  return splitDesktopScan(scan, {
+    discTemplates: patterns.items
+      .filter((pattern) => pattern.kind === 'discFolder' && pattern.isActive)
+      .map((pattern) => pattern.template),
+  })
 }
 
 async function appendDesktopScanBatches(

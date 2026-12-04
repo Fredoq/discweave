@@ -145,7 +145,7 @@ describe('splitDesktopScan', () => {
       image(`${release}/cover.jpg`, 3000, 3000),
     ])
 
-    const batches = splitDesktopScan(scan(files), 8000)
+    const batches = splitDesktopScan(scan(files), { budgetBytes: 8000 })
 
     expect(batches.length).toBeGreaterThan(1)
     expect(batches.flatMap(paths).sort()).toEqual(paths(scan(files)).sort())
@@ -171,7 +171,7 @@ describe('splitDesktopScan', () => {
       image('Single/cover.jpg', 3000, 3000),
     ]
 
-    const batches = splitDesktopScan(scan(files), 5000)
+    const batches = splitDesktopScan(scan(files), { budgetBytes: 5000 })
     const multi = batches.filter((batch) =>
       paths(batch).some((path) => path.startsWith('Multi/')),
     )
@@ -182,13 +182,36 @@ describe('splitDesktopScan', () => {
     )
   })
 
+  it('keeps disc folders named by a custom template in the same batch', () => {
+    const files = [
+      audio('Multi/# 1/01.flac'),
+      image('Multi/# 1/scan.jpg', 3000, 3000),
+      audio('Multi/# 2/01.flac'),
+      image('Multi/# 2/scan.jpg', 3000, 3000),
+      audio('Single/01.flac'),
+      image('Single/cover.jpg', 3000, 3000),
+    ]
+    const multiBatches = (discTemplates: string[]) =>
+      splitDesktopScan(scan(files), {
+        budgetBytes: 5000,
+        discTemplates,
+      }).filter((batch) =>
+        paths(batch).some((path) => path.startsWith('Multi/')),
+      )
+
+    expect(multiBatches([])).toHaveLength(2)
+    expect(multiBatches(['# {disc}'])).toHaveLength(1)
+  })
+
   it('sends diagnostics and ignored files only with the first batch', () => {
     const files = ['A', 'B'].flatMap((release) => [
       audio(`${release}/01.flac`),
       image(`${release}/cover.jpg`, 3000, 3000),
     ])
 
-    const [first, ...rest] = splitDesktopScan(scan(files), 4000)
+    const [first, ...rest] = splitDesktopScan(scan(files), {
+      budgetBytes: 4000,
+    })
 
     expect(rest.length).toBeGreaterThan(0)
     expect(first.ignoredFileCount).toBe(3)
