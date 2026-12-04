@@ -1,4 +1,4 @@
-const { readBoundedJson } = require('./discover-json.cjs')
+const { createAiChatClient } = require('./ai-chat-client.cjs')
 const { PLAN_SCHEMA, validatePlan } = require('./playlist-suggestion-model.cjs')
 
 const selectionSchema = {
@@ -57,7 +57,8 @@ function metadata(candidate) {
         : null,
   }
 }
-function createPlaylistSuggestionOpenAI({ fetchImpl = fetch } = {}) {
+function createPlaylistSuggestionProvider({ fetchImpl = fetch } = {}) {
+  const client = createAiChatClient({ fetchImpl })
   async function request(
     credentials,
     input,
@@ -73,53 +74,19 @@ function createPlaylistSuggestionOpenAI({ fetchImpl = fetch } = {}) {
         new Error('Playlist metadata exceeds the safe request size'),
         { code: 'playlist_input_too_large' },
       )
-    beforeRequest()
-    const response = await fetchImpl('https://api.openai.com/v1/responses', {
-      method: 'POST',
-      redirect: 'error',
-      signal,
-      headers: {
-        Authorization: `Bearer ${credentials.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: credentials.model,
-        store: false,
-        max_output_tokens: 2000,
-        ...(credentials.model === 'gpt-6-luna'
-          ? { reasoning: { effort: 'low' } }
-          : {}),
+    const result = await client.completeJson(
+      credentials,
+      {
+        name: 'playlist_suggestion',
         instructions,
         input: serializedInput,
-        text: {
-          format: {
-            type: 'json_schema',
-            name: 'playlist_suggestion',
-            strict: true,
-            schema,
-          },
-        },
-      }),
-    })
-    if (!response.ok) throw new Error('Playlist provider request failed')
-    const result = await readBoundedJson(
-      response,
-      65536,
-      'Playlist provider response exceeded limit',
+        schema,
+      },
+      signal,
+      beforeRequest,
     )
     signal.throwIfAborted()
-    if (result.status !== 'completed' || !Array.isArray(result.output))
-      throw new Error('Invalid playlist response')
-    const texts = result.output
-      .flatMap((item) =>
-        item?.type === 'message' && Array.isArray(item.content)
-          ? item.content
-          : [],
-      )
-      .filter((item) => item?.type === 'output_text')
-    if (texts.length !== 1 || typeof texts[0].text !== 'string')
-      throw new Error('Invalid playlist response')
-    return JSON.parse(texts[0].text)
+    return result
   }
   return {
     plan: async (credentials, prompt, signal, beforeRequest) => {
@@ -199,4 +166,4 @@ function metadataTruncated(candidate) {
         )))
   )
 }
-module.exports = { createPlaylistSuggestionOpenAI, metadataTruncated }
+module.exports = { createPlaylistSuggestionProvider, metadataTruncated }

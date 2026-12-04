@@ -4,6 +4,7 @@ import type {
   PlaylistSuggestionStatus,
   PlaylistSuggestionsBridge,
 } from './playlistSuggestionTypes'
+import { aiProviderDestination } from '../discover/aiProviders'
 import './playlist-suggestions.css'
 
 type Props = {
@@ -36,6 +37,10 @@ export function PlaylistSuggestionsPanel({
   const running = useRef(false)
   const active = useRef<PlaylistSuggestionsBridge | null>(null)
   const existing = new Set(existingTrackIds)
+  const destination = aiProviderDestination(
+    status?.provider ?? 'openai',
+    status?.baseUrl,
+  )
   const selectedIds =
     result?.items
       .filter(
@@ -181,16 +186,17 @@ export function PlaylistSuggestionsPanel({
       )}
       {status && !status.configured && (
         <p>
-          Configure your OpenAI API key in Settings to use suggestions. Your
-          request has not been sent.
+          Configure an AI provider in Settings to use suggestions. Your request
+          has not been sent.
         </p>
       )}
       {status?.configured && (
         <p className="playlist-suggestions-muted">
-          Model: {status.model}. Uses the OpenAI key configured in Settings.
+          Model: {status.model} via {destination}. Uses the AI provider
+          configured in Settings.
         </p>
       )}
-      <fieldset disabled={pending || disabled}>
+      <fieldset disabled={pending || disabled || !status}>
         <label className="playlist-field">
           <span>What would you like?</span>
           <textarea
@@ -209,9 +215,9 @@ export function PlaylistSuggestionsPanel({
           />
           <span>
             I agree to send this request and metadata for up to 100
-            automatically shortlisted tracks to OpenAI: title, artist, release,
-            label, year, genres, tags, duration and Overall ratings. No audio,
-            file paths or private notes are sent.
+            automatically shortlisted tracks to {destination}: title, artist,
+            release, label, year, genres, tags, duration and Overall ratings. No
+            audio, file paths or private notes are sent.
           </span>
         </label>
         <p className="playlist-suggestions-muted">
@@ -265,10 +271,10 @@ export function PlaylistSuggestionsPanel({
           </p>
           <p>
             Based on catalog metadata, not audio analysis. The entire loaded
-            catalog is searched locally; OpenAI sees only the ranked shortlist.
-            A shortlist is not a review of every matching track. Missing or
-            incomplete metadata can limit matches. These are suggestions, not
-            changes to your playlist.
+            catalog is searched locally; the AI provider sees only the ranked
+            shortlist. A shortlist is not a review of every matching track.
+            Missing or incomplete metadata can limit matches. These are
+            suggestions, not changes to your playlist.
           </p>
           {result.interpreted.length > 0 && (
             <div>

@@ -20,11 +20,20 @@ export type DiscoverResult = {
   message: string
 }
 
-export type DiscoverStatus = {
+export type AiProvider = 'openai' | 'openrouter' | 'custom'
+
+export type AiProviderStatus = {
   configured: boolean
-  storage: 'secure' | 'session' | 'unavailable'
+  hasKey?: boolean
   model: string
   consented: boolean
+  baseUrl?: string
+}
+
+export type DiscoverStatus = AiProviderStatus & {
+  provider: AiProvider
+  providers: Record<AiProvider, AiProviderStatus>
+  storage: 'secure' | 'session' | 'unavailable'
   limits: {
     requestsPerHour: number
     maxOutputTokens: number
@@ -41,11 +50,13 @@ export type DiscoverRequest = {
 export type DiscoverBridge = {
   status: () => Promise<DiscoverStatus>
   save: (request: {
+    provider: AiProvider
     apiKey: string
     model: string
     consented: boolean
+    baseUrl?: string
   }) => Promise<DiscoverStatus>
-  remove: () => Promise<DiscoverStatus>
+  remove: (request: { provider: AiProvider }) => Promise<DiscoverStatus>
   test: () => Promise<{ ok: boolean; message: string }>
   generate: (request: DiscoverRequest) => Promise<DiscoverResult>
   cancel: () => Promise<void>

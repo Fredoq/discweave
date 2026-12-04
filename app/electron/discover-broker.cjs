@@ -1,5 +1,5 @@
 const { randomUUID } = require('node:crypto')
-const { MAX_OUTPUT_TOKENS } = require('./discover-openai.cjs')
+const { MAX_OUTPUT_TOKENS } = require('./discover-provider.cjs')
 
 const LIMITS = {
   requestsPerHour: 6,
@@ -33,7 +33,7 @@ function safeRequestError(error, playlist, aborted) {
   }
   // Only module-authored errors are surfaced, never provider/transport bodies.
   const safe =
-    /^(OpenAI |The taste profile |Rate some releases |Catalog verification |Discover )/.test(
+    /^(AI provider |The taste profile |Rate some releases |Catalog verification |Discover )/.test(
       error?.message ?? '',
     )
   return new Error(
@@ -89,9 +89,9 @@ function createDiscoverBroker({ vault, provider, backend, now = Date.now }) {
       const credentials = await vault.credentials()
       if (webContents?.isDestroyed?.()) controller.abort()
       controller.signal.throwIfAborted()
-      if (playlist ? !credentials?.apiKey : !credentials?.consented)
+      if (playlist ? !credentials : !credentials?.consented)
         throw new Error(
-          'Discover requires a saved OpenAI key and consent to metadata sharing',
+          'Discover requires a configured AI provider and consent to metadata sharing',
         )
       requireAvailableRequest()
       const result = await action(credentials, controller.signal, () =>
@@ -124,9 +124,9 @@ function createDiscoverBroker({ vault, provider, backend, now = Date.now }) {
       await vault.save(request)
       return await status()
     },
-    remove: async () => {
+    remove: async (request) => {
       cancel()
-      await vault.remove()
+      await vault.remove(request)
       return await status()
     },
     cancel,

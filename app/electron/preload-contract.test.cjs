@@ -213,13 +213,18 @@ describe('desktop preload contract', () => {
       'generate',
       'cancel',
     ])
-    for (const method of ['status', 'remove', 'test', 'cancel']) {
+    await bridge.discover.remove({ provider: 'openrouter' })
+    expect(invoke).toHaveBeenLastCalledWith('discweave:discover:remove', {
+      provider: 'openrouter',
+    })
+    for (const method of ['status', 'test', 'cancel']) {
       await bridge.discover[method]()
       expect(invoke).toHaveBeenLastCalledWith(`discweave:discover:${method}`)
     }
     const discoverSettings = {
+      provider: 'openrouter',
       apiKey: 'test-key',
-      model: 'gpt-6-luna',
+      model: 'openai/gpt-6-luna',
       consented: true,
     }
     await bridge.discover.save(discoverSettings)

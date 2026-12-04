@@ -5,7 +5,8 @@ contextBridge.exposeInMainWorld('discweaveDesktop', {
   discover: {
     status: () => ipcRenderer.invoke('discweave:discover:status'),
     save: (request) => ipcRenderer.invoke('discweave:discover:save', request),
-    remove: () => ipcRenderer.invoke('discweave:discover:remove'),
+    remove: (request) =>
+      ipcRenderer.invoke('discweave:discover:remove', request),
     test: () => ipcRenderer.invoke('discweave:discover:test'),
     generate: (request) =>
       ipcRenderer.invoke('discweave:discover:generate', request),

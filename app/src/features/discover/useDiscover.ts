@@ -77,7 +77,7 @@ export function useDiscover(
     } catch {
       if (mounted.current && current.current === request)
         setError(
-          'Recommendations could not be generated. Check your OpenAI and Discogs settings, then try again. Previous results are unchanged.',
+          'Recommendations could not be generated. Check your AI provider and Discogs settings, then try again. Previous results are unchanged.',
         )
     } finally {
       if (mounted.current && current.current === request) {

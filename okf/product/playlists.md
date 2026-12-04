@@ -3,7 +3,7 @@ type: Product Feature
 title: Playlists
 description: Track-only manual playlists with reviewed metadata-based suggestions and local M3U8 export.
 tags: [playlists, privacy, desktop, recommendations]
-timestamp: 2026-11-12T00:00:00Z
+timestamp: 2026-12-04T00:00:00Z
 ---
 
 # Playlists
@@ -29,10 +29,10 @@ isolated temporary profile. It never opens the collection.
 ## AI-assisted draft selection
 
 The desktop editor accepts a natural-language request without a manual candidate
-selection step. The first OpenAI call produces a constrained metadata search
+selection step. The first AI provider call produces a constrained metadata search
 plan. DiscWeave loads all pages of the current collection's tracks, releases and
 Overall track ratings, filters locally, then ranks and diversifies at most 100
-candidates for a second OpenAI call. Only returned references belonging to this
+candidates for a second AI provider call. Only returned references belonging to this
 shortlist can become suggestions, up to 20 per generation.
 
 The preview shows interpreted criteria and examined, matched and shortlisted
@@ -50,13 +50,14 @@ or provider failure preserves the prior preview and draft.
 
 ## Privacy and bounds
 
-Playlist suggestions use the configured OpenAI key but require separate explicit
+Playlist suggestions use the configured AI provider but require separate explicit
 consent for the request and shortlisted metadata: titles, artists, releases,
 labels, years, genres, tags, durations and Overall ratings. Discover's older
 consent is not reused. Audio, local paths, notes, account details and catalog IDs
 are not provider inputs. Candidate references are temporary. Keys stay in the
-existing main-process vault. Requests use `store: false`; provider retention and
-billing terms still apply.
+existing main-process vault. OpenAI requests use `store: false`; OpenRouter
+requests deny data collection; custom endpoints receive neither control.
+Provider retention and billing terms still apply.
 
 The six-attempt hourly session quota and cancellation controller are shared with
 Discover and connection tests. A normal generation consumes two attempts.

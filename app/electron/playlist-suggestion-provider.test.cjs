@@ -1,7 +1,7 @@
 // @vitest-environment node
 const {
-  createPlaylistSuggestionOpenAI,
-} = require('./playlist-suggestion-openai.cjs')
+  createPlaylistSuggestionProvider,
+} = require('./playlist-suggestion-provider.cjs')
 const plan = {
   hard: {
     genresAny: [],
@@ -19,11 +19,10 @@ function fixture(value) {
   const fetchImpl = vi.fn().mockResolvedValue(
     new Response(
       JSON.stringify({
-        status: 'completed',
-        output: [
+        choices: [
           {
-            type: 'message',
-            content: [{ type: 'output_text', text: JSON.stringify(value) }],
+            finish_reason: 'stop',
+            message: { content: JSON.stringify(value) },
           },
         ],
       }),
@@ -31,10 +30,10 @@ function fixture(value) {
   )
   return {
     fetchImpl,
-    provider: createPlaylistSuggestionOpenAI({ fetchImpl }),
+    provider: createPlaylistSuggestionProvider({ fetchImpl }),
     signal: new AbortController().signal,
     before: vi.fn(),
-    credentials: { apiKey: 'secret', model: 'gpt-6-luna' },
+    credentials: { provider: 'openai', apiKey: 'secret', model: 'gpt-6-luna' },
   }
 }
 it('sends prompt only for plan', async () => {
@@ -43,7 +42,7 @@ it('sends prompt only for plan', async () => {
     await f.provider.plan(f.credentials, 'Ambient', f.signal, f.before),
   ).toEqual(plan)
   const body = JSON.parse(f.fetchImpl.mock.calls[0][1].body)
-  expect(JSON.parse(body.input)).toEqual({ prompt: 'Ambient' })
+  expect(JSON.parse(body.messages[1].content)).toEqual({ prompt: 'Ambient' })
   expect(body.store).toBe(false)
   expect(f.before).toHaveBeenCalledTimes(1)
 })
@@ -76,7 +75,7 @@ it('allowlists metadata and rejects injected identity fields', async () => {
     'private-note',
     'private-audio',
   ])
-    expect(body.input).not.toContain(secret)
+    expect(body.messages[1].content).not.toContain(secret)
 })
 it.each([
   { selections: [{ ref: 'foreign', reason: 'Match' }] },
@@ -121,7 +120,7 @@ it('rejects oversized UTF8 metadata before fetch or quota consumption', async ()
   expect(f.fetchImpl).not.toHaveBeenCalled()
 })
 it('preserves local evidence for a matching appearance beyond the display bound and reports shortening', async () => {
-  const { metadataTruncated } = require('./playlist-suggestion-openai.cjs')
+  const { metadataTruncated } = require('./playlist-suggestion-provider.cjs')
   const f = fixture({
     selections: [{ ref: 'p0', reason: 'Local label match' }],
   })
@@ -144,7 +143,7 @@ it('preserves local evidence for a matching appearance beyond the display bound 
     f.before,
   )
   const payload = JSON.parse(
-    JSON.parse(f.fetchImpl.mock.calls[0][1].body).input,
+    JSON.parse(f.fetchImpl.mock.calls[0][1].body).messages[1].content,
   )
   expect(payload.candidates[0].releases).toHaveLength(20)
   expect(payload.candidates[0].evidence).toEqual(candidate.evidence)
@@ -158,7 +157,8 @@ it('instructs mood hypotheses without claiming acoustic analysis or translating 
     f.signal,
     f.before,
   )
-  const { instructions } = JSON.parse(f.fetchImpl.mock.calls[0][1].body)
+  const instructions = JSON.parse(f.fetchImpl.mock.calls[0][1].body).messages[0]
+    .content
   expect(instructions).toContain('tentative metadata-based soft preferences')
   expect(instructions).toContain('hypotheses shown to the user')
   expect(instructions).toContain('recognized English genre equivalents')

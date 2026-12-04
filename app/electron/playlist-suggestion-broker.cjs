@@ -1,4 +1,4 @@
-const { metadataTruncated } = require('./playlist-suggestion-openai.cjs')
+const { metadataTruncated } = require('./playlist-suggestion-provider.cjs')
 const {
   validatePlan,
   retrievePlaylistCandidates,

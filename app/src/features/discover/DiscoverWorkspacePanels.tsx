@@ -212,14 +212,14 @@ function DiscoverSetupMessage({
     return (
       <p>
         Open DiscWeave desktop to generate recommendations securely with your
-        own OpenAI key.
+        own AI provider key.
       </p>
     )
   if (ready) return null
   return (
     <p>
-      Set up OpenAI and allow metadata sharing in Recommendation settings.
-      Discogs must also be configured in Settings → Integrations.
+      Set up an AI provider and allow metadata sharing in Recommendation
+      settings. Discogs must also be configured in Settings → Integrations.
     </p>
   )
 }

@@ -8,14 +8,39 @@ import type {
 export function testDiscoverStatus(
   patch: Partial<DiscoverStatus> = {},
 ): DiscoverStatus {
-  return {
+  const status: DiscoverStatus = {
+    provider: 'openai',
     configured: true,
-    storage: 'secure',
     model: 'gpt-6-luna',
     consented: true,
+    providers: {
+      openai: { configured: true, model: 'gpt-6-luna', consented: true },
+      openrouter: {
+        configured: false,
+        model: 'openai/gpt-6-luna',
+        consented: false,
+      },
+      custom: { configured: false, model: '', consented: false, baseUrl: '' },
+    },
+    storage: 'secure',
     limits: { requestsPerHour: 6, maxOutputTokens: 2000, timeoutSeconds: 180 },
     ...patch,
   }
+  // Keep the active provider entry consistent with top-level overrides.
+  if (!patch.providers) {
+    const { configured, model, consented, baseUrl } = status
+    status.providers = {
+      ...status.providers,
+      [status.provider]: {
+        ...status.providers[status.provider],
+        configured,
+        model,
+        consented,
+        ...(baseUrl === undefined ? {} : { baseUrl }),
+      },
+    }
+  }
+  return status
 }
 
 export function testDiscoverRelease(externalId = '123'): DiscoverRelease {
