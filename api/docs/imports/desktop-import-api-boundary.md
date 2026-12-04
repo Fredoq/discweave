@@ -35,7 +35,7 @@ beyond the per-folder preview budget) and, when a scan is still larger than
 Files of one release, including its disc and side folders (recognized by the
 collection's active disc-folder templates), stay in one request
 so release grouping matches a single submission. A single release that is still
-too large keeps only the bytes of the cover selected from its release folder;
+too large keeps only the bytes of the cover selected from each release folder;
 its other images stay as paths. Diagnostics and the ignored file count travel
 with the first request.
 

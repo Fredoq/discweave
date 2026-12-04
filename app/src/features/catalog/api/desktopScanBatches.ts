@@ -79,7 +79,7 @@ export function splitDesktopScan(
   const isDiscLike = discFolderMatcher(options.discTemplates ?? [])
   for (const unit of releaseUnits(files, isDiscLike)) {
     if (fixedSize + unitSize(unit, fileSizes) > budgetBytes) {
-      keepOnlyRootCover(files, unit)
+      keepOnlyReleaseCovers(files, unit, isDiscLike)
       for (const index of unit.indexes) {
         fileSizes[index] = jsonByteLength(files[index])
       }
@@ -115,24 +115,80 @@ function unitSize(unit: ReleaseUnit, fileSizes: number[]) {
 }
 
 // A release too large for one request, such as a box set with large scans in
-// every disc folder, keeps only the cover the backend would select from its
-// release folder. The other images stay as paths and can be uploaded later.
-function keepOnlyRootCover(
+// every disc folder, keeps only the cover the backend would select from each
+// release folder in the unit. The other images stay as paths and can be
+// uploaded later.
+function keepOnlyReleaseCovers(
   files: DesktopFolderScanFileRequest[],
   unit: ReleaseUnit,
+  isDiscLike: (name: string) => boolean,
 ) {
-  const rootImages = unit.indexes.filter(
-    (index) =>
-      !isAudio(files[index]) &&
-      folderKey(files[index].relativePath) === unit.root,
+  const roots = unitReleaseRoots(files, unit, isDiscLike)
+  const imagesByRoot = new Map<string, number[]>()
+  for (const index of unit.indexes) {
+    const folder = folderKey(files[index].relativePath)
+    if (!isAudio(files[index]) && roots.has(folder)) {
+      imagesByRoot.set(folder, [...(imagesByRoot.get(folder) ?? []), index])
+    }
+  }
+
+  const selected = new Set(
+    [...imagesByRoot.values()].map((indexes) =>
+      preferredCoverIndex(files, indexes),
+    ),
   )
-  const selected = preferredCoverIndex(files, rootImages)
   for (const index of unit.indexes) {
     const file = files[index]
-    if (!isAudio(file) && file.coverArtifact !== null && index !== selected) {
+    if (!isAudio(file) && file.coverArtifact !== null && !selected.has(index)) {
       files[index] = { ...file, coverArtifact: null }
     }
   }
+}
+
+// Mirrors the backend release roots: an audio folder, or its parent when every
+// audio subfolder of that parent is a disc or side folder (up to two levels).
+function unitReleaseRoots(
+  files: DesktopFolderScanFileRequest[],
+  unit: ReleaseUnit,
+  isDiscLike: (name: string) => boolean,
+) {
+  const audioFolders = unit.indexes
+    .filter((index) => isAudio(files[index]))
+    .map((index) => folderKey(files[index].relativePath))
+  const audioChildren = new Map<string, Set<string>>()
+  for (const folder of audioFolders) {
+    const segments = folder.split('/').filter(Boolean)
+    segments.forEach((segment, depth) => {
+      const parent = segments.slice(0, depth).join('/')
+      audioChildren.set(
+        parent,
+        (audioChildren.get(parent) ?? new Set()).add(segment),
+      )
+    })
+  }
+
+  const onlyDiscChildren = (folder: string) =>
+    [...(audioChildren.get(folder) ?? [])].every(isDiscLike)
+  return new Set(
+    audioFolders.map((folder) => {
+      let root = folder
+      for (let level = 0; level < releaseRootLevelsAboveAudio; level++) {
+        const parent = root.split('/').slice(0, -1).join('/')
+        const name = root.split('/').at(-1) ?? ''
+        if (
+          root === unit.root ||
+          !isDiscLike(name) ||
+          !onlyDiscChildren(parent)
+        ) {
+          break
+        }
+
+        root = parent
+      }
+
+      return root
+    }),
+  )
 }
 
 /**

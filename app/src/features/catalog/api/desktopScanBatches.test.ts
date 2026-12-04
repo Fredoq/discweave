@@ -236,6 +236,23 @@ describe('splitDesktopScan', () => {
     expect(paths(batches[0])).toEqual(paths(scan(files)))
   })
 
+  it('keeps each release cover when an oversized unit holds separate releases', () => {
+    const files = [
+      audio('Artist/Album1/01.flac'),
+      image('Artist/Album1/cover.jpg', 3000, 3000),
+      image('Artist/Album1/back.jpg', 3000, 3000),
+      audio('Artist/Other/01.flac'),
+      image('Artist/Other/folder.jpg', 3000, 3000),
+    ]
+
+    const [batch] = splitDesktopScan(scan(files), { budgetBytes: 5000 })
+
+    expect(attachedPaths(batch)).toEqual([
+      'Artist/Album1/cover.jpg',
+      'Artist/Other/folder.jpg',
+    ])
+  })
+
   it('sends diagnostics and ignored files only with the first batch', () => {
     const files = ['A', 'B'].flatMap((release) => [
       audio(`${release}/01.flac`),
