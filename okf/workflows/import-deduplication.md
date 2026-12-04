@@ -246,9 +246,10 @@ suggestions do not prevent confirmation or become accepted implicitly. Existing
 backend validation of required relation choices remains authoritative.
 
 
-Confirmed release drafts are hidden by default in the selected session's draft
-list. A separate Show confirmed checkbox reveals them without changing or
-deleting any draft; counts distinguish visible drafts from the complete session.
-The choice resets on session changes. Filtering never discards the selected
-editor or its unsaved input; a note explains when that editor's confirmed row is
-hidden. Newly confirmed drafts leave the default list immediately.
+The selected session's draft list defaults to To do: only drafts that still
+need work (ready and needs review) are shown. A status filter with per-status
+counts (To do, Skipped, Confirmed, All drafts) reveals the rest without changing
+or deleting any draft; counts distinguish visible drafts from the complete
+session. The choice resets on session changes. Filtering never discards the
+selected editor or its unsaved input; a note explains when that editor's row is
+hidden. Newly confirmed or skipped drafts leave the default list immediately.
