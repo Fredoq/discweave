@@ -72,7 +72,7 @@ export function splitDesktopScan(
   const budgetBytes = options.budgetBytes ?? desktopScanBatchBudgetBytes
   const trimmed = trimCoverArtifacts(scan)
   const files = [...trimmed.files]
-  const fileSizes = files.map(jsonByteLength)
+  const fileSizes = files.map(fileEntrySize)
   const fixedSize = jsonByteLength({ ...trimmed, files: [] })
   if (fixedSize + sum(fileSizes) <= budgetBytes) {
     return [trimmed]
@@ -82,12 +82,13 @@ export function splitDesktopScan(
   let current: number[] = []
   let currentSize = fixedSize
   const kinds = folderKinds(options.discTemplates ?? [])
-  const isDiscLike = (name: string) => kinds.isDisc(name) || kinds.isSide(name)
+  const isDiscLike = (name: string) =>
+    discFolderPattern.test(name) || kinds.isDisc(name) || kinds.isSide(name)
   for (const unit of releaseUnits(files, isDiscLike)) {
     if (fixedSize + unitSize(unit, fileSizes) > budgetBytes) {
       keepOnlyReleaseCovers(files, unit, kinds)
       for (const index of unit.indexes) {
-        fileSizes[index] = jsonByteLength(files[index])
+        fileSizes[index] = fileEntrySize(files[index])
       }
       dropCoversUntilFits(files, unit, fileSizes, budgetBytes - fixedSize)
     }
@@ -169,7 +170,7 @@ function dropCoversUntilFits(
     }
 
     files[index] = { ...files[index], coverArtifact: null }
-    fileSizes[index] = jsonByteLength(files[index])
+    fileSizes[index] = fileEntrySize(files[index])
   }
 }
 
@@ -427,12 +428,15 @@ function folderNode(name: string): FolderNode {
   return { name, fileIndexes: [], children: new Map(), hasAudio: false }
 }
 
+// Release roots follow the collection's disc templates when they are known;
+// the broader name heuristic only keeps more files together in one batch.
 function folderKinds(templates: string[]): FolderKinds {
   const patterns = templates.flatMap(compileDiscTemplate)
   return {
     isDisc: (name) =>
-      discFolderPattern.test(name) ||
-      patterns.some((pattern) => pattern.test(name.trim())),
+      patterns.length > 0
+        ? patterns.some((pattern) => pattern.test(name.trim()))
+        : discFolderPattern.test(name),
     isSide: (name) => sideFolderPattern.test(name),
   }
 }
@@ -530,6 +534,11 @@ function pathSegments(relativePath: string) {
     .replaceAll('\\', '/')
     .split('/')
     .filter((segment) => segment.length > 0)
+}
+
+// A file entry in the files array, including its separating comma.
+function fileEntrySize(file: DesktopFolderScanFileRequest) {
+  return jsonByteLength(file) + 1
 }
 
 function jsonByteLength(value: unknown) {

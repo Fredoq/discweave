@@ -270,6 +270,26 @@ describe('splitDesktopScan', () => {
     ])
   })
 
+  it('uses the disc templates, not the name heuristic, for release covers', () => {
+    const files = [
+      audio('Artist/Album1/01.flac'),
+      image('Artist/Album1/cover.jpg', 3000, 3000),
+      image('Artist/Album1/back.jpg', 3000, 3000),
+      audio('Artist/Album2/01.flac'),
+      image('Artist/Album2/cover.jpg', 3000, 3000),
+    ]
+
+    const [batch] = splitDesktopScan(scan(files), {
+      budgetBytes: 8000,
+      discTemplates: ['CD {disc}'],
+    })
+
+    expect(attachedPaths(batch)).toEqual([
+      'Artist/Album1/cover.jpg',
+      'Artist/Album2/cover.jpg',
+    ])
+  })
+
   it('drops the largest covers when a release still exceeds the budget', () => {
     const files = [
       audio('Artist/Album1/01.flac'),
