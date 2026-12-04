@@ -26,6 +26,11 @@ import type {
   ReleaseImportDiscogsRowDto,
 } from './catalogTypes'
 import { toCreditRoleCode } from './catalogValueMappers'
+import {
+  fitsDesktopScanBudget,
+  splitDesktopScan,
+  trimCoverArtifacts,
+} from './desktopScanBatches'
 
 export async function loadImportSessions(
   options: {
@@ -58,14 +63,18 @@ export async function deleteImportSession(sessionId: string) {
   )
 }
 
+// Large scans are sent as one create request followed by appends, so each
+// request body stays below the backend size limit.
 export async function createDesktopFolderScan(
   request: DesktopFolderScanRequest,
 ) {
-  return sendJson<ReleaseImportSession>(
+  const [first, ...rest] = await desktopScanBatches(request)
+  const session = await sendJson<ReleaseImportSession>(
     '/api/imports/desktop-folder-scans',
     'POST',
-    request,
+    first,
   )
+  return appendDesktopScanBatches(session, rest)
 }
 
 export type ImportFolderBaselineFile = {
@@ -101,6 +110,54 @@ export async function appendDesktopFolderScan(
   sessionId: string,
   scan: DesktopFolderScanRequest,
   replaceDraftIds: string[] = [],
+) {
+  // A draft recreation must replace its drafts in one request.
+  if (replaceDraftIds.length > 0) {
+    return sendDesktopScanAppend(
+      sessionId,
+      trimCoverArtifacts(scan),
+      replaceDraftIds,
+    )
+  }
+
+  const [first, ...rest] = await desktopScanBatches(scan)
+  const session = await sendDesktopScanAppend(sessionId, first, [])
+  return appendDesktopScanBatches(session, rest)
+}
+
+// Only an oversized scan is split; it then follows the collection's active
+// disc-folder templates so a multi-disc release stays in one request.
+async function desktopScanBatches(scan: DesktopFolderScanRequest) {
+  const trimmed = trimCoverArtifacts(scan)
+  if (fitsDesktopScanBudget(trimmed)) {
+    return [trimmed]
+  }
+
+  const patterns = await loadImportPatterns()
+  return splitDesktopScan(scan, {
+    discTemplates: patterns.items
+      .filter((pattern) => pattern.kind === 'discFolder' && pattern.isActive)
+      .map((pattern) => pattern.template),
+  })
+}
+
+// Batches are appended one after another so each append sees the drafts the
+// previous ones created.
+function appendDesktopScanBatches(
+  session: ReleaseImportSession,
+  batches: DesktopFolderScanRequest[],
+) {
+  return batches.reduce<Promise<ReleaseImportSession>>(
+    async (previous, batch) =>
+      sendDesktopScanAppend((await previous).id, batch, []),
+    Promise.resolve(session),
+  )
+}
+
+function sendDesktopScanAppend(
+  sessionId: string,
+  scan: DesktopFolderScanRequest,
+  replaceDraftIds: string[],
 ) {
   return sendJson<ReleaseImportSession>(
     `/api/imports/${sessionId}/desktop-folder-scans`,
