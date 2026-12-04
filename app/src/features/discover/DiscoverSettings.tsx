@@ -1,9 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { SettingsMode } from '../settings/settingsModel'
 import { ViewModeSwitch } from '../settings/settingsShared'
-import { aiProvider, aiProviderDestination, aiProviders } from './aiProviders'
+import { aiProvider, aiProviderDestination } from './aiProviders'
+import { DiscoverConnectionFields } from './DiscoverConnectionFields'
 import { discoverBridge } from './discoverApi'
-import type { AiProvider, DiscoverStatus } from './discoverTypes'
+import type {
+  AiProvider,
+  DiscoverBridge,
+  DiscoverStatus,
+} from './discoverTypes'
 import './discover-settings.css'
 
 export function DiscoverSettings({
@@ -12,7 +17,6 @@ export function DiscoverSettings({
   const bridge = discoverBridge()
   const disclosureId = useId()
   const billingId = useId()
-  const modelHintId = useId()
   const [status, setStatus] = useState<DiscoverStatus | null>(null)
   const [provider, setProvider] = useState<AiProvider>('openai')
   const [apiKey, setApiKey] = useState('')
@@ -61,29 +65,11 @@ export function DiscoverSettings({
     const key = apiKey
     setApiKey('')
     try {
-      if (action === 'test') {
-        const result = await bridge.test()
-        if (mounted.current) setMessage(result.message)
-      } else {
-        const next =
-          action === 'save'
-            ? await bridge.save({
-                provider,
-                apiKey: key,
-                model: model.trim(),
-                consented,
-                ...(provider === 'custom' ? { baseUrl: baseUrl.trim() } : {}),
-              })
-            : await bridge.remove({ provider })
-        if (!mounted.current) return
-        setStatus(next)
-        selectProvider(action === 'save' ? provider : next.provider, next)
-        setMessage(
-          action === 'remove'
-            ? `${option.label} connection removed.`
-            : 'Recommendation settings saved.',
-        )
-      }
+      const text =
+        action === 'test'
+          ? (await bridge.test()).message
+          : await persist(bridge, action, key)
+      if (mounted.current && text) setMessage(text)
     } catch {
       if (mounted.current)
         setMessage(
@@ -95,15 +81,43 @@ export function DiscoverSettings({
     }
   }
 
+  async function persist(
+    target: DiscoverBridge,
+    action: 'save' | 'remove',
+    key: string,
+  ) {
+    if (action === 'remove') {
+      const next = await target.remove({ provider })
+      if (!mounted.current) return ''
+      setStatus(next)
+      selectProvider(next.provider, next)
+      return `${aiProvider(provider).label} connection removed.`
+    }
+    const next = await target.save({
+      provider,
+      apiKey: key,
+      model: model.trim(),
+      consented,
+      ...(provider === 'custom' ? { baseUrl: baseUrl.trim() } : {}),
+    })
+    if (!mounted.current) return ''
+    setStatus(next)
+    selectProvider(provider, next)
+    return 'Recommendation settings saved.'
+  }
+
   const option = aiProvider(provider)
   const saved = status?.providers[provider]
   const active = status?.provider === provider
   const destination = aiProviderDestination(provider, baseUrl)
-  const keyPlaceholder = saved?.configured
-    ? 'Leave blank to keep the saved key'
-    : option.keyRequired
-      ? `Enter your ${option.label} API key`
-      : 'Optional for local servers'
+  const canSave =
+    !pending &&
+    Boolean(status) &&
+    Boolean(model.trim()) &&
+    (provider !== 'custom' || Boolean(baseUrl.trim())) &&
+    (!option.keyRequired ||
+      Boolean(apiKey.trim()) ||
+      saved?.configured === true)
 
   return (
     <section className="discover-settings" aria-label="Recommendation settings">
@@ -131,81 +145,18 @@ export function DiscoverSettings({
             }}
           >
             <div className="discover-settings-columns">
-              <section
-                className="discover-settings-connection"
-                aria-label="Provider connection"
-              >
-                <h3>Connection</h3>
-                <label className="settings-control">
-                  <span>Provider</span>
-                  <select
-                    value={provider}
-                    onChange={(event) =>
-                      selectProvider(event.target.value as AiProvider, status)
-                    }
-                    disabled={pending || !status}
-                  >
-                    {aiProviders.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.id === 'custom'
-                          ? 'Custom (OpenAI-compatible)'
-                          : item.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                {provider === 'custom' ? (
-                  <label className="settings-control">
-                    <span>Endpoint URL</span>
-                    <input
-                      type="url"
-                      value={baseUrl}
-                      onChange={(event) => setBaseUrl(event.target.value)}
-                      placeholder="https://api.example.com/v1"
-                      disabled={pending || !status}
-                      autoComplete="off"
-                      spellCheck={false}
-                      required
-                    />
-                  </label>
-                ) : null}
-                <label className="settings-control">
-                  <span>Model</span>
-                  <input
-                    type="text"
-                    value={model}
-                    onChange={(event) => setModel(event.target.value)}
-                    disabled={pending || !status}
-                    aria-describedby={modelHintId}
-                    autoComplete="off"
-                    spellCheck={false}
-                    required
-                  />
-                </label>
-                <p id={modelHintId} className="discover-settings-hint">
-                  {option.modelHint}
-                </p>
-                <label className="settings-control">
-                  <span>API key</span>
-                  <input
-                    type="password"
-                    value={apiKey}
-                    onChange={(event) => setApiKey(event.target.value)}
-                    placeholder={keyPlaceholder}
-                    disabled={pending || !status}
-                    autoComplete="off"
-                    spellCheck={false}
-                  />
-                </label>
-                <p
-                  className="discover-settings-storage"
-                  data-storage={status?.storage}
-                >
-                  {status
-                    ? storageLabel(status)
-                    : 'Loading recommendation settings…'}
-                </p>
-              </section>
+              <DiscoverConnectionFields
+                provider={provider}
+                onProviderChange={(next) => selectProvider(next, status)}
+                baseUrl={baseUrl}
+                onBaseUrlChange={setBaseUrl}
+                model={model}
+                onModelChange={setModel}
+                apiKey={apiKey}
+                onApiKeyChange={setApiKey}
+                disabled={pending || !status}
+                status={status}
+              />
               <section
                 className="discover-settings-sharing"
                 aria-label="Data sharing and consent"
@@ -242,13 +193,7 @@ export function DiscoverSettings({
                 <button
                   className="button button-primary"
                   type="submit"
-                  disabled={
-                    pending ||
-                    !status ||
-                    !model.trim() ||
-                    (provider === 'custom' && !baseUrl.trim()) ||
-                    (option.keyRequired && !apiKey.trim() && !saved?.configured)
-                  }
+                  disabled={!canSave}
                 >
                   Save settings
                 </button>
@@ -337,12 +282,4 @@ function DiscoverSettingsHeader({
       </div>
     </header>
   )
-}
-
-function storageLabel(status: DiscoverStatus) {
-  if (status.storage === 'secure')
-    return 'Protected by operating-system secure storage'
-  if (status.storage === 'session')
-    return 'Session only — secure storage is unavailable; the key is lost when the app closes'
-  return 'Secure storage is unavailable; a new key will be kept for this session only'
 }

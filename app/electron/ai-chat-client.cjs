@@ -63,7 +63,9 @@ function normalizeBaseUrl(value) {
     (url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname))
   if (!secure || url.username || url.password || url.search || url.hash)
     return null
-  return url.href.replace(/\/+$/, '')
+  let href = url.href
+  while (href.endsWith('/')) href = href.slice(0, -1)
+  return href
 }
 
 function baseUrlFor(credentials) {
@@ -78,6 +80,25 @@ function providerError(status) {
   if (status === 404) return 'AI provider could not find the model or endpoint'
   if (status === 429) return 'AI provider rate or account limit reached'
   return 'AI provider request failed'
+}
+
+function providerOptions(credentials) {
+  const lowEffort = LOW_EFFORT_MODELS.has(credentials.model)
+  if (credentials.provider === 'openai')
+    return {
+      store: false,
+      max_completion_tokens: MAX_OUTPUT_TOKENS,
+      ...(lowEffort ? { reasoning_effort: 'low' } : {}),
+    }
+  if (credentials.provider === 'openrouter')
+    return {
+      max_tokens: MAX_OUTPUT_TOKENS,
+      // Route only to endpoints that honour the JSON schema and do not
+      // collect prompts for training or other non-transient use.
+      provider: { require_parameters: true, data_collection: 'deny' },
+      ...(lowEffort ? { reasoning: { effort: 'low' } } : {}),
+    }
+  return { max_tokens: MAX_OUTPUT_TOKENS }
 }
 
 function createAiChatClient({ fetchImpl = fetch } = {}) {
@@ -106,25 +127,6 @@ function createAiChatClient({ fetchImpl = fetch } = {}) {
       maxBytes,
       'AI provider response exceeded the size limit',
     )
-  }
-
-  function providerOptions(credentials) {
-    const lowEffort = LOW_EFFORT_MODELS.has(credentials.model)
-    if (credentials.provider === 'openai')
-      return {
-        store: false,
-        max_completion_tokens: MAX_OUTPUT_TOKENS,
-        ...(lowEffort ? { reasoning_effort: 'low' } : {}),
-      }
-    if (credentials.provider === 'openrouter')
-      return {
-        max_tokens: MAX_OUTPUT_TOKENS,
-        // Route only to endpoints that honour the JSON schema and do not
-        // collect prompts for training or other non-transient use.
-        provider: { require_parameters: true, data_collection: 'deny' },
-        ...(lowEffort ? { reasoning: { effort: 'low' } } : {}),
-      }
-    return { max_tokens: MAX_OUTPUT_TOKENS }
   }
 
   return {
@@ -156,7 +158,7 @@ function createAiChatClient({ fetchImpl = fetch } = {}) {
         },
       )
       const choice = Array.isArray(result?.choices) ? result.choices[0] : null
-      if (!choice || choice.finish_reason !== 'stop')
+      if (choice?.finish_reason !== 'stop')
         throw new Error('AI provider did not complete the request')
       const content = choice.message?.content
       if (choice.message?.refusal || typeof content !== 'string')
