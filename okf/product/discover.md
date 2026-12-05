@@ -3,7 +3,7 @@ type: Product Feature
 title: Discover
 description: Optional metadata-only recommendations for verified releases outside the collector's catalog.
 tags: [product, recommendations, privacy, imports]
-timestamp: 2026-12-04T00:00:00Z
+timestamp: 2026-12-05T00:00:00Z
 ---
 
 # Discover
@@ -72,10 +72,32 @@ Requests are bounded and cancellable. The six-request hourly session limit is
 shared by generation and connection tests. It counts attempted AI provider HTTP
 requests, including failed or subsequently cancelled attempts; local validation,
 catalog preflight and profile failures before that boundary do not consume it.
-Provider output cannot choose URLs,
+Each request allows up to 8,000 output tokens. Reasoning ("thinking") models
+count their hidden reasoning against that budget, so a smaller cap could be
+spent entirely on thinking and return no answer; providers bill actual usage.
+A reply cut off at the limit is reported as such, naming reasoning when the
+provider's usage shows it. Provider output cannot choose URLs,
 credentials, tools, local API routes, or catalog mutations. OpenAI requests use
 `store: false`; this does not promise zero provider retention or eliminate abuse
 monitoring. Consult the provider's current data controls and billing terms.
+
+## Readiness, Errors and Progress
+
+Generate stays disabled until the active provider is configured and its
+metadata-sharing consent is saved. Discover then explains which step is missing
+and can open Recommendation settings with the consent checkbox highlighted and
+focused; the settings badge distinguishes Not configured, Consent required and
+Connection ready. Errors shown to the collector name the cause (missing
+consent, Discogs not connected, hourly limit, timeout, rejected key, output
+limit) using only messages authored by the desktop modules, never provider or
+transport bodies.
+
+While generating, Electron reports four stages to the requesting window:
+Discogs check, ratings profile, AI request and Discogs verification. Progress
+events carry counts only (examples sent, leads received), never metadata. The
+page shows these stages with an elapsed timer and skeleton results; results
+arrive in one verified batch rather than streaming, because every lead must be
+catalog-verified before display.
 
 ## Review and Listening
 

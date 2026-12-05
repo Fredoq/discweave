@@ -24,7 +24,10 @@ const PROVIDERS = Object.freeze({
 })
 const PROVIDER_IDS = Object.freeze(Object.keys(PROVIDERS))
 const DEFAULT_PROVIDER = 'openai'
-const MAX_OUTPUT_TOKENS = 2000
+// Reasoning ("thinking") models spend part of this budget before they write
+// the answer, so it leaves room for a full 20-lead JSON reply after thinking.
+// Providers bill actual usage, not the cap.
+const MAX_OUTPUT_TOKENS = 8000
 const MAX_RESPONSE_BYTES = 65536
 const MAX_MODEL_LIST_BYTES = 1048576
 const LOW_EFFORT_MODELS = new Set(['gpt-6-luna', 'openai/gpt-6-luna'])
@@ -110,6 +113,11 @@ function providerOptions(credentials) {
   return { max_tokens: MAX_OUTPUT_TOKENS }
 }
 
+function reasoningTokens(result) {
+  const value = result?.usage?.completion_tokens_details?.reasoning_tokens
+  return Number.isInteger(value) ? value : 0
+}
+
 function createAiChatClient({ fetchImpl = fetch } = {}) {
   async function send(credentials, path, signal, beforeRequest, options) {
     const baseUrl = baseUrlFor(credentials ?? {})
@@ -167,6 +175,15 @@ function createAiChatClient({ fetchImpl = fetch } = {}) {
         },
       )
       const choice = Array.isArray(result?.choices) ? result.choices[0] : null
+      if (choice?.finish_reason === 'length')
+        throw Object.assign(
+          new Error(
+            reasoningTokens(result) > 0
+              ? 'AI provider model spent its output limit on reasoning before answering'
+              : 'AI provider model reached its output limit before finishing the answer',
+          ),
+          { code: 'ai_output_limit' },
+        )
       if (choice?.finish_reason !== 'stop')
         throw new Error('AI provider did not complete the request')
       const content = choice.message?.content

@@ -171,7 +171,7 @@ describe('Recommendation settings', () => {
     installDiscoverBridge()
     const user = userEvent.setup()
     render(<DiscoverSettings />)
-    expect(await screen.findByText('Connection configured')).toBeVisible()
+    expect(await screen.findByText('Connection ready')).toBeVisible()
     expect(
       screen.getByRole('region', { name: 'Provider connection' }),
     ).toBeVisible()
@@ -291,5 +291,84 @@ describe('Recommendation settings', () => {
     await user.clear(url)
     await user.type(url, 'https://other.example.com/v1')
     expect(screen.getByRole('checkbox')).not.toBeChecked()
+  })
+})
+
+describe('Recommendation settings consent guidance', () => {
+  it('explains and highlights missing consent instead of testing the connection', async () => {
+    const bridge = installDiscoverBridge({
+      status: vi.fn().mockResolvedValue(
+        testDiscoverStatus({
+          provider: 'openrouter',
+          model: 'qwen/qwen4-35b-a3b',
+          consented: false,
+        }),
+      ),
+    })
+    const user = userEvent.setup()
+    const { container } = render(<DiscoverSettings />)
+    expect(await screen.findByText('Consent required')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Test connection' }))
+    expect(bridge.test).not.toHaveBeenCalled()
+    expect(
+      screen.getByText(/Metadata sharing with OpenRouter is not allowed yet/),
+    ).toBeVisible()
+    const checkbox = screen.getByRole('checkbox')
+    await waitFor(() => expect(checkbox).toHaveFocus())
+    expect(
+      container.querySelector('.discover-settings-consent-box'),
+    ).toHaveAttribute('data-attention', 'true')
+    await user.click(checkbox)
+    expect(
+      container.querySelector('.discover-settings-consent-box'),
+    ).toHaveAttribute('data-attention', 'false')
+    expect(checkbox).toHaveAccessibleDescription(/Save settings to apply\./)
+  })
+
+  it('warns after saving without consent that Discover stays off', async () => {
+    installDiscoverBridge({
+      status: vi
+        .fn()
+        .mockResolvedValue(testDiscoverStatus({ consented: false })),
+      save: vi.fn().mockResolvedValue(testDiscoverStatus({ consented: false })),
+    })
+    const user = userEvent.setup()
+    render(<DiscoverSettings />)
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Save settings' }),
+      ).toBeEnabled(),
+    )
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+    expect(
+      await screen.findByText(
+        /Discover stays off until you allow metadata sharing with OpenAI/,
+      ),
+    ).toBeVisible()
+  })
+
+  it('shows a specific provider error from the connection test', async () => {
+    installDiscoverBridge({
+      test: vi
+        .fn()
+        .mockRejectedValue(
+          new Error(
+            "Error invoking remote method 'discweave:discover:test': Error: AI provider rejected the API key",
+          ),
+        ),
+    })
+    const user = userEvent.setup()
+    render(<DiscoverSettings />)
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Test connection' }),
+      ).toBeEnabled(),
+    )
+    await user.click(screen.getByRole('button', { name: 'Test connection' }))
+    expect(
+      await screen.findByText(
+        'OpenAI rejected the API key. Check the key and model in Recommendation settings.',
+      ),
+    ).toBeVisible()
   })
 })

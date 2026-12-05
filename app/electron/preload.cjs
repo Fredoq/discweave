@@ -11,6 +11,12 @@ contextBridge.exposeInMainWorld('discweaveDesktop', {
     generate: (request) =>
       ipcRenderer.invoke('discweave:discover:generate', request),
     cancel: () => ipcRenderer.invoke('discweave:discover:cancel'),
+    onProgress: (listener) => {
+      const handler = (_event, progress) => listener(progress)
+      ipcRenderer.on('discweave:discover:progress', handler)
+      return () =>
+        ipcRenderer.removeListener('discweave:discover:progress', handler)
+    },
   },
   backend: {
     status: () => ipcRenderer.invoke('discweave:backend:status'),
