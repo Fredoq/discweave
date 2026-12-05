@@ -5,7 +5,7 @@ import {
   saveDiscoverFeedback,
 } from './discoverApi'
 import { aiProviderDestination } from './aiProviders'
-import { describeDiscoverError, type DiscoverErrorKind } from './discoverErrors'
+import { describeDiscoverError } from './discoverErrors'
 import type {
   DiscoverFeedback,
   DiscoverProgressEvent,
@@ -27,7 +27,6 @@ export function useDiscover(
   const [pending, setPending] = useState(false)
   const [actionPending, setActionPending] = useState(false)
   const [error, setError] = useState('')
-  const [errorKind, setErrorKind] = useState<DiscoverErrorKind | null>(null)
   const [progress, setProgress] = useState<DiscoverProgress | null>(null)
   const [notice, setNotice] = useState('')
   const current = useRef(0)
@@ -75,7 +74,6 @@ export function useDiscover(
     active.current = true
     setPending(true)
     setError('')
-    setErrorKind(null)
     setNotice('')
     setProgress({ stage: 'catalog', startedAt: Date.now() })
     const unsubscribe = bridge.onProgress?.((event) => {
@@ -85,14 +83,13 @@ export function useDiscover(
     try {
       const next = await bridge.generate({ mode, ...context })
       if (mounted.current && current.current === request) setResult(next)
-    } catch (failure) {
+    } catch (error_) {
       if (mounted.current && current.current === request) {
         const described = describeDiscoverError(
-          failure,
+          error_,
           aiProviderDestination(status.provider, status.baseUrl),
           'Recommendations could not be generated. Check your AI provider and Discogs settings, then try again.',
         )
-        setErrorKind(described.kind)
         setError(`${described.message} Previous results are unchanged.`)
       }
     } finally {
@@ -179,7 +176,6 @@ export function useDiscover(
     busy.current = true
     setActionPending(true)
     setError('')
-    setErrorKind(null)
     setNotice('')
     const controller = new AbortController()
     actionController.current = controller
@@ -208,7 +204,6 @@ export function useDiscover(
     pending,
     actionPending,
     error,
-    errorKind,
     notice,
     progress,
     generate,
