@@ -23,7 +23,7 @@ export function testDiscoverStatus(
       custom: { configured: false, model: '', consented: false, baseUrl: '' },
     },
     storage: 'secure',
-    limits: { requestsPerHour: 6, maxOutputTokens: 2000, timeoutSeconds: 180 },
+    limits: { requestsPerHour: 6, maxOutputTokens: 8000, timeoutSeconds: 180 },
     ...patch,
   }
   // Keep the active provider entry consistent with top-level overrides.

@@ -1,4 +1,5 @@
 import { Disc3 } from 'lucide-react'
+import type { CSSProperties } from 'react'
 import { discoverDisplayValues } from './discoverDisplayValues'
 import { DiscoverReleaseDetail } from './DiscoverReleaseDetail'
 import type {
@@ -129,8 +130,11 @@ export function DiscoverContent({
           aria-label="Recommended releases"
         >
           <ul className="discover-list">
-            {result.items.map((release) => (
-              <li key={release.externalId}>
+            {result.items.map((release, index) => (
+              <li
+                key={release.externalId}
+                style={{ '--discover-row-index': index } as CSSProperties}
+              >
                 <button
                   className="discover-release-row"
                   type="button"
@@ -194,7 +198,7 @@ function DiscoverEmptyState({
           Generate up to ten releases from the music you have rated. No seed
           selection is needed.
         </p>
-        <DiscoverSetupMessage available={available} ready={ready} />
+        <DiscoverSetupMessage available={available} />
         <p className="discover-muted">
           Low ratings help avoid poor matches; unrated music is not treated as a
           dislike.
@@ -206,20 +210,14 @@ function DiscoverEmptyState({
 
 function DiscoverSetupMessage({
   available,
-  ready,
-}: Readonly<{ available: boolean; ready: boolean }>) {
-  if (!available)
-    return (
-      <p>
-        Open DiscWeave desktop to generate recommendations securely with your
-        own AI provider key.
-      </p>
-    )
-  if (ready) return null
+}: Readonly<{
+  available: boolean
+}>) {
+  if (available) return null
   return (
     <p>
-      Set up an AI provider and allow metadata sharing in Recommendation
-      settings. Discogs must also be configured in Settings → Integrations.
+      Open DiscWeave desktop to generate recommendations securely with your own
+      AI provider key.
     </p>
   )
 }

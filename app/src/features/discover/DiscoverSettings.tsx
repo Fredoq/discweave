@@ -4,6 +4,7 @@ import { ViewModeSwitch } from '../settings/settingsShared'
 import { aiProvider, aiProviderDestination } from './aiProviders'
 import { DiscoverConnectionFields } from './DiscoverConnectionFields'
 import { discoverBridge } from './discoverApi'
+import { consentMessage, describeDiscoverError } from './discoverErrors'
 import type {
   AiProvider,
   DiscoverBridge,
@@ -13,10 +14,15 @@ import './discover-settings.css'
 
 export function DiscoverSettings({
   onModeChange,
-}: Readonly<{ onModeChange?: (mode: SettingsMode) => void }>) {
+  focusConsent = false,
+}: Readonly<{
+  onModeChange?: (mode: SettingsMode) => void
+  focusConsent?: boolean
+}>) {
   const bridge = discoverBridge()
   const disclosureId = useId()
   const billingId = useId()
+  const noteId = useId()
   const [status, setStatus] = useState<DiscoverStatus | null>(null)
   const [provider, setProvider] = useState<AiProvider>('openai')
   const [apiKey, setApiKey] = useState('')
@@ -25,8 +31,12 @@ export function DiscoverSettings({
   const [consented, setConsented] = useState(false)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState('')
+  const [consentAttention, setConsentAttention] = useState(false)
   const mounted = useRef(false)
   const busy = useRef(false)
+  const consentInput = useRef<HTMLInputElement>(null)
+  // Only the first status load after opening may jump to the consent box.
+  const focusOnOpen = useRef(focusConsent)
 
   useEffect(() => {
     mounted.current = true
@@ -37,6 +47,8 @@ export function DiscoverSettings({
         if (!current) return
         setStatus(next)
         selectProvider(next.provider, next)
+        if (focusOnOpen.current && next.configured && !next.consented)
+          revealConsent()
       })
       .catch(() => {
         if (current) setMessage('Recommendation settings could not be loaded.')
@@ -46,6 +58,16 @@ export function DiscoverSettings({
       mounted.current = false
     }
   }, [bridge])
+
+  // Brings the consent checkbox into view and focus so it cannot be missed.
+  function revealConsent() {
+    setConsentAttention(true)
+    requestAnimationFrame(() => {
+      const input = consentInput.current
+      input?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+      input?.focus({ preventScroll: true })
+    })
+  }
 
   // Each provider keeps its own saved model, endpoint and consent.
   function selectProvider(next: AiProvider, from: DiscoverStatus | null) {
@@ -71,6 +93,11 @@ export function DiscoverSettings({
 
   async function perform(action: 'save' | 'remove' | 'test') {
     if (!bridge || busy.current) return
+    if (action === 'test' && saved && !saved.consented) {
+      setMessage(consentMessage(destination))
+      revealConsent()
+      return
+    }
     busy.current = true
     setPending(true)
     setMessage('')
@@ -82,11 +109,15 @@ export function DiscoverSettings({
           ? (await bridge.test()).message
           : await persist(bridge, action, key)
       if (mounted.current && text) setMessage(text)
-    } catch {
-      if (mounted.current)
-        setMessage(
-          'The operation could not be completed. Check your settings and try again.',
-        )
+    } catch (error) {
+      if (!mounted.current) return
+      const described = describeDiscoverError(
+        error,
+        destination,
+        'The operation could not be completed. Check your settings and try again.',
+      )
+      setMessage(described.message)
+      if (described.kind === 'consent') revealConsent()
     } finally {
       busy.current = false
       if (mounted.current) setPending(false)
@@ -115,7 +146,12 @@ export function DiscoverSettings({
     if (!mounted.current) return ''
     setStatus(next)
     selectProvider(provider, next)
-    return 'Recommendation settings saved.'
+    if (!consented) {
+      setConsentAttention(true)
+      return `Settings saved, but Discover stays off until you allow metadata sharing with ${destination}.`
+    }
+    setConsentAttention(false)
+    return 'Recommendation settings saved. Discover is ready.'
   }
 
   const option = aiProvider(provider)
@@ -185,19 +221,31 @@ export function DiscoverSettings({
                 <p id={billingId} className="discover-settings-billing">
                   <strong>Paid API usage.</strong> {option.billing}
                 </p>
-                <label className="discover-settings-consent">
-                  <input
-                    type="checkbox"
-                    checked={consented}
-                    onChange={(event) => setConsented(event.target.checked)}
-                    disabled={pending || !status}
-                    aria-describedby={`${disclosureId} ${billingId}`}
-                  />
-                  <span>
-                    I allow Discover to send this metadata to {destination} when
-                    I generate recommendations.
-                  </span>
-                </label>
+                <div
+                  className="discover-settings-consent-box"
+                  data-attention={consentAttention && !consented}
+                >
+                  <label className="discover-settings-consent">
+                    <input
+                      ref={consentInput}
+                      type="checkbox"
+                      checked={consented}
+                      onChange={(event) => {
+                        setConsented(event.target.checked)
+                        if (event.target.checked) setConsentAttention(false)
+                      }}
+                      disabled={pending || !status}
+                      aria-describedby={`${noteId} ${disclosureId} ${billingId}`}
+                    />
+                    <span>
+                      I allow Discover to send this metadata to {destination}{' '}
+                      when I generate recommendations.
+                    </span>
+                  </label>
+                  <p id={noteId} className="discover-settings-consent-note">
+                    {consentNote(consented, saved?.consented === true)}
+                  </p>
+                </div>
               </section>
             </div>
             <footer className="discover-settings-footer">
@@ -283,17 +331,37 @@ function DiscoverSettingsHeader({
             {aiProvider(status.provider).label}
           </span>
         ) : null}
-        {desktopAvailable && status ? (
-          <span
-            className="discover-settings-badge"
-            data-configured={status.configured}
-          >
-            {status.configured ? 'Connection configured' : 'Not configured'}
-          </span>
-        ) : null}
+        {desktopAvailable && status ? <ReadinessBadge status={status} /> : null}
       </div>
     </header>
   )
+}
+
+function ReadinessBadge({ status }: Readonly<{ status: DiscoverStatus }>) {
+  let state = 'off'
+  let label = 'Not configured'
+  if (status.configured && !status.consented) {
+    state = 'attention'
+    label = 'Consent required'
+  } else if (status.configured) {
+    state = 'ready'
+    label = 'Connection ready'
+  }
+  return (
+    <span className="discover-settings-badge" data-state={state}>
+      {label}
+    </span>
+  )
+}
+
+function consentNote(consented: boolean, savedConsent: boolean) {
+  if (consented !== savedConsent)
+    return consented
+      ? 'Save settings to apply.'
+      : 'Save settings to withdraw consent.'
+  return consented
+    ? 'Allowed.'
+    : 'Required. Discover and Test connection stay off until this is allowed and saved.'
 }
 
 function sameEndpoint(value: string, saved: string) {

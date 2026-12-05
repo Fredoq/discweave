@@ -212,6 +212,7 @@ describe('desktop preload contract', () => {
       'test',
       'generate',
       'cancel',
+      'onProgress',
     ])
     await bridge.discover.remove({ provider: 'openrouter' })
     expect(invoke).toHaveBeenLastCalledWith('discweave:discover:remove', {
@@ -236,5 +237,35 @@ describe('desktop preload contract', () => {
     expect(invoke).toHaveBeenLastCalledWith('discweave:discover:generate', {
       mode: 'familiar',
     })
+  })
+
+  it('forwards Discover progress events and unsubscribes the listener', () => {
+    const on = vi.fn()
+    const removeListener = vi.fn()
+    const exposeInMainWorld = vi.fn()
+    Module._load = function load(request, parent, isMain) {
+      if (request === 'electron')
+        return {
+          contextBridge: { exposeInMainWorld },
+          ipcRenderer: { invoke: vi.fn(), on, removeListener },
+        }
+      return originalLoad.call(this, request, parent, isMain)
+    }
+    require(preloadPath)
+    const bridge = exposeInMainWorld.mock.calls[0][1]
+    const listener = vi.fn()
+    const unsubscribe = bridge.discover.onProgress(listener)
+    expect(on).toHaveBeenCalledWith(
+      'discweave:discover:progress',
+      expect.any(Function),
+    )
+    const handler = on.mock.calls[0][1]
+    handler({ sender: 'ignored' }, { stage: 'model', examples: 12 })
+    expect(listener).toHaveBeenCalledWith({ stage: 'model', examples: 12 })
+    unsubscribe()
+    expect(removeListener).toHaveBeenCalledWith(
+      'discweave:discover:progress',
+      handler,
+    )
   })
 })

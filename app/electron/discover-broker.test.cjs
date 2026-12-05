@@ -48,6 +48,36 @@ describe('Discover broker', () => {
     })
     expect(JSON.stringify(backend.mock.calls)).not.toContain('private-test-key')
   })
+  it('reports generation stages to the requesting window without metadata', async () => {
+    const { broker, backend, sender } = fixture()
+    backend.mockReset()
+    backend
+      .mockResolvedValueOnce({ configured: true, enabled: true })
+      .mockResolvedValueOnce({
+        profileToken: 'private-token',
+        examples: [{ artist: 'Private Artist', title: 'Private Title' }],
+      })
+      .mockResolvedValue({ items: [] })
+    sender.send = vi.fn()
+    sender.isDestroyed = () => false
+    await broker.generate(sender, { mode: 'familiar' })
+    expect(sender.send.mock.calls).toEqual([
+      ['discweave:discover:progress', { stage: 'catalog' }],
+      ['discweave:discover:progress', { stage: 'profile' }],
+      ['discweave:discover:progress', { stage: 'model', examples: 1 }],
+      ['discweave:discover:progress', { stage: 'verify', leads: 1 }],
+    ])
+    expect(JSON.stringify(sender.send.mock.calls)).not.toContain('Private')
+  })
+  it('does not report progress to a destroyed window', async () => {
+    const { broker, sender } = fixture()
+    sender.send = vi.fn()
+    sender.isDestroyed = () => true
+    await expect(
+      broker.generate(sender, { mode: 'familiar' }),
+    ).rejects.toThrow()
+    expect(sender.send).not.toHaveBeenCalled()
+  })
   it('requires metadata consent before any catalog or provider request', async () => {
     const { broker, vault, provider, backend, sender } = fixture()
     vault.credentials.mockResolvedValue({ consented: false })

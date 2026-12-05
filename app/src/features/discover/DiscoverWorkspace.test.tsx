@@ -8,7 +8,7 @@ import {
   testDiscoverRelease,
   testDiscoverStatus,
 } from './discoverTestFixtures'
-import type { DiscoverResult } from './discoverTypes'
+import type { DiscoverProgressEvent, DiscoverResult } from './discoverTypes'
 
 afterEach(() => {
   cleanup()
@@ -203,7 +203,11 @@ describe('Discover workspace', () => {
     const { unmount } = render(<DiscoverWorkspace onNavigateToUrl={vi.fn()} />)
     await user.click(screen.getByRole('button', { name: 'Generate 10' }))
     expect(bridge.generate).not.toHaveBeenCalled()
-    expect(screen.getByText(/allow metadata sharing/)).toBeVisible()
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Allow metadata sharing to start Discover',
+      }),
+    ).toBeVisible()
     unmount()
     Object.defineProperty(window, 'discweaveDesktop', {
       configurable: true,
@@ -329,3 +333,111 @@ function requestBody(init: RequestInit | undefined): unknown {
   if (typeof init?.body !== 'string') throw new Error('Expected a JSON request')
   return JSON.parse(init.body) as unknown
 }
+
+describe('Discover generation progress', () => {
+  it('shows staged progress, counts and skeleton rows until results arrive', async () => {
+    const request = deferred<DiscoverResult>()
+    let report: (event: DiscoverProgressEvent) => void = () => undefined
+    const unsubscribe = vi.fn()
+    installDiscoverBridge({
+      generate: vi.fn().mockReturnValue(request.promise),
+      onProgress: vi.fn((listener: (event: DiscoverProgressEvent) => void) => {
+        report = listener
+        return unsubscribe
+      }),
+    })
+    const { user, container } = await renderReady()
+    await user.click(screen.getByRole('button', { name: 'Generate 10' }))
+    const panel = screen.getByRole('region', { name: 'Generation progress' })
+    expect(panel).toHaveTextContent('Finding releases for you')
+    expect(panel).toHaveTextContent('Familiar · OpenAI · gpt-6-luna')
+    expect(panel).toHaveTextContent('0:00')
+    expect(container.querySelectorAll('.discover-skeleton-row')).toHaveLength(6)
+    expect(
+      screen.getAllByRole('listitem', { current: 'step' })[0],
+    ).toHaveTextContent('Check the Discogs connection')
+    act(() => report({ stage: 'profile' }))
+    act(() => report({ stage: 'model', examples: 24 }))
+    expect(panel).toHaveTextContent('24 rated examples prepared.')
+    expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
+      'Ask OpenAI for ideas',
+    )
+    act(() => report({ stage: 'verify', leads: 17 }))
+    act(() => report({ stage: 'profile' }))
+    expect(panel).toHaveTextContent('17 suggestions received.')
+    expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent(
+      'Matching 17 suggestions',
+    )
+    await act(async () => {
+      request.resolve({ items: [testDiscoverRelease()], message: '' })
+      await request.promise
+    })
+    expect(
+      screen.queryByRole('region', { name: 'Generation progress' }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('heading', { name: 'Verified release 123' }),
+    ).toBeVisible()
+    expect(unsubscribe).toHaveBeenCalledTimes(1)
+  })
+
+  it('names missing consent instead of a generic failure', async () => {
+    installDiscoverBridge({
+      generate: vi
+        .fn()
+        .mockRejectedValue(
+          new Error(
+            "Error invoking remote method 'discweave:discover:generate': Error: Discover requires a configured AI provider and consent to metadata sharing",
+          ),
+        ),
+    })
+    const { user } = await renderReady()
+    await user.click(screen.getByRole('button', { name: 'Generate 10' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Metadata sharing with OpenAI is not allowed yet.',
+    )
+  })
+
+  it('explains a reasoning model that used its whole output budget', async () => {
+    installDiscoverBridge({
+      status: vi.fn().mockResolvedValue(
+        testDiscoverStatus({
+          provider: 'openrouter',
+          model: 'qwen/qwen4-35b-a3b',
+        }),
+      ),
+      generate: vi
+        .fn()
+        .mockRejectedValue(
+          new Error(
+            "Error invoking remote method 'discweave:discover:generate': Error: AI provider model spent its output limit on reasoning before answering",
+          ),
+        ),
+    })
+    const { user } = await renderReady()
+    await user.click(screen.getByRole('button', { name: 'Generate 10' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The OpenRouter model spent its whole output budget on reasoning',
+    )
+  })
+
+  it('opens settings at the consent checkbox from the setup callout', async () => {
+    installDiscoverBridge({
+      status: vi
+        .fn()
+        .mockResolvedValue(testDiscoverStatus({ consented: false })),
+    })
+    const user = userEvent.setup()
+    render(<DiscoverWorkspace onNavigateToUrl={vi.fn()} />)
+    expect(screen.getByRole('button', { name: 'Generate 10' })).toBeDisabled()
+    await user.click(
+      await screen.findByRole('button', { name: 'Review and allow sharing' }),
+    )
+    const checkbox = await screen.findByRole('checkbox', {
+      name: /I allow Discover to send this metadata to OpenAI/,
+    })
+    await waitFor(() => expect(checkbox).toHaveFocus())
+    expect(checkbox).toHaveAccessibleDescription(/Required\./)
+    expect(screen.getByText('Consent required')).toBeVisible()
+  })
+})

@@ -25,12 +25,11 @@ function renderContent(ready = false, available = true) {
 }
 
 describe('Discover archive layout', () => {
-  it('combines setup instructions and the empty state into one padded panel', () => {
+  it('keeps the setup empty state in one padded panel', () => {
     const { container } = renderContent()
     expect(
       screen.getByRole('heading', { name: 'Set up release discovery' }),
     ).toBeVisible()
-    expect(screen.getByText(/allow metadata sharing/)).toBeVisible()
     expect(container.querySelectorAll('.panel')).toHaveLength(1)
     expect(container.querySelector('.panel')).toHaveClass(
       'discover-empty-state',

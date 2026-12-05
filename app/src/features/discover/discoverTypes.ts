@@ -47,6 +47,14 @@ export type DiscoverRequest = {
   trackId?: string
 }
 
+export type DiscoverStage = 'catalog' | 'profile' | 'model' | 'verify'
+
+export type DiscoverProgressEvent = {
+  stage: DiscoverStage
+  examples?: number
+  leads?: number
+}
+
 export type DiscoverBridge = {
   status: () => Promise<DiscoverStatus>
   save: (request: {
@@ -60,4 +68,7 @@ export type DiscoverBridge = {
   test: () => Promise<{ ok: boolean; message: string }>
   generate: (request: DiscoverRequest) => Promise<DiscoverResult>
   cancel: () => Promise<void>
+  // Older desktop builds do not report progress; the UI then stays on the
+  // first stage with an elapsed timer.
+  onProgress?: (listener: (event: DiscoverProgressEvent) => void) => () => void
 }

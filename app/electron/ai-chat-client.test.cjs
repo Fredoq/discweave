@@ -43,7 +43,7 @@ describe('OpenAI-compatible chat client', () => {
       require_parameters: true,
       data_collection: 'deny',
     })
-    expect(body.max_tokens).toBe(2000)
+    expect(body.max_tokens).toBe(8000)
     expect(body.reasoning).toEqual({ effort: 'low' })
     expect(body.store).toBeUndefined()
     expect(body.response_format.json_schema).toMatchObject({
@@ -68,7 +68,7 @@ describe('OpenAI-compatible chat client', () => {
     expect(url).toBe('http://localhost:11434/v1/chat/completions')
     expect(options.headers.Authorization).toBeUndefined()
     const body = JSON.parse(options.body)
-    expect(body.max_tokens).toBe(2000)
+    expect(body.max_tokens).toBe(8000)
     expect(body.provider).toBeUndefined()
   })
 
@@ -163,6 +163,42 @@ describe('OpenAI-compatible chat client', () => {
     const fetchImpl = vi.fn().mockResolvedValue(
       Response.json({
         choices: [{ finish_reason: 'length', message: { content: '{"le' } }],
+      }),
+    )
+    await expect(
+      createAiChatClient({ fetchImpl }).completeJson(
+        { provider: 'openai', apiKey: 'private-key', model: 'gpt-6-luna' },
+        prompt,
+      ),
+    ).rejects.toThrow('reached its output limit')
+  })
+
+  it('names reasoning as the cause when thinking used the output limit', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      Response.json({
+        choices: [{ finish_reason: 'length', message: { content: '' } }],
+        usage: {
+          completion_tokens: 8000,
+          completion_tokens_details: { reasoning_tokens: 7990 },
+        },
+      }),
+    )
+    await expect(
+      createAiChatClient({ fetchImpl }).completeJson(
+        {
+          provider: 'openrouter',
+          apiKey: 'private-key',
+          model: 'qwen/qwen4-35b-a3b',
+        },
+        prompt,
+      ),
+    ).rejects.toThrow('spent its output limit on reasoning')
+  })
+
+  it('keeps other unfinished replies generic', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      Response.json({
+        choices: [{ finish_reason: 'content_filter', message: {} }],
       }),
     )
     await expect(

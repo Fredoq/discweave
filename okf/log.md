@@ -1,5 +1,11 @@
 # OKF Maintenance Log
 
+## 2026-12-05
+
+- Recorded Discover readiness guidance, cause-specific errors, staged
+  generation progress, and the 8,000-token output budget for reasoning models.
+  See [Discover](product/discover.md).
+
 ## 2026-11-14
 
 - Defined local primary-cover selection in import review, app-owned image

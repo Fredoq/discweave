@@ -4,8 +4,11 @@ import {
   discoverBridge,
   saveDiscoverFeedback,
 } from './discoverApi'
+import { aiProviderDestination } from './aiProviders'
+import { describeDiscoverError, type DiscoverErrorKind } from './discoverErrors'
 import type {
   DiscoverFeedback,
+  DiscoverProgressEvent,
   DiscoverMode,
   DiscoverRelease,
   DiscoverResult,
@@ -24,6 +27,8 @@ export function useDiscover(
   const [pending, setPending] = useState(false)
   const [actionPending, setActionPending] = useState(false)
   const [error, setError] = useState('')
+  const [errorKind, setErrorKind] = useState<DiscoverErrorKind | null>(null)
+  const [progress, setProgress] = useState<DiscoverProgress | null>(null)
   const [notice, setNotice] = useState('')
   const current = useRef(0)
   const active = useRef(false)
@@ -70,19 +75,32 @@ export function useDiscover(
     active.current = true
     setPending(true)
     setError('')
+    setErrorKind(null)
     setNotice('')
+    setProgress({ stage: 'catalog', startedAt: Date.now() })
+    const unsubscribe = bridge.onProgress?.((event) => {
+      if (mounted.current && current.current === request)
+        setProgress((previous) => nextProgress(previous, event))
+    })
     try {
       const next = await bridge.generate({ mode, ...context })
       if (mounted.current && current.current === request) setResult(next)
-    } catch {
-      if (mounted.current && current.current === request)
-        setError(
-          'Recommendations could not be generated. Check your AI provider and Discogs settings, then try again. Previous results are unchanged.',
+    } catch (failure) {
+      if (mounted.current && current.current === request) {
+        const described = describeDiscoverError(
+          failure,
+          aiProviderDestination(status.provider, status.baseUrl),
+          'Recommendations could not be generated. Check your AI provider and Discogs settings, then try again.',
         )
+        setErrorKind(described.kind)
+        setError(`${described.message} Previous results are unchanged.`)
+      }
     } finally {
+      unsubscribe?.()
       if (mounted.current && current.current === request) {
         active.current = false
         setPending(false)
+        setProgress(null)
       }
     }
   }
@@ -99,6 +117,7 @@ export function useDiscover(
       active.current = false
       if (mounted.current) {
         setPending(false)
+        setProgress(null)
         setNotice('Generation cancelled. Previous results are unchanged.')
       }
     }
@@ -160,6 +179,7 @@ export function useDiscover(
     busy.current = true
     setActionPending(true)
     setError('')
+    setErrorKind(null)
     setNotice('')
     const controller = new AbortController()
     actionController.current = controller
@@ -188,9 +208,31 @@ export function useDiscover(
     pending,
     actionPending,
     error,
+    errorKind,
     notice,
+    progress,
     generate,
     cancel,
     act,
+  }
+}
+
+export type DiscoverProgress = DiscoverProgressEvent & { startedAt: number }
+
+const STAGES = ['catalog', 'profile', 'model', 'verify'] as const
+
+// Stages only move forward; counts from earlier stages are kept for display.
+function nextProgress(
+  previous: DiscoverProgress | null,
+  event: DiscoverProgressEvent,
+): DiscoverProgress | null {
+  if (!previous || !STAGES.includes(event.stage)) return previous
+  if (STAGES.indexOf(event.stage) < STAGES.indexOf(previous.stage))
+    return previous
+  return {
+    ...previous,
+    stage: event.stage,
+    ...(Number.isInteger(event.examples) ? { examples: event.examples } : {}),
+    ...(Number.isInteger(event.leads) ? { leads: event.leads } : {}),
   }
 }
