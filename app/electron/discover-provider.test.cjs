@@ -53,7 +53,7 @@ describe('Discover AI provider transport', () => {
     expect(options.headers.Authorization).toBe('Bearer test-private-key')
     const body = JSON.parse(options.body)
     expect(body.store).toBe(false)
-    expect(body.max_completion_tokens).toBe(2000)
+    expect(body.max_completion_tokens).toBe(8000)
     expect(body.reasoning_effort).toBe('low')
     expect(body.response_format.type).toBe('json_schema')
     expect(body.response_format.json_schema.strict).toBe(true)
@@ -110,7 +110,7 @@ describe('Discover AI provider transport', () => {
         profile,
         'familiar',
       ),
-    ).rejects.toThrow('did not complete')
+    ).rejects.toThrow('reached its output limit')
   })
   it('rejects oversized responses', async () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response('x'.repeat(65537)))

@@ -1,0 +1,262 @@
+.discover-progress {
+  display: grid;
+  gap: 14px;
+  padding: 20px 22px;
+}
+
+.discover-progress-header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.discover-progress-header > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.discover-progress-header h2 {
+  margin: 0;
+  color: var(--color-heading);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+.discover-progress-header p {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.discover-progress-disc {
+  display: grid;
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  color: var(--color-heading);
+  background: var(--color-surface-subtle);
+}
+
+.discover-progress-disc svg {
+  animation: discover-spin 2.4s linear infinite;
+}
+
+.discover-progress-elapsed {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+  color: var(--color-text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.discover-progress-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.discover-progress-bar span {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--color-border);
+}
+
+.discover-progress-bar span[data-state='done'] {
+  background: #617660;
+}
+
+.discover-progress-bar span[data-state='active'] {
+  background:
+    linear-gradient(90deg, transparent 0%, #617660 50%, transparent 100%) 0 0 /
+      50% 100% no-repeat,
+    #d3dfd0;
+  animation: discover-progress-sweep 1.6s ease-in-out infinite;
+}
+
+.discover-progress-steps {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.discover-progress-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 7px 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.discover-progress-steps li[data-state='pending'] {
+  color: var(--color-soft);
+}
+
+.discover-progress-steps li[data-state='active'] strong {
+  color: var(--color-heading);
+}
+
+.discover-progress-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.discover-progress-text strong {
+  font-weight: 600;
+}
+
+.discover-progress-icon {
+  display: grid;
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin-top: 0;
+  place-items: center;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 50%;
+  color: var(--color-heading);
+  background: var(--color-surface);
+}
+
+li[data-state='done'] .discover-progress-icon {
+  border-color: #617660;
+  color: #fff;
+  background: #617660;
+}
+
+li[data-state='active'] .discover-progress-icon {
+  border-color: #617660;
+  color: #617660;
+}
+
+.discover-progress-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-border-strong);
+}
+
+.discover-progress-spin {
+  animation: discover-spin 0.9s linear infinite;
+}
+
+.discover-progress-slow {
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--color-border);
+}
+
+.discover-skeleton {
+  pointer-events: none;
+}
+
+.discover-skeleton-row {
+  display: grid;
+  gap: 7px;
+  padding: 13px 14px;
+}
+
+.discover-skeleton-line,
+.discover-skeleton-block {
+  display: block;
+  height: 10px;
+  border-radius: 4px;
+  background: linear-gradient(
+      90deg,
+      var(--color-border) 0%,
+      var(--color-surface-subtle) 50%,
+      var(--color-border) 100%
+    )
+    0 0 / 200% 100%;
+  animation: discover-shimmer 1.6s ease-in-out infinite;
+}
+
+.discover-skeleton-line[data-size='title'] {
+  width: 46%;
+  height: 12px;
+}
+
+.discover-skeleton-line[data-size='artist'] {
+  width: 30%;
+}
+
+.discover-skeleton-line[data-size='meta'] {
+  width: 38%;
+  opacity: 0.7;
+}
+
+.discover-skeleton-line[data-size='body'] {
+  width: 100%;
+}
+
+.discover-skeleton-row:nth-child(2n)
+  .discover-skeleton-line[data-size='title'] {
+  width: 58%;
+}
+
+.discover-skeleton-row:nth-child(3n)
+  .discover-skeleton-line[data-size='artist'] {
+  width: 22%;
+}
+
+.discover-skeleton-block {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+}
+
+@keyframes discover-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes discover-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes discover-progress-sweep {
+  from {
+    background-position:
+      -100% 0,
+      0 0;
+  }
+
+  to {
+    background-position:
+      200% 0,
+      0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .discover-progress-disc svg,
+  .discover-progress-spin,
+  .discover-skeleton-line,
+  .discover-skeleton-block,
+  .discover-progress-bar span[data-state='active'] {
+    animation: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .discover-progress {
+    padding: 16px;
+  }
+}

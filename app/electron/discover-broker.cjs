@@ -1,6 +1,8 @@
 const { randomUUID } = require('node:crypto')
 const { MAX_OUTPUT_TOKENS } = require('./discover-provider.cjs')
 
+const PROGRESS_CHANNEL = 'discweave:discover:progress'
+
 const LIMITS = {
   requestsPerHour: 6,
   maxOutputTokens: MAX_OUTPUT_TOKENS,
@@ -41,6 +43,15 @@ function safeRequestError(error, playlist, aborted) {
       ? error.message
       : 'Discover could not complete the request. Your previous results are unchanged.',
   )
+}
+
+// Generation stages are reported to the requesting window so the renderer can
+// show where a long request is; payloads carry counts only, never metadata.
+function progressReporter(webContents) {
+  return (stage, detail = {}) => {
+    if (!webContents?.send || webContents.isDestroyed?.()) return
+    webContents.send(PROGRESS_CHANNEL, { stage, ...detail })
+  }
 }
 
 function createDiscoverBroker({ vault, provider, backend, now = Date.now }) {
@@ -136,7 +147,9 @@ function createDiscoverBroker({ vault, provider, backend, now = Date.now }) {
       ),
     generate: (sender, request) => {
       const query = profileQuery(request)
+      const report = progressReporter(sender)
       return run(sender, async (credentials, signal, beforeRequest) => {
+        report('catalog')
         const catalogStatus = await backend(
           sender,
           '/api/settings/integrations/discogs',
@@ -151,12 +164,14 @@ function createDiscoverBroker({ vault, provider, backend, now = Date.now }) {
             'Discover requires a configured Discogs connection before generation',
           )
         }
+        report('profile')
         const profile = await backend(
           sender,
           `/api/discover/profile?${query}`,
           { signal },
         )
         signal.throwIfAborted()
+        report('model', { examples: exampleCount(profile) })
         const leads = await provider.generate(
           credentials,
           profile,
@@ -165,6 +180,7 @@ function createDiscoverBroker({ vault, provider, backend, now = Date.now }) {
           beforeRequest,
         )
         signal.throwIfAborted()
+        report('verify', { leads: leads.length })
         return await backend(sender, '/api/discover/resolve', {
           signal,
           body: { profileToken: profile.profileToken, leads },
@@ -172,6 +188,12 @@ function createDiscoverBroker({ vault, provider, backend, now = Date.now }) {
       })
     },
   }
+}
+
+function exampleCount(profile) {
+  return Array.isArray(profile?.examples)
+    ? Math.min(profile.examples.length, 40)
+    : 0
 }
 
 function profileQuery(request) {
@@ -192,4 +214,4 @@ function profileQuery(request) {
   return query
 }
 
-module.exports = { createDiscoverBroker, LIMITS }
+module.exports = { createDiscoverBroker, LIMITS, PROGRESS_CHANNEL }
