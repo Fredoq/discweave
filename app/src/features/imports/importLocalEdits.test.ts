@@ -158,6 +158,7 @@ describe('import local edits', () => {
   })
 
   it('applies the staged plan to catalog files and opens the release', async () => {
+    saveOpenReleaseAfterConfirm(true)
     saveStagedLocalEdits(draft.id, [stagedEdit])
     apply.mockResolvedValue({
       applied: true,
@@ -254,6 +255,7 @@ describe('import local edits', () => {
 
   it('opens the release directly when nothing is staged', async () => {
     saveAutoApplyLocalEdits(false)
+    saveOpenReleaseAfterConfirm(true)
     const outcome = await finishConfirmedImport(
       draft,
       'release-1',
@@ -290,9 +292,8 @@ describe('import local edits', () => {
     })
   })
 
-  it('stays on imports when opening the release is turned off', async () => {
+  it('stays on imports by default after confirm', async () => {
     saveAutoApplyLocalEdits(false)
-    saveOpenReleaseAfterConfirm(false)
 
     const outcome = await finishConfirmedImport(
       draft,

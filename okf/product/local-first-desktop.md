@@ -64,8 +64,9 @@ default until it is reset.
 Confirmation writes the catalog first. The saved or default plan is then
 applied to the new release's linked local audio files through the regular local
 edit bridge, and the catalog paths are reconciled. On success the plan is
-cleared and, unless "Open release after confirm" is turned off on this device,
-the Releases tab opens with the confirmed release selected. If applying stops
+cleared. Imports stays open by default; with "Open release after confirm"
+turned on for this device, the Releases tab opens with the confirmed release
+selected. If applying stops
 partway, the release stays in the catalog, finished files keep their changes,
 there is no rollback, and the remaining work is done from the Releases tab.
 Tags of import files are readable before confirmation only for files captured

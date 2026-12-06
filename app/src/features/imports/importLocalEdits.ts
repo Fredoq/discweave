@@ -42,39 +42,36 @@ const openReleaseKey = 'discweave.imports.openReleaseAfterConfirm'
 
 /** Whether confirm writes the default file names and tags when no plan was saved. */
 export function loadAutoApplyLocalEdits() {
-  return readFlag(autoApplyKey)
+  return readFlag(autoApplyKey, true)
 }
 
 export function saveAutoApplyLocalEdits(enabled: boolean) {
   writeFlag(autoApplyKey, enabled)
 }
 
-/** Whether confirm opens the new release on the Releases tab. */
+/** Whether confirm opens the new release on the Releases tab; off by default. */
 export function loadOpenReleaseAfterConfirm() {
-  return readFlag(openReleaseKey)
+  return readFlag(openReleaseKey, false)
 }
 
 export function saveOpenReleaseAfterConfirm(enabled: boolean) {
   writeFlag(openReleaseKey, enabled)
 }
 
-function readFlag(key: string) {
+function readFlag(key: string, defaultValue: boolean) {
   try {
-    return window.localStorage.getItem(key) !== 'off'
+    const stored = window.localStorage.getItem(key)
+    return stored === null ? defaultValue : stored === 'on'
   } catch {
-    return true
+    return defaultValue
   }
 }
 
 function writeFlag(key: string, enabled: boolean) {
   try {
-    if (enabled) {
-      window.localStorage.removeItem(key)
-    } else {
-      window.localStorage.setItem(key, 'off')
-    }
+    window.localStorage.setItem(key, enabled ? 'on' : 'off')
   } catch {
-    // Storage can be unavailable; the default stays on.
+    // Storage can be unavailable; the default then applies.
   }
 }
 
