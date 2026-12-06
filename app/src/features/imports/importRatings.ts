@@ -164,10 +164,10 @@ export async function applyDraftRatings(
 /** Applies and clears the ratings saved for a draft; returns an error message. */
 export async function applyPendingDraftRatings(
   draft: ReleaseImportDraft,
-  releaseId: string,
+  releaseId: string | null | undefined,
 ): Promise<string | null> {
   const ratings = loadDraftRatings(draft.id)
-  if (countDraftRatings(ratings) === 0) {
+  if (!releaseId || countDraftRatings(ratings) === 0) {
     return null
   }
 

@@ -79,7 +79,8 @@ ratings are kept in desktop browser storage per draft, like the staged file
 plan, and are written through the regular ratings API after confirmation.
 Draft tracks are matched to catalog tracks by linked local file, then by disc
 and position. Release-only rows and skipped tracks are not rated. Ratings that
-cannot be saved stay pending and are reported next to the confirmed release.
+cannot be saved stay pending, are reported after confirmation, and can be
+retried or discarded from the confirmed draft.
 
 ## Local File Trust
 

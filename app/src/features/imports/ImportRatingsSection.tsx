@@ -7,6 +7,7 @@ import type {
 } from '../catalog/catalogApi'
 import { RatingMeterInput } from '../ratings/RatingMeter'
 import {
+  applyPendingDraftRatings,
   canRateDraftTrack,
   countDraftRatings,
   emptyDraftRatings,
@@ -31,7 +32,17 @@ export function ImportRatingsSection({
   const createCatalogTracks = draft.createCatalogTracks ?? true
   const tracks = draft.tracks.filter((track) => !track.isSkipped)
 
-  if (draft.status === 'confirmed' || criteria.length === 0) {
+  if (draft.status === 'confirmed') {
+    return (
+      <PendingRatingsRetry
+        draft={draft}
+        ratings={ratings}
+        onChange={setRatings}
+      />
+    )
+  }
+
+  if (criteria.length === 0) {
     return null
   }
 
@@ -153,6 +164,72 @@ export function ImportRatingsSection({
           </tbody>
         </table>
       ) : null}
+    </section>
+  )
+}
+
+// Ratings that failed after confirm stay stored, so offer to write them again.
+function PendingRatingsRetry({
+  draft,
+  ratings,
+  onChange,
+}: Readonly<{
+  draft: ReleaseImportDraft
+  ratings: DraftRatings
+  onChange: (ratings: DraftRatings) => void
+}>) {
+  const [isPending, setIsPending] = useState(false)
+  const [error, setError] = useState('')
+  const count = countDraftRatings(ratings)
+  if (count === 0 || !draft.confirmedReleaseId) {
+    return null
+  }
+
+  async function retry() {
+    setIsPending(true)
+    const nextError = await applyPendingDraftRatings(
+      draft,
+      draft.confirmedReleaseId,
+    )
+    setIsPending(false)
+    setError(nextError ?? '')
+    onChange(loadDraftRatings(draft.id))
+  }
+
+  return (
+    <section aria-label="Ratings" className="panel import-ratings-retry">
+      <p className="imports-status">
+        {count === 1
+          ? '1 rating set during import is not saved yet.'
+          : `${count} ratings set during import are not saved yet.`}
+      </p>
+      {error ? (
+        <p className="imports-error" role="alert">
+          {error}
+        </p>
+      ) : null}
+      <div className="imports-actions">
+        <button
+          className="button button-secondary"
+          type="button"
+          onClick={() => {
+            saveDraftRatings(draft.id, emptyDraftRatings)
+            onChange(emptyDraftRatings)
+          }}
+        >
+          Discard
+        </button>
+        <button
+          className="button button-primary"
+          disabled={isPending}
+          type="button"
+          onClick={() => {
+            void retry()
+          }}
+        >
+          Retry ratings
+        </button>
+      </div>
     </section>
   )
 }

@@ -1,9 +1,16 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RatingCriterion, ReleaseImportDraft } from '../catalog/catalogApi'
 import { ImportRatingsSection } from './ImportRatingsSection'
-import { loadDraftRatings } from './importRatings'
+import { loadDraftRatings, saveDraftRatings } from './importRatings'
+
+const catalogApi = vi.hoisted(() => ({
+  loadRelease: vi.fn(),
+  upsertRating: vi.fn(),
+}))
+
+vi.mock('../catalog/catalogApi', () => catalogApi)
 
 const overall: RatingCriterion = {
   id: 'overall',
@@ -72,6 +79,37 @@ describe('ImportRatingsSection', () => {
     expect(screen.getByText('Release-only row')).toBeVisible()
     expect(
       screen.queryByRole('group', { name: 'Interlude Overall rating' }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('retries ratings that were not saved after confirm', async () => {
+    const user = userEvent.setup()
+    catalogApi.upsertRating.mockResolvedValue({})
+    saveDraftRatings(draft.id, {
+      release: { overall: { value: 5, standout: true } },
+      tracks: {},
+    })
+    const confirmed = {
+      ...draft,
+      status: 'confirmed',
+      confirmedReleaseId: 'release-1',
+    } as ReleaseImportDraft
+    render(<ImportRatingsSection criteria={[overall]} draft={confirmed} />)
+
+    expect(
+      screen.getByText('1 rating set during import is not saved yet.'),
+    ).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Retry ratings' }))
+
+    expect(catalogApi.upsertRating).toHaveBeenCalledWith(
+      'release',
+      'release-1',
+      'overall',
+      5,
+      true,
+    )
+    expect(
+      screen.queryByText('1 rating set during import is not saved yet.'),
     ).not.toBeInTheDocument()
   })
 })

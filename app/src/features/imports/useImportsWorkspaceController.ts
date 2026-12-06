@@ -494,24 +494,17 @@ export function useImportsWorkspaceController({
       setSelectedSession(session)
       setSelectedDraftId(confirmedDraft.id)
       setDraft(cloneDraft(confirmedDraft))
-      const ratingError = confirmedDraft.confirmedReleaseId
-        ? await applyPendingDraftRatings(
-            confirmedDraft,
-            confirmedDraft.confirmedReleaseId,
-          )
-        : null
+      const ratingError = await applyPendingDraftRatings(
+        confirmedDraft,
+        confirmedDraft.confirmedReleaseId,
+      )
       const sessionsLoaded = await refreshSessions()
       if (!sessionsLoaded) {
         return
       }
       onCatalogChanged()
-      if (ratingError) {
-        setError(ratingError)
-        setStatus('Original release confirmed')
-        return
-      }
       setStatus('Original release confirmed')
-      setError(null)
+      setError(ratingError)
     } catch (requestError) {
       handleRequestError(requestError, 'Confirm failed')
     } finally {
