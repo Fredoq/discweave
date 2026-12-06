@@ -190,4 +190,33 @@ describe('pending draft ratings', () => {
     )
     setItem.mockRestore()
   })
+
+  it('confirms the session ratings when only saving to storage fails', async () => {
+    saveDraftRatings(externalDraft.id, {
+      release: { overall: rating(2) },
+      tracks: {},
+    })
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('Quota exceeded')
+      })
+    saveDraftRatings(externalDraft.id, {
+      release: { overall: rating(5, true) },
+      tracks: {},
+    })
+
+    const error = await applyPendingDraftRatings(externalDraft, 'release-1')
+
+    setItem.mockRestore()
+    expect(error).toBeNull()
+    expect(catalogApi.upsertRating).toHaveBeenCalledTimes(1)
+    expect(catalogApi.upsertRating).toHaveBeenCalledWith(
+      'release',
+      'release-1',
+      'overall',
+      5,
+      true,
+    )
+  })
 })
