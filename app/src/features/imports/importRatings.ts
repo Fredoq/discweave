@@ -1,4 +1,5 @@
 import {
+  loadRatingCriteria,
   loadRelease,
   upsertRating,
   type ReleaseImportDraft,
@@ -210,12 +211,13 @@ export async function applyPendingDraftRatings(
   draft: ReleaseImportDraft,
   releaseId: string | null | undefined,
 ): Promise<string | null> {
-  const ratings = loadDraftRatings(draft.id)
-  if (!releaseId || countDraftRatings(ratings) === 0) {
+  if (!releaseId || countDraftRatings(loadDraftRatings(draft.id)) === 0) {
     return null
   }
 
   try {
+    await replacePlaceholderCriteria(draft.id)
+    const ratings = loadDraftRatings(draft.id)
     const { error, saved } = await applyDraftRatings(draft, releaseId, ratings)
     // Re-read storage so ratings changed while saving are kept, and drop the
     // ratings of skipped and release-only rows, which have nothing to rate.
@@ -227,6 +229,43 @@ export async function applyPendingDraftRatings(
       ? applyError.message
       : 'Ratings were not saved.'
   }
+}
+
+// Before the catalog loads, criteria carry placeholder ids such as
+// "rating-criterion:overall", and ratings stored under them cannot be saved.
+// Map those to the real criteria by code.
+const placeholderPrefix = 'rating-criterion:'
+
+async function replacePlaceholderCriteria(draftId: string) {
+  const ratings = loadDraftRatings(draftId)
+  const sets = [ratings.release, ...Object.values(ratings.tracks)]
+  if (
+    !sets.some((set) =>
+      Object.keys(set).some((id) => id.startsWith(placeholderPrefix)),
+    )
+  ) {
+    return
+  }
+
+  const criteria = await loadRatingCriteria()
+  const idByCode = new Map(criteria.map((item) => [item.code, item.id]))
+  const remap = (set: DraftRatingSet): DraftRatingSet =>
+    Object.fromEntries(
+      Object.entries(set).map(([id, rating]) => [
+        id.startsWith(placeholderPrefix)
+          ? (idByCode.get(id.slice(placeholderPrefix.length)) ?? id)
+          : id,
+        rating,
+      ]),
+    )
+  // Re-read storage: the ratings may have changed or been discarded meanwhile.
+  const current = loadDraftRatings(draftId)
+  saveDraftRatings(draftId, {
+    release: remap(current.release),
+    tracks: Object.fromEntries(
+      Object.entries(current.tracks).map(([id, set]) => [id, remap(set)]),
+    ),
+  })
 }
 
 function notSavedMessage(failed: number) {
