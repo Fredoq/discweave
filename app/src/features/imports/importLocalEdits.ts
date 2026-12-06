@@ -59,24 +59,30 @@ export function saveOpenReleaseAfterConfirm(enabled: boolean) {
   writeFlag(openReleaseKey, enabled)
 }
 
-// Keeps preferences for this session when browser storage is unavailable.
+// Keeps preferences for this session when browser storage cannot save them.
 const memoryFlags = new Map<string, boolean>()
 
 function readFlag(key: string, defaultValue: boolean) {
+  const remembered = memoryFlags.get(key)
+  if (remembered !== undefined) {
+    return remembered
+  }
+
   try {
     const stored = window.localStorage.getItem(key)
     return stored === null ? defaultValue : stored === 'on'
   } catch {
-    return memoryFlags.get(key) ?? defaultValue
+    return defaultValue
   }
 }
 
 function writeFlag(key: string, enabled: boolean) {
-  memoryFlags.set(key, enabled)
   try {
     window.localStorage.setItem(key, enabled ? 'on' : 'off')
+    memoryFlags.delete(key)
   } catch {
-    // Storage can be unavailable; the in-memory copy above is used instead.
+    // Storage can be unavailable; remember the choice for this session.
+    memoryFlags.set(key, enabled)
   }
 }
 

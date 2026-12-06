@@ -25,12 +25,17 @@ export const draftRatingsChangedEvent = 'discweave:import-ratings-changed'
 
 export const emptyDraftRatings: DraftRatings = { release: {}, tracks: {} }
 
-// Keeps ratings for this session when browser storage is unavailable.
+// Keeps ratings for this session when browser storage cannot save them.
 const memoryRatings = new Map<string, DraftRatings>()
 
 // ponytail: like the staged file plan, pending ratings live in browser storage
 // on this device until the release is confirmed.
 export function loadDraftRatings(draftId: string): DraftRatings {
+  const remembered = memoryRatings.get(draftId)
+  if (remembered) {
+    return remembered
+  }
+
   try {
     const stored = window.localStorage.getItem(storageKeyPrefix + draftId)
     const parsed = stored ? (JSON.parse(stored) as Partial<DraftRatings>) : {}
@@ -39,20 +44,13 @@ export function loadDraftRatings(draftId: string): DraftRatings {
       tracks: isRecord(parsed.tracks) ? parsed.tracks : {},
     }
   } catch {
-    return memoryRatings.get(draftId) ?? emptyDraftRatings
+    return emptyDraftRatings
   }
 }
 
 export function saveDraftRatings(draftId: string, ratings: DraftRatings) {
-  const empty = countDraftRatings(ratings) === 0
-  if (empty) {
-    memoryRatings.delete(draftId)
-  } else {
-    memoryRatings.set(draftId, ratings)
-  }
-
   try {
-    if (empty) {
+    if (countDraftRatings(ratings) === 0) {
       window.localStorage.removeItem(storageKeyPrefix + draftId)
     } else {
       window.localStorage.setItem(
@@ -60,8 +58,10 @@ export function saveDraftRatings(draftId: string, ratings: DraftRatings) {
         JSON.stringify(ratings),
       )
     }
+    memoryRatings.delete(draftId)
   } catch {
-    // Storage can be unavailable; the in-memory copy above is used instead.
+    // Storage can be unavailable; remember the ratings for this session.
+    memoryRatings.set(draftId, ratings)
   }
 
   window.dispatchEvent(

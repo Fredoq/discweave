@@ -336,6 +336,24 @@ describe('import local edits', () => {
     expect(apply).not.toHaveBeenCalled()
   })
 
+  it('prefers the session choice when only saving to storage fails', () => {
+    window.localStorage.setItem('discweave.imports.autoApplyLocalEdits', 'on')
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('Quota exceeded')
+      })
+
+    saveAutoApplyLocalEdits(false)
+    saveOpenReleaseAfterConfirm(true)
+
+    expect(loadAutoApplyLocalEdits()).toBe(false)
+    expect(loadOpenReleaseAfterConfirm()).toBe(true)
+    setItem.mockRestore()
+    saveAutoApplyLocalEdits(true)
+    saveOpenReleaseAfterConfirm(false)
+  })
+
   it('remembers preferences for the session when storage fails', () => {
     const setItem = vi
       .spyOn(Storage.prototype, 'setItem')
@@ -355,6 +373,8 @@ describe('import local edits', () => {
     expect(loadAutoApplyLocalEdits()).toBe(false)
     setItem.mockRestore()
     getItem.mockRestore()
+    saveAutoApplyLocalEdits(true)
+    saveOpenReleaseAfterConfirm(false)
   })
 
   it('stays on imports by default after confirm', async () => {

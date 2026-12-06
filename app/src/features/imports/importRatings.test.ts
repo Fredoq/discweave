@@ -168,4 +168,26 @@ describe('pending draft ratings', () => {
     setItem.mockRestore()
     getItem.mockRestore()
   })
+
+  it('prefers the session ratings when only saving to storage fails', () => {
+    saveDraftRatings('draft-stale', {
+      release: { overall: rating(2) },
+      tracks: {},
+    })
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('Quota exceeded')
+      })
+
+    saveDraftRatings('draft-stale', {
+      release: { overall: rating(5, true) },
+      tracks: {},
+    })
+
+    expect(loadDraftRatings('draft-stale').release.overall).toEqual(
+      rating(5, true),
+    )
+    setItem.mockRestore()
+  })
 })
