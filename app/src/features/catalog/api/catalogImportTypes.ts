@@ -182,6 +182,7 @@ export type ReleaseImportLabel = {
   name: string
   catalogNumber?: string | null
   hasNoCatalogNumber: boolean
+  discogsLabelId?: string | null
 }
 
 type ReleaseImportDraftBase = {

@@ -1,3 +1,4 @@
+using DiscWeave.Api.Features.Labels;
 using DiscWeave.Api.Features.TrackRelations;
 using DiscWeave.Application.Catalog;
 using DiscWeave.Application.Catalog.Releases;
@@ -19,6 +20,7 @@ public sealed partial class ReleaseImportConfirmationService
     private readonly TrackStackAssignmentService _trackStackAssignmentService;
     private readonly IExternalReleaseBindingValidator _externalBindingValidator;
     private readonly IExternalSourceLookup _externalSourceLookup;
+    private readonly LabelDiscogsPreferencesStore _labelDiscogsPreferences;
     private readonly TimeProvider _timeProvider;
 
     public ReleaseImportConfirmationService(
@@ -27,6 +29,7 @@ public sealed partial class ReleaseImportConfirmationService
         TrackStackAssignmentService trackStackAssignmentService,
         IExternalReleaseBindingValidator externalBindingValidator,
         IExternalSourceLookup externalSourceLookup,
+        LabelDiscogsPreferencesStore labelDiscogsPreferences,
         TimeProvider timeProvider)
     {
         _coverStorage = coverStorage;
@@ -34,6 +37,7 @@ public sealed partial class ReleaseImportConfirmationService
         _trackStackAssignmentService = trackStackAssignmentService;
         _externalBindingValidator = externalBindingValidator;
         _externalSourceLookup = externalSourceLookup;
+        _labelDiscogsPreferences = labelDiscogsPreferences;
         _timeProvider = timeProvider;
     }
 

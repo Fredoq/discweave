@@ -246,7 +246,8 @@ public sealed record ExternalMetadataReleaseDetail
 
 public sealed record ExternalMetadataReleaseLabel(
     string Name,
-    string? CatalogNumber);
+    string? CatalogNumber,
+    string? ExternalId = null);
 
 public sealed record ExternalMetadataReleaseCredit(
     string Name,

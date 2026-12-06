@@ -121,6 +121,7 @@ export function applyDiscogsReleaseToImportDraft({
         name: label.name,
         catalogNumber: label.catalogNumber ?? null,
         hasNoCatalogNumber: label.hasNoCatalogNumber,
+        discogsLabelId: label.discogsLabelId ?? null,
       })),
     )
   }

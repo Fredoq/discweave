@@ -60,7 +60,8 @@ public sealed partial class ReleaseImportDraft
                         label.LabelId,
                         TrimOrNull(label.Name) ?? string.Empty,
                         TrimOrNull(label.CatalogNumber),
-                        label.HasNoCatalogNumber))
+                        label.HasNoCatalogNumber,
+                        TrimOrNull(label.DiscogsLabelId)))
                     .Where(label => label.LabelId is not null || !string.IsNullOrWhiteSpace(label.Name))
             ];
         }

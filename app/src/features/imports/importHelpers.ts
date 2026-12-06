@@ -182,6 +182,7 @@ export function withDraftLabels(
         ? null
         : label.catalogNumber?.trim() || null,
       hasNoCatalogNumber: label.hasNoCatalogNumber,
+      discogsLabelId: label.discogsLabelId?.trim() || null,
     }))
     .filter((label) => label.labelId || label.name)
   const firstLabel = normalizedLabels[0]

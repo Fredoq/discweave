@@ -2,8 +2,6 @@ using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.Credits;
 using DiscWeave.Domain.Imports;
 using DiscWeave.Domain.SharedKernel.Ids;
-using DiscWeave.Domain.SharedKernel.Errors;
-using DiscWeave.Domain.SharedKernel.Optional;
 using DiscWeave.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,68 +9,6 @@ namespace DiscWeave.Api.Features.Imports;
 
 public sealed partial class ReleaseImportConfirmationService
 {
-    private static async Task<IReadOnlyList<ReleaseLabel>> ResolveLabelsAsync(
-        DiscWeaveDbContext context,
-        CollectionId collectionId,
-        ReleaseImportDraft draft,
-        CancellationToken cancellationToken)
-    {
-        if (draft.NotOnLabel)
-        {
-            return [];
-        }
-
-        if (draft.Labels.Count > 0)
-        {
-            return await ResolveDraftLabelsAsync(context, collectionId, draft, cancellationToken);
-        }
-
-        if (string.IsNullOrWhiteSpace(draft.LabelName))
-        {
-            return [];
-        }
-
-        Label? label = await FindLabelByNameAsync(context, collectionId, draft.LabelName, cancellationToken);
-        if (label is null)
-        {
-            label = Label.Create(collectionId, LabelId.New(), draft.LabelName);
-            _ = context.Labels.Add(label);
-        }
-
-        return
-        [
-            ReleaseLabel.Create(
-                label.Id,
-                string.IsNullOrWhiteSpace(draft.CatalogNumber) ? Optional.Missing<string>() : Optional.From(draft.CatalogNumber),
-                hasNoCatalogNumber: string.IsNullOrWhiteSpace(draft.CatalogNumber))
-        ];
-    }
-
-    private static async Task<IReadOnlyList<ReleaseLabel>> ResolveDraftLabelsAsync(
-        DiscWeaveDbContext context,
-        CollectionId collectionId,
-        ReleaseImportDraft draft,
-        CancellationToken cancellationToken)
-    {
-        if (draft.NotOnLabel || draft.Labels.Count == 0)
-        {
-            return [];
-        }
-
-        List<ReleaseLabel> labels = [];
-        Dictionary<string, Label> labelsByNameKey = new(StringComparer.Ordinal);
-        foreach (ReleaseImportLabel labelRequest in draft.Labels)
-        {
-            Label label = await ResolveImportLabelAsync(context, collectionId, labelRequest, labelsByNameKey, cancellationToken);
-            labels.Add(ReleaseLabel.Create(
-                label.Id,
-                string.IsNullOrWhiteSpace(labelRequest.CatalogNumber) ? Optional.Missing<string>() : Optional.From(labelRequest.CatalogNumber),
-                labelRequest.HasNoCatalogNumber));
-        }
-
-        return labels;
-    }
-
     private static async Task AddTrackCreditsAsync(
         TrackMaterializationScope scope,
         Track track,
@@ -210,56 +146,4 @@ public sealed partial class ReleaseImportConfirmationService
     private sealed record ResolvedImportCredit(Artist Artist, IReadOnlyList<string> Roles);
 
     private sealed record CreditRoleIdentity(ArtistId ArtistId, string Role);
-
-    private static async Task<Label?> FindLabelByNameAsync(
-        DiscWeaveDbContext context,
-        CollectionId collectionId,
-        string name,
-        CancellationToken cancellationToken)
-    {
-        string nameKey = LabelName.NormalizeKey(name);
-        return await context.Labels.SingleOrDefaultAsync(
-            label => label.CollectionId == collectionId && label.NameKey == nameKey,
-            cancellationToken);
-    }
-
-    private static async Task<Label> ResolveImportLabelAsync(
-        DiscWeaveDbContext context,
-        CollectionId collectionId,
-        ReleaseImportLabel labelRequest,
-        Dictionary<string, Label> labelsByNameKey,
-        CancellationToken cancellationToken)
-    {
-        if (labelRequest.LabelId is { } labelId)
-        {
-            Label? existing = await context.Labels.SingleOrDefaultAsync(
-                label => label.CollectionId == collectionId && label.Id == new LabelId(labelId),
-                cancellationToken);
-
-            return existing ?? throw new DomainException("release_import.label_conflict", "Release import label does not exist");
-        }
-
-        if (string.IsNullOrWhiteSpace(labelRequest.Name))
-        {
-            throw new DomainException("release_import.label_name_required", "Release import label name is required");
-        }
-
-        string nameKey = LabelName.NormalizeKey(labelRequest.Name);
-        if (labelsByNameKey.TryGetValue(nameKey, out Label? cachedLabel))
-        {
-            return cachedLabel;
-        }
-
-        Label? label = await FindLabelByNameAsync(context, collectionId, labelRequest.Name, cancellationToken);
-        if (label is not null)
-        {
-            labelsByNameKey[nameKey] = label;
-            return label;
-        }
-
-        label = Label.Create(collectionId, LabelId.New(), labelRequest.Name);
-        labelsByNameKey[nameKey] = label;
-        _ = context.Labels.Add(label);
-        return label;
-    }
 }

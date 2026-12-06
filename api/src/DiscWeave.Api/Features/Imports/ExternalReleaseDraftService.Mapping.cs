@@ -79,12 +79,26 @@ public sealed partial class ExternalReleaseDraftService
             Optional.Missing<string>(),
             release.Artists,
             [.. release.Artists.Select(name => new ReleaseImportArtistCredit(null, name, "mainArtist"))],
-            [.. release.Labels.Select(name => new ReleaseImportLabel(null, name, release.CatalogNumber, string.IsNullOrWhiteSpace(release.CatalogNumber)))],
+            [.. release.Labels.Select(name => new ReleaseImportLabel(
+                null,
+                name,
+                release.CatalogNumber,
+                string.IsNullOrWhiteSpace(release.CatalogNumber),
+                DiscogsLabelId(release, name)))],
             [],
             release.Genres,
             [],
             true,
             []);
+    }
+
+    private static string? DiscogsLabelId(ExternalMetadataReleaseDetail release, string labelName)
+    {
+        return string.Equals(release.Source.ProviderName, "discogs", StringComparison.OrdinalIgnoreCase)
+            ? release.LabelDetails
+                .FirstOrDefault(label => string.Equals(label.Name, labelName, StringComparison.Ordinal) && label.ExternalId is not null)
+                ?.ExternalId
+            : null;
     }
 
     private static DraftTrackEditableFields ToTrackFields(
