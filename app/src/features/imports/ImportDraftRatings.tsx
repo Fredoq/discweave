@@ -1,5 +1,11 @@
 import { Sparkles, X } from 'lucide-react'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import type {
   RatingCriterion,
   RatingTargetType,
@@ -43,16 +49,19 @@ export function DraftRatingsProvider({
   draftId: string
 }>) {
   const [ratings, setRatings] = useState(() => loadDraftRatings(draftId))
-  const value: DraftRatingsContextValue = {
-    createCatalogTracks,
-    ratings,
-    releaseCriteria: criteriaFor(criteria, 'release'),
-    trackCriteria: criteriaFor(criteria, 'track'),
-    update(next) {
-      saveDraftRatings(draftId, next)
-      setRatings(next)
-    },
-  }
+  const value = useMemo<DraftRatingsContextValue>(
+    () => ({
+      createCatalogTracks,
+      ratings,
+      releaseCriteria: criteriaFor(criteria, 'release'),
+      trackCriteria: criteriaFor(criteria, 'track'),
+      update(next) {
+        saveDraftRatings(draftId, next)
+        setRatings(next)
+      },
+    }),
+    [createCatalogTracks, criteria, draftId, ratings],
+  )
 
   return (
     <DraftRatingsContext.Provider value={value}>
