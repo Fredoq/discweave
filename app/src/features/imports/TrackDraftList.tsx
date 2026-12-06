@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ArtistRecord } from '../artists/artistsData'
 import type {
   DictionaryEntry,
+  RatingCriterion,
   ReleaseImportArtistCredit,
   ReleaseImportDraftTrack,
   ReleaseImportDraftTrackPatch,
@@ -13,6 +14,7 @@ import {
   withTrackArtistCredits,
 } from './importHelpers'
 import { useImportTrackPlayback } from './useImportTrackPlayback'
+import { DraftRatingsProvider, ReleaseRatingBar } from './ImportDraftRatings'
 import {
   TrackDraftDetailPanel,
   TrackDraftMasterList,
@@ -22,7 +24,9 @@ type TrackDraftListProps = Readonly<{
   artists: ArtistRecord[]
   createCatalogTracks: boolean
   creditRoleOptions: DictionaryEntry[]
+  draftId: string
   isVariousArtists: boolean
+  ratingCriteria?: RatingCriterion[]
   releaseMainArtistCredits: ReleaseImportArtistCredit[]
   releaseYear?: number | null
   sourceKind: ReleaseImportSourceKind
@@ -40,7 +44,9 @@ export function TrackDraftList({
   artists,
   createCatalogTracks,
   creditRoleOptions,
+  draftId,
   isVariousArtists,
+  ratingCriteria = [],
   releaseMainArtistCredits,
   releaseYear,
   sourceKind,
@@ -166,51 +172,58 @@ export function TrackDraftList({
       : (selectedTrackVersionYear?.toString() ?? '')
 
   return (
-    <div className="imports-tracklist-editor">
-      <div className="release-tracklist-toolbar imports-tracklist-toolbar">
-        <div>
-          <strong>Tracklist</strong>
-          <span>
-            {tracks.length} tracks · selected track {selectedTrackIndex + 1}
-          </span>
+    <DraftRatingsProvider
+      createCatalogTracks={createCatalogTracks}
+      criteria={ratingCriteria}
+      draftId={draftId}
+    >
+      <ReleaseRatingBar />
+      <div className="imports-tracklist-editor">
+        <div className="release-tracklist-toolbar imports-tracklist-toolbar">
+          <div>
+            <strong>Tracklist</strong>
+            <span>
+              {tracks.length} tracks · selected track {selectedTrackIndex + 1}
+            </span>
+          </div>
+        </div>
+        <div className="release-tracklist-layout imports-tracklist-layout">
+          <TrackDraftMasterList
+            artists={artists}
+            playback={playback}
+            selectedTrackId={selectedTrack.id}
+            tracks={tracks}
+            sourceKind={sourceKind}
+            onSelectTrack={setSelectedTrackId}
+          />
+          <TrackDraftDetailPanel
+            artists={artists}
+            canInheritReleaseMainArtists={canInheritReleaseMainArtists}
+            creditRoleOptions={creditRoleOptions}
+            defaultTrackMode={defaultTrackMode}
+            draftArtist={draftArtist}
+            isVariousArtists={isVariousArtists}
+            releaseMainArtistCredits={releaseMainArtistCredits}
+            secondaryCreditRoleOptions={secondaryCreditRoleOptions}
+            selectedTrack={selectedTrack}
+            sourceKind={sourceKind}
+            isBound={selectedTrack.id === boundTrackId}
+            selectedTrackCredits={selectedTrackCredits}
+            selectedTrackIndex={selectedTrackIndex}
+            selectedTrackMode={selectedTrackMode}
+            selectedTrackVersionYear={selectedTrackVersionYear}
+            selectedTrackYearInputValue={selectedTrackYearInputValue}
+            onAddTrackArtist={addTrackArtist}
+            onDraftArtistChange={setDraftArtist}
+            onDraftArtistIdChange={setDraftArtistId}
+            onTrackArtistCreditsChange={updateTrackArtistCredits}
+            onTrackModeChange={updateTrackMode}
+            onTrackPatch={updateTrack}
+            onTrackYearDraftChange={setTrackYearDraft}
+            playback={playback}
+          />
         </div>
       </div>
-      <div className="release-tracklist-layout imports-tracklist-layout">
-        <TrackDraftMasterList
-          artists={artists}
-          playback={playback}
-          selectedTrackId={selectedTrack.id}
-          tracks={tracks}
-          sourceKind={sourceKind}
-          onSelectTrack={setSelectedTrackId}
-        />
-        <TrackDraftDetailPanel
-          artists={artists}
-          canInheritReleaseMainArtists={canInheritReleaseMainArtists}
-          creditRoleOptions={creditRoleOptions}
-          defaultTrackMode={defaultTrackMode}
-          draftArtist={draftArtist}
-          isVariousArtists={isVariousArtists}
-          releaseMainArtistCredits={releaseMainArtistCredits}
-          secondaryCreditRoleOptions={secondaryCreditRoleOptions}
-          selectedTrack={selectedTrack}
-          sourceKind={sourceKind}
-          isBound={selectedTrack.id === boundTrackId}
-          selectedTrackCredits={selectedTrackCredits}
-          selectedTrackIndex={selectedTrackIndex}
-          selectedTrackMode={selectedTrackMode}
-          selectedTrackVersionYear={selectedTrackVersionYear}
-          selectedTrackYearInputValue={selectedTrackYearInputValue}
-          onAddTrackArtist={addTrackArtist}
-          onDraftArtistChange={setDraftArtist}
-          onDraftArtistIdChange={setDraftArtistId}
-          onTrackArtistCreditsChange={updateTrackArtistCredits}
-          onTrackModeChange={updateTrackMode}
-          onTrackPatch={updateTrack}
-          onTrackYearDraftChange={setTrackYearDraft}
-          playback={playback}
-        />
-      </div>
-    </div>
+    </DraftRatingsProvider>
   )
 }

@@ -9,6 +9,7 @@ import {
   preflightImportDraftConfirmation,
   skipImportDraft,
   type CatalogDictionaries,
+  type RatingCriterion,
   type DesktopFolderScanRequest,
   type DesktopImportScanMode,
   type ImportSessionFilter,
@@ -47,12 +48,14 @@ import {
   finishConfirmedImport,
   type StagedLocalEditOutcome,
 } from './importLocalEdits'
+import { applyPendingDraftRatings } from './importRatings'
 
 export type ImportsWorkspaceProps = Readonly<{
   artists: ArtistRecord[]
   dictionaries: CatalogDictionaries
   ownedItems?: OwnedItemRecord[]
   locationSearch?: string
+  ratingCriteria?: RatingCriterion[]
   onCatalogChanged: () => void
   onSessionExpired: () => void
 }>
@@ -62,6 +65,7 @@ export function useImportsWorkspaceController({
   dictionaries,
   ownedItems = [],
   locationSearch = window.location.search,
+  ratingCriteria = [],
   onCatalogChanged,
   onSessionExpired,
 }: ImportsWorkspaceProps) {
@@ -415,7 +419,7 @@ export function useImportsWorkspaceController({
       const releaseId = confirmedDraft.confirmedReleaseId
       if (releaseId) {
         const outcome = await finishConfirmedImport(
-          draftId,
+          confirmedDraft,
           releaseId,
           onCatalogChanged,
         )
@@ -490,13 +494,17 @@ export function useImportsWorkspaceController({
       setSelectedSession(session)
       setSelectedDraftId(confirmedDraft.id)
       setDraft(cloneDraft(confirmedDraft))
+      const ratingError = await applyPendingDraftRatings(
+        confirmedDraft,
+        confirmedDraft.confirmedReleaseId,
+      )
       const sessionsLoaded = await refreshSessions()
       if (!sessionsLoaded) {
         return
       }
       onCatalogChanged()
       setStatus('Original release confirmed')
-      setError(null)
+      setError(ratingError)
     } catch (requestError) {
       handleRequestError(requestError, 'Confirm failed')
     } finally {
@@ -574,6 +582,7 @@ export function useImportsWorkspaceController({
     relationSuggestions,
     releaseTypeOptions,
     ownedItems,
+    ratingCriteria,
     replacementRescanMode,
     restore,
     selectedDraftId,

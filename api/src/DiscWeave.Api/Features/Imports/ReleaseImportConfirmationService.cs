@@ -83,12 +83,14 @@ public sealed partial class ReleaseImportConfirmationService
             .ToArrayAsync(cancellationToken);
         if (draft.SourceKind == ReleaseImportSourceKind.ExternalMetadata)
         {
+            // Number tracks in the order the draft shows them, so clients can
+            // map draft rows to the confirmed tracklist.
             await ConfirmExternalMetadataAsync(
                 context,
                 collectionId,
                 session,
                 draft,
-                tracks,
+                ReleaseImportResponseMapper.OrderDraftTracks(tracks),
                 cancellationToken);
             _ = await context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);

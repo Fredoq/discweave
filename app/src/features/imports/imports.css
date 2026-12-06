@@ -575,3 +575,15 @@
 .imports-drafts-filter-note {
   padding: 0 16px;
 }
+
+.imports-open-release-toggle {
+  align-self: center;
+  margin-right: 8px;
+}
+
+.imports-local-edits-auto {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

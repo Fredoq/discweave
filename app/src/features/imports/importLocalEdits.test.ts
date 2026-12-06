@@ -4,13 +4,20 @@ import type { StagedLocalEdit } from '../localFiles/localFileEditTypes'
 import {
   finishConfirmedImport,
   importEditableFiles,
+  loadAutoApplyLocalEdits,
+  loadOpenReleaseAfterConfirm,
   loadStagedLocalEdits,
+  saveAutoApplyLocalEdits,
+  saveOpenReleaseAfterConfirm,
   saveStagedLocalEdits,
 } from './importLocalEdits'
+import { loadDraftRatings, saveDraftRatings } from './importRatings'
 
 const catalogApi = vi.hoisted(() => ({
+  loadNamingProfiles: vi.fn(),
   loadRelease: vi.fn(),
   updateLocalAudioFile: vi.fn(),
+  upsertRating: vi.fn(),
 }))
 
 vi.mock('../catalog/catalogApi', () => catalogApi)
@@ -65,6 +72,7 @@ const draft = {
 
 describe('import local edits', () => {
   const apply = vi.fn()
+  const inspect = vi.fn()
   const onCatalogChanged = vi.fn()
 
   beforeEach(() => {
@@ -72,7 +80,7 @@ describe('import local edits', () => {
     window.history.pushState({}, '', '/imports')
     window.discweaveDesktop = {
       isDesktop: true,
-      localEdits: { apply, inspect: vi.fn(), preview: vi.fn() },
+      localEdits: { apply, inspect, preview: vi.fn() },
     } as unknown as Window['discweaveDesktop']
     catalogApi.loadRelease.mockResolvedValue({
       tracklist: [
@@ -82,6 +90,30 @@ describe('import local edits', () => {
       ],
     })
     catalogApi.updateLocalAudioFile.mockResolvedValue({})
+    catalogApi.upsertRating.mockResolvedValue({})
+    catalogApi.loadNamingProfiles.mockResolvedValue({
+      items: [
+        {
+          id: 'profile-1',
+          name: 'Default',
+          releaseFolderTemplate: '{releaseArtists} - {title} ({year})',
+          trackFileTemplate: '{position2} {title}',
+          trackFileWithArtistTemplate: '{position2} {trackArtists} - {title}',
+          sortOrder: 0,
+          isDefault: true,
+          isActive: true,
+          isBuiltin: true,
+        },
+      ],
+    })
+    inspect.mockResolvedValue({
+      path: sourcePath,
+      format: 'flac',
+      sizeBytes: 1,
+      lastModifiedAt: '2026-10-04T00:00:00.000Z',
+      tags: { title: 'track' },
+      technical: { bitDepth: 16, durationSeconds: 1, sampleRate: 44100 },
+    })
   })
 
   afterEach(() => {
@@ -128,6 +160,7 @@ describe('import local edits', () => {
   })
 
   it('applies the staged plan to catalog files and opens the release', async () => {
+    saveOpenReleaseAfterConfirm(true)
     saveStagedLocalEdits(draft.id, [stagedEdit])
     apply.mockResolvedValue({
       applied: true,
@@ -145,7 +178,7 @@ describe('import local edits', () => {
     })
 
     const outcome = await finishConfirmedImport(
-      draft.id,
+      draft,
       'release-1',
       onCatalogChanged,
     )
@@ -195,7 +228,7 @@ describe('import local edits', () => {
     })
 
     const outcome = await finishConfirmedImport(
-      draft.id,
+      draft,
       'release-1',
       onCatalogChanged,
     )
@@ -213,7 +246,7 @@ describe('import local edits', () => {
     catalogApi.loadRelease.mockResolvedValue({ tracklist: [] })
 
     const outcome = await finishConfirmedImport(
-      draft.id,
+      draft,
       'release-1',
       onCatalogChanged,
     )
@@ -223,8 +256,10 @@ describe('import local edits', () => {
   })
 
   it('opens the release directly when nothing is staged', async () => {
+    saveAutoApplyLocalEdits(false)
+    saveOpenReleaseAfterConfirm(true)
     const outcome = await finishConfirmedImport(
-      draft.id,
+      draft,
       'release-1',
       onCatalogChanged,
     )
@@ -232,5 +267,196 @@ describe('import local edits', () => {
     expect(outcome.kind).toBe('applied')
     expect(apply).not.toHaveBeenCalled()
     expect(window.location.search).toBe('?release=release-1')
+  })
+
+  it('applies the default names and tags when no plan was saved', async () => {
+    apply.mockResolvedValue({
+      applied: true,
+      operationLogPath: null,
+      files: [],
+    })
+
+    const outcome = await finishConfirmedImport(
+      draft,
+      'release-1',
+      onCatalogChanged,
+    )
+
+    expect(outcome.kind).toBe('applied')
+    const [request] = apply.mock.calls[0] as [
+      { files: { currentPath: string; targetPath: string; tags?: object }[] },
+    ]
+    expect(request.files).toHaveLength(1)
+    expect(request.files[0]).toMatchObject({
+      currentPath: sourcePath,
+      targetPath,
+      tags: { title: 'Song', album: 'Album' },
+    })
+  })
+
+  it('keeps tags the import does not model in the default plan', async () => {
+    apply.mockResolvedValue({
+      applied: true,
+      operationLogPath: null,
+      files: [],
+    })
+    inspect.mockResolvedValue({
+      path: sourcePath,
+      format: 'flac',
+      sizeBytes: 1,
+      lastModifiedAt: '2026-10-04T00:00:00.000Z',
+      tags: { title: 'track', comment: 'Ripped by me', MOOD: ['Warm'] },
+      technical: { bitDepth: 16, durationSeconds: 1, sampleRate: 44100 },
+    })
+
+    await finishConfirmedImport(draft, 'release-1', onCatalogChanged)
+
+    const [request] = apply.mock.calls[0] as [
+      { files: { tags?: Record<string, unknown> }[] },
+    ]
+    expect(request.files[0].tags).toMatchObject({ title: 'Song' })
+    expect(request.files[0].tags).not.toHaveProperty('comment')
+    expect(request.files[0].tags).not.toHaveProperty('MOOD')
+  })
+
+  it('reports files whose tags could not be read instead of skipping them', async () => {
+    inspect.mockRejectedValue(new Error('Permission denied'))
+
+    const outcome = await finishConfirmedImport(
+      draft,
+      'release-1',
+      onCatalogChanged,
+    )
+
+    expect(outcome).toEqual({
+      kind: 'failed',
+      releaseId: 'release-1',
+      message: 'Could not read tags from 01 track.flac.',
+    })
+    expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('prefers the session choice when only saving to storage fails', () => {
+    window.localStorage.setItem('discweave.imports.autoApplyLocalEdits', 'on')
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('Quota exceeded')
+      })
+
+    saveAutoApplyLocalEdits(false)
+    saveOpenReleaseAfterConfirm(true)
+
+    expect(loadAutoApplyLocalEdits()).toBe(false)
+    expect(loadOpenReleaseAfterConfirm()).toBe(true)
+    setItem.mockRestore()
+    saveAutoApplyLocalEdits(true)
+    saveOpenReleaseAfterConfirm(false)
+  })
+
+  it('remembers preferences for the session when storage fails', () => {
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('Quota exceeded')
+      })
+    const getItem = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => {
+        throw new Error('Storage disabled')
+      })
+
+    saveOpenReleaseAfterConfirm(true)
+    saveAutoApplyLocalEdits(false)
+
+    expect(loadOpenReleaseAfterConfirm()).toBe(true)
+    expect(loadAutoApplyLocalEdits()).toBe(false)
+    setItem.mockRestore()
+    getItem.mockRestore()
+    saveAutoApplyLocalEdits(true)
+    saveOpenReleaseAfterConfirm(false)
+  })
+
+  it('stays on imports by default after confirm', async () => {
+    saveAutoApplyLocalEdits(false)
+
+    const outcome = await finishConfirmedImport(
+      draft,
+      'release-1',
+      onCatalogChanged,
+    )
+
+    expect(outcome.kind).toBe('applied')
+    expect(onCatalogChanged).toHaveBeenCalled()
+    expect(window.location.pathname).toBe('/imports')
+  })
+
+  it('saves pending release and track ratings, including standout', async () => {
+    saveAutoApplyLocalEdits(false)
+    catalogApi.loadRelease.mockResolvedValue({
+      tracklist: [
+        {
+          trackId: 'catalog-track-1',
+          isReleaseOnly: false,
+          position: 1,
+          linkedLocalFiles: [{ localAudioFileId: 'file-1', path: sourcePath }],
+        },
+      ],
+    })
+    saveDraftRatings(draft.id, {
+      release: { overall: { value: 4, standout: false } },
+      tracks: {
+        'track-1': { overall: { value: 5, standout: true } },
+        'track-2': { overall: { value: 3, standout: false } },
+      },
+    })
+
+    const outcome = await finishConfirmedImport(
+      draft,
+      'release-1',
+      onCatalogChanged,
+    )
+
+    expect(outcome.kind).toBe('applied')
+    expect(catalogApi.upsertRating).toHaveBeenCalledWith(
+      'release',
+      'release-1',
+      'overall',
+      4,
+      false,
+    )
+    expect(catalogApi.upsertRating).toHaveBeenCalledWith(
+      'track',
+      'catalog-track-1',
+      'overall',
+      5,
+      true,
+    )
+    // The skipped track is not rated.
+    expect(catalogApi.upsertRating).toHaveBeenCalledTimes(2)
+    expect(loadDraftRatings(draft.id)).toEqual({ release: {}, tracks: {} })
+  })
+
+  it('keeps ratings and reports them when a track cannot be matched', async () => {
+    saveAutoApplyLocalEdits(false)
+    catalogApi.loadRelease.mockResolvedValue({ tracklist: [] })
+    saveDraftRatings(draft.id, {
+      release: {},
+      tracks: { 'track-1': { overall: { value: 2, standout: false } } },
+    })
+
+    const outcome = await finishConfirmedImport(
+      draft,
+      'release-1',
+      onCatalogChanged,
+    )
+
+    expect(outcome).toEqual({
+      kind: 'failed',
+      releaseId: 'release-1',
+      message: '1 rating was not saved.',
+    })
+    expect(loadDraftRatings(draft.id).tracks['track-1']).toBeDefined()
+    expect(window.location.pathname).toBe('/imports')
   })
 })

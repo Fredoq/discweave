@@ -1,22 +1,90 @@
-import { loadRelease, type ReleaseImportDraft } from '../catalog/catalogApi'
-import type { LocalEditableFile } from '../localFiles/localFileEditModel'
-import { normalizePath, hasTagValues } from '../localFiles/localFileEditHelpers'
+import {
+  loadNamingProfiles,
+  loadRelease,
+  type ReleaseImportDraft,
+} from '../catalog/catalogApi'
+import {
+  isLocalEditsAvailable,
+  type LocalEditableFile,
+  type LocalEditTags,
+} from '../localFiles/localFileEditModel'
+import {
+  applyNamingProfile,
+  errorMessage,
+  hasTagValues,
+  initialInspectionState,
+  normalizePath,
+  stagedLocalEdits,
+  tagChangesByDraftId,
+  toDraft,
+} from '../localFiles/localFileEditHelpers'
 import {
   partialApplyError,
   partialApplyStatus,
   reconcileCatalogFiles,
 } from '../localFiles/localFileEditApplyResult'
-import type { StagedLocalEdit } from '../localFiles/localFileEditTypes'
+import type {
+  InspectState,
+  StagedLocalEdit,
+} from '../localFiles/localFileEditTypes'
 import {
   effectiveDraftArtistCredits,
   effectiveDraftLabels,
 } from './importHelpers'
+import { applyPendingDraftRatings } from './importRatings'
 
 export type StagedLocalEditOutcome =
   | { kind: 'applied'; releaseId: string }
   | { kind: 'failed'; releaseId: string; message: string }
 
 const storageKeyPrefix = 'discweave.importLocalEdits.'
+const autoApplyKey = 'discweave.imports.autoApplyLocalEdits'
+const openReleaseKey = 'discweave.imports.openReleaseAfterConfirm'
+
+/** Whether confirm writes the default file names and tags when no plan was saved. */
+export function loadAutoApplyLocalEdits() {
+  return readFlag(autoApplyKey, true)
+}
+
+export function saveAutoApplyLocalEdits(enabled: boolean) {
+  writeFlag(autoApplyKey, enabled)
+}
+
+/** Whether confirm opens the new release on the Releases tab; off by default. */
+export function loadOpenReleaseAfterConfirm() {
+  return readFlag(openReleaseKey, false)
+}
+
+export function saveOpenReleaseAfterConfirm(enabled: boolean) {
+  writeFlag(openReleaseKey, enabled)
+}
+
+// Keeps preferences for this session when browser storage cannot save them.
+const memoryFlags = new Map<string, boolean>()
+
+function readFlag(key: string, defaultValue: boolean) {
+  const remembered = memoryFlags.get(key)
+  if (remembered !== undefined) {
+    return remembered
+  }
+
+  try {
+    const stored = window.localStorage.getItem(key)
+    return stored === null ? defaultValue : stored === 'on'
+  } catch {
+    return defaultValue
+  }
+}
+
+function writeFlag(key: string, enabled: boolean) {
+  try {
+    window.localStorage.setItem(key, enabled ? 'on' : 'off')
+    memoryFlags.delete(key)
+  } catch {
+    // Storage can be unavailable; remember the choice for this session.
+    memoryFlags.set(key, enabled)
+  }
+}
 
 // ponytail: the staged plan lives in browser storage on this device, not in the
 // import session; move it to a draft column when plans must survive a reset.
@@ -105,6 +173,83 @@ export function importEditableFiles(
       },
     ]
   })
+}
+
+/**
+ * The plan the local file editor proposes before any manual change: the default
+ * naming profile for paths and catalog metadata for writable tags.
+ */
+export async function buildDefaultLocalEdits(
+  draft: ReleaseImportDraft,
+): Promise<StagedLocalEdit[]> {
+  const bridge = window.discweaveDesktop?.localEdits
+  const files = importEditableFiles(draft, [])
+  if (!bridge || files.length === 0) {
+    return []
+  }
+
+  const [profiles, inspections] = await Promise.all([
+    loadNamingProfiles(),
+    Promise.all(
+      files.map(async (file): Promise<[string, InspectState]> => {
+        try {
+          const result = await bridge.inspect({
+            localAudioFileId: file.localAudioFileId,
+            path: file.currentPath,
+          })
+          return [file.rowId, { status: 'loaded', result }]
+        } catch (inspectError) {
+          return [
+            file.rowId,
+            {
+              status: 'failed',
+              message: errorMessage(inspectError, 'File inspection failed.'),
+            },
+          ]
+        }
+      }),
+    ),
+  ])
+  const failedFiles = files.filter((file) =>
+    inspections.some(
+      ([rowId, state]) => rowId === file.rowId && state.status === 'failed',
+    ),
+  )
+  if (failedFiles.length > 0) {
+    // Without current tags the plan cannot tell which tags change.
+    throw new Error(
+      `Could not read tags from ${failedFiles.map((file) => fileNameOf(file.currentPath)).join(', ')}.`,
+    )
+  }
+
+  const profile =
+    profiles.items.find((item) => item.isDefault) ?? profiles.items[0]
+  const drafts = files.map(toDraft)
+  // Mirrors the editor, which names files before inspections arrive.
+  const named = profile
+    ? applyNamingProfile(drafts, profile, initialInspectionState(drafts))
+    : drafts
+  const tagChanges = tagChangesByDraftId(named, Object.fromEntries(inspections))
+  for (const [rowId, changes] of tagChanges) {
+    tagChanges.set(rowId, withoutClearedTags(changes))
+  }
+
+  return stagedLocalEdits(named, tagChanges)
+}
+
+// The default plan only writes tags the draft has values for. Clearing tags
+// the import does not model, such as comments or custom frames, is left to
+// the editor.
+function withoutClearedTags(changes: LocalEditTags): LocalEditTags {
+  return Object.fromEntries(
+    Object.entries(changes).filter(
+      ([, value]) =>
+        value !== null &&
+        value !== undefined &&
+        value !== '' &&
+        !(Array.isArray(value) && value.length === 0),
+    ),
+  )
 }
 
 export async function applyStagedLocalEdits(
@@ -220,15 +365,18 @@ function failed(releaseId: string, message: string): StagedLocalEditOutcome {
   return { kind: 'failed', releaseId, message }
 }
 
-// Applies staged edits, then reloads the catalog so it sees the renamed paths.
+// Saves pending ratings, applies the saved or default file plan, then reloads
+// the catalog so it sees the renamed paths.
 export async function finishConfirmedImport(
-  draftId: string,
+  draft: ReleaseImportDraft,
   releaseId: string,
   onCatalogChanged: () => void,
 ): Promise<StagedLocalEditOutcome> {
-  const staged = loadStagedLocalEdits(draftId)
+  const ratingError = await applyPendingDraftRatings(draft, releaseId)
+
   let outcome: StagedLocalEditOutcome = { kind: 'applied', releaseId }
   try {
+    const staged = await plannedLocalEdits(draft)
     if (staged.length > 0) {
       outcome = await applyStagedLocalEdits(releaseId, staged)
     }
@@ -241,9 +389,33 @@ export async function finishConfirmedImport(
 
   onCatalogChanged()
   if (outcome.kind === 'applied') {
-    saveStagedLocalEdits(draftId, [])
+    saveStagedLocalEdits(draft.id, [])
+  }
+  if (ratingError) {
+    outcome = failed(
+      releaseId,
+      [outcome.kind === 'failed' ? outcome.message : '', ratingError]
+        .filter(Boolean)
+        .join(' '),
+    )
+  }
+  if (outcome.kind === 'applied' && loadOpenReleaseAfterConfirm()) {
     openReleaseInCatalog(releaseId)
   }
 
   return outcome
+}
+
+async function plannedLocalEdits(draft: ReleaseImportDraft) {
+  const staged = loadStagedLocalEdits(draft.id)
+  if (
+    staged.length > 0 ||
+    draft.sourceKind !== 'localFiles' ||
+    !isLocalEditsAvailable() ||
+    !loadAutoApplyLocalEdits()
+  ) {
+    return staged
+  }
+
+  return buildDefaultLocalEdits(draft)
 }

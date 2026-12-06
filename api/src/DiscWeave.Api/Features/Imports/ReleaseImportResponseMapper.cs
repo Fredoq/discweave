@@ -13,6 +13,26 @@ internal static partial class ReleaseImportResponseMapper
     private static readonly StringComparer DiscMarkerComparer = StringComparer.Create(
         CultureInfo.InvariantCulture, CompareOptions.IgnoreCase | CompareOptions.NumericOrdering);
 
+    /// <summary>
+    /// The order in which draft tracks are shown and, for external metadata,
+    /// numbered on confirmation.
+    /// </summary>
+    internal static ReleaseImportDraftTrack[] OrderDraftTracks(IEnumerable<ReleaseImportDraftTrack> tracks)
+    {
+        return
+        [
+            .. tracks.OrderBy(track => string.IsNullOrEmpty(track.Disc) ? 1 : 0)
+                .ThenBy(track => track.Disc ?? string.Empty, DiscMarkerComparer)
+                .ThenBy(track => string.IsNullOrEmpty(track.Side) ? 1 : 0)
+                .ThenBy(track => track.Side ?? string.Empty, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(track => track.Position ?? 9999)
+                .ThenBy(
+                    track => OptionalReference(track.LocalFile)?.RelativePath,
+                    StringComparer.Ordinal)
+                .ThenBy(track => track.Id.Value)
+        ];
+    }
+
     public static ReleaseImportSessionResponse ToSessionResponse(
         ReleaseImportSession session,
         IReadOnlyList<ReleaseImportScanDiagnostic>? diagnostics = null,
@@ -67,17 +87,7 @@ internal static partial class ReleaseImportResponseMapper
             : await context.ReleaseImportDraftTracks.AsNoTracking()
                 .Where(track => track.CollectionId == collectionId && draftIds.Contains(track.DraftId))
                 .ToArrayAsync(cancellationToken);
-        tracks =
-        [
-            .. tracks.OrderBy(track => string.IsNullOrEmpty(track.Disc) ? 1 : 0)
-                .ThenBy(track => track.Disc ?? string.Empty, DiscMarkerComparer)
-                .ThenBy(track => string.IsNullOrEmpty(track.Side) ? 1 : 0)
-                .ThenBy(track => track.Side ?? string.Empty, StringComparer.OrdinalIgnoreCase)
-                .ThenBy(track => track.Position ?? 9999)
-                .ThenBy(
-                    track => OptionalReference(track.LocalFile)?.RelativePath,
-                    StringComparer.Ordinal)
-        ];
+        tracks = OrderDraftTracks(tracks);
         SuggestionLookup suggestions = await SuggestionLookup.LoadAsync(context, collectionId, cancellationToken);
         ReleaseImportRelationSuggestion[] relationSuggestions = draftIds.Length == 0
             ? []
