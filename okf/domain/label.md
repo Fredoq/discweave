@@ -3,7 +3,7 @@ type: Domain Entity
 title: Label
 description: A label, imprint, publisher, or cataloging entity connected to releases and versions.
 tags: [domain, entity, label]
-timestamp: 2026-11-11T00:00:00Z
+timestamp: 2026-12-06T00:00:00Z
 ---
 
 # Label
@@ -67,6 +67,17 @@ editions, and release histories often define what a collector owns.
   stored separately from the SQLite archive. They do not require a database
   upgrade and are not part of the portable catalog export. No credentials are
   stored in these preferences.
+
+## Import Label Matching
+
+- When an import carries a Discogs label ID, confirmation first reuses the
+  collection label explicitly linked to that Discogs label, even if the local
+  label was renamed (for example, `PC Music (3)` renamed to `PC Music`).
+- Without a linked label, confirmation falls back to the exact normalized name,
+  then creates a new label. A label created from a Discogs import is linked to
+  that Discogs label so later imports find it after a rename.
+- An existing label found by name is not linked automatically: a matching name
+  does not establish Discogs identity.
 
 ## Workspace Layout and Explicit Choices
 

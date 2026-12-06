@@ -2,6 +2,8 @@
 
 ## 2026-12-06
 
+- Import confirmation matches labels by their Discogs label link before the
+  name, and links labels it creates from Discogs. See [Label](domain/label.md).
 - Import confirmation applies default file names and tags unless switched off,
   saves ratings set during import, and stays on Imports unless opening the
   release is turned on. See [Local-First Desktop](product/local-first-desktop.md).

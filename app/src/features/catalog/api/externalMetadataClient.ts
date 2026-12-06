@@ -236,6 +236,7 @@ export type ExternalMetadataReleaseDraftLabelDto = {
   name: string
   catalogNumber?: string | null
   hasNoCatalogNumber: boolean
+  discogsLabelId?: string | null
 }
 
 export type ExternalMetadataReleaseDraftTrackDto = {

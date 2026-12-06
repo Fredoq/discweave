@@ -76,7 +76,8 @@ public sealed record ExternalMetadataReleaseDraftArtistCreditResponse(
 public sealed record ExternalMetadataReleaseDraftLabelResponse(
     string Name,
     string? CatalogNumber,
-    bool HasNoCatalogNumber);
+    bool HasNoCatalogNumber,
+    string? DiscogsLabelId = null);
 
 public sealed record ExternalMetadataReleaseDraftTrackResponse(
     string Title,
