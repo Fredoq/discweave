@@ -7,6 +7,7 @@ import {
 } from './importRatings'
 
 const catalogApi = vi.hoisted(() => ({
+  loadRatingCriteria: vi.fn(),
   loadRelease: vi.fn(),
   upsertRating: vi.fn(),
 }))
@@ -52,6 +53,38 @@ describe('pending draft ratings', () => {
         { trackId: 'cat-a', isReleaseOnly: false, position: 2 },
         { trackId: 'cat-b', isReleaseOnly: false, position: 3 },
       ],
+    })
+  })
+
+  it('saves ratings stored under placeholder criteria with the real criteria', async () => {
+    catalogApi.loadRatingCriteria.mockResolvedValue([
+      { id: '019f1f55-overall', code: 'overall', isActive: true },
+    ])
+    saveDraftRatings(externalDraft.id, {
+      release: { 'rating-criterion:overall': rating(3) },
+      tracks: { 'song-a': { 'rating-criterion:overall': rating(4) } },
+    })
+
+    const error = await applyPendingDraftRatings(externalDraft, 'release-1')
+
+    expect(error).toBeNull()
+    expect(catalogApi.upsertRating).toHaveBeenCalledWith(
+      'release',
+      'release-1',
+      '019f1f55-overall',
+      3,
+      false,
+    )
+    expect(catalogApi.upsertRating).toHaveBeenCalledWith(
+      'track',
+      'cat-a',
+      '019f1f55-overall',
+      4,
+      false,
+    )
+    expect(loadDraftRatings(externalDraft.id)).toEqual({
+      release: {},
+      tracks: {},
     })
   })
 
