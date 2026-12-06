@@ -5,6 +5,8 @@
 - Import confirmation applies default file names and tags unless switched off,
   saves ratings set during import, and stays on Imports unless opening the
   release is turned on. See [Local-First Desktop](product/local-first-desktop.md).
+- The default file plan keeps tags the import does not model and stops when a
+  file's tags cannot be read; only ratings that fail to save stay pending.
 
 ## 2026-12-05
 

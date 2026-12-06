@@ -2,6 +2,7 @@ import { Sparkles, X } from 'lucide-react'
 import {
   createContext,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -17,6 +18,7 @@ import {
   applyPendingDraftRatings,
   canRateDraftTrack,
   countDraftRatings,
+  draftRatingsChangedEvent,
   emptyDraftRatings,
   loadDraftRatings,
   saveDraftRatings,
@@ -222,6 +224,18 @@ export function ImportRatingsRetry({
   const [ratings, setRatings] = useState(() => loadDraftRatings(draft.id))
   const [isPending, setIsPending] = useState(false)
   const [error, setError] = useState('')
+  useEffect(() => {
+    function reload(event: Event) {
+      const detail = (event as CustomEvent<{ draftId?: string }>).detail
+      if (detail?.draftId === draft.id) {
+        setRatings(loadDraftRatings(draft.id))
+      }
+    }
+
+    // Confirm writes the ratings after this panel mounts, so follow storage.
+    window.addEventListener(draftRatingsChangedEvent, reload)
+    return () => window.removeEventListener(draftRatingsChangedEvent, reload)
+  }, [draft.id])
   const count = countDraftRatings(ratings)
   if (
     draft.status !== 'confirmed' ||

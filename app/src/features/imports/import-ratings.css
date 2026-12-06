@@ -42,15 +42,18 @@
 .import-rating-field {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   min-width: 0;
 }
 
 .import-rating-field .rating-meter-input:not(.is-compact) {
+  max-width: 100%;
   width: 180px;
 }
 
 .import-rating-field.is-compact {
+  flex-wrap: nowrap;
   gap: 6px;
 }
 

@@ -213,7 +213,7 @@ function defaultSummary(autoApply: boolean, preview: DefaultPlanPreview) {
   }
 
   if (preview.status === 'failed') {
-    return 'Default names and tags are applied on confirm. The preview is unavailable.'
+    return 'The default plan could not be prepared, so confirm will report it. Review files and tags to see why.'
   }
 
   if (preview.renames === 0 && preview.tagUpdates === 0) {

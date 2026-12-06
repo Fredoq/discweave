@@ -4,6 +4,8 @@ import type { StagedLocalEdit } from '../localFiles/localFileEditTypes'
 import {
   finishConfirmedImport,
   importEditableFiles,
+  loadAutoApplyLocalEdits,
+  loadOpenReleaseAfterConfirm,
   loadStagedLocalEdits,
   saveAutoApplyLocalEdits,
   saveOpenReleaseAfterConfirm,
@@ -290,6 +292,69 @@ describe('import local edits', () => {
       targetPath,
       tags: { title: 'Song', album: 'Album' },
     })
+  })
+
+  it('keeps tags the import does not model in the default plan', async () => {
+    apply.mockResolvedValue({
+      applied: true,
+      operationLogPath: null,
+      files: [],
+    })
+    inspect.mockResolvedValue({
+      path: sourcePath,
+      format: 'flac',
+      sizeBytes: 1,
+      lastModifiedAt: '2026-10-04T00:00:00.000Z',
+      tags: { title: 'track', comment: 'Ripped by me', MOOD: ['Warm'] },
+      technical: { bitDepth: 16, durationSeconds: 1, sampleRate: 44100 },
+    })
+
+    await finishConfirmedImport(draft, 'release-1', onCatalogChanged)
+
+    const [request] = apply.mock.calls[0] as [
+      { files: { tags?: Record<string, unknown> }[] },
+    ]
+    expect(request.files[0].tags).toMatchObject({ title: 'Song' })
+    expect(request.files[0].tags).not.toHaveProperty('comment')
+    expect(request.files[0].tags).not.toHaveProperty('MOOD')
+  })
+
+  it('reports files whose tags could not be read instead of skipping them', async () => {
+    inspect.mockRejectedValue(new Error('Permission denied'))
+
+    const outcome = await finishConfirmedImport(
+      draft,
+      'release-1',
+      onCatalogChanged,
+    )
+
+    expect(outcome).toEqual({
+      kind: 'failed',
+      releaseId: 'release-1',
+      message: 'Could not read tags from 01 track.flac.',
+    })
+    expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('remembers preferences for the session when storage fails', () => {
+    const setItem = vi
+      .spyOn(Storage.prototype, 'setItem')
+      .mockImplementation(() => {
+        throw new Error('Quota exceeded')
+      })
+    const getItem = vi
+      .spyOn(Storage.prototype, 'getItem')
+      .mockImplementation(() => {
+        throw new Error('Storage disabled')
+      })
+
+    saveOpenReleaseAfterConfirm(true)
+    saveAutoApplyLocalEdits(false)
+
+    expect(loadOpenReleaseAfterConfirm()).toBe(true)
+    expect(loadAutoApplyLocalEdits()).toBe(false)
+    setItem.mockRestore()
+    getItem.mockRestore()
   })
 
   it('stays on imports by default after confirm', async () => {

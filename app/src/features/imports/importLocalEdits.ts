@@ -6,6 +6,7 @@ import {
 import {
   isLocalEditsAvailable,
   type LocalEditableFile,
+  type LocalEditTags,
 } from '../localFiles/localFileEditModel'
 import {
   applyNamingProfile,
@@ -58,20 +59,24 @@ export function saveOpenReleaseAfterConfirm(enabled: boolean) {
   writeFlag(openReleaseKey, enabled)
 }
 
+// Keeps preferences for this session when browser storage is unavailable.
+const memoryFlags = new Map<string, boolean>()
+
 function readFlag(key: string, defaultValue: boolean) {
   try {
     const stored = window.localStorage.getItem(key)
     return stored === null ? defaultValue : stored === 'on'
   } catch {
-    return defaultValue
+    return memoryFlags.get(key) ?? defaultValue
   }
 }
 
 function writeFlag(key: string, enabled: boolean) {
+  memoryFlags.set(key, enabled)
   try {
     window.localStorage.setItem(key, enabled ? 'on' : 'off')
   } catch {
-    // Storage can be unavailable; the default then applies.
+    // Storage can be unavailable; the in-memory copy above is used instead.
   }
 }
 
@@ -199,6 +204,18 @@ export async function buildDefaultLocalEdits(
       }),
     ),
   ])
+  const failedFiles = files.filter((file) =>
+    inspections.some(
+      ([rowId, state]) => rowId === file.rowId && state.status === 'failed',
+    ),
+  )
+  if (failedFiles.length > 0) {
+    // Without current tags the plan cannot tell which tags change.
+    throw new Error(
+      `Could not read tags from ${failedFiles.map((file) => fileNameOf(file.currentPath)).join(', ')}.`,
+    )
+  }
+
   const profile =
     profiles.items.find((item) => item.isDefault) ?? profiles.items[0]
   const drafts = files.map(toDraft)
@@ -206,10 +223,26 @@ export async function buildDefaultLocalEdits(
   const named = profile
     ? applyNamingProfile(drafts, profile, initialInspectionState(drafts))
     : drafts
+  const tagChanges = tagChangesByDraftId(named, Object.fromEntries(inspections))
+  for (const [rowId, changes] of tagChanges) {
+    tagChanges.set(rowId, withoutClearedTags(changes))
+  }
 
-  return stagedLocalEdits(
-    named,
-    tagChangesByDraftId(named, Object.fromEntries(inspections)),
+  return stagedLocalEdits(named, tagChanges)
+}
+
+// The default plan only writes tags the draft has values for. Clearing tags
+// the import does not model, such as comments or custom frames, is left to
+// the editor.
+function withoutClearedTags(changes: LocalEditTags): LocalEditTags {
+  return Object.fromEntries(
+    Object.entries(changes).filter(
+      ([, value]) =>
+        value !== null &&
+        value !== undefined &&
+        value !== '' &&
+        !(Array.isArray(value) && value.length === 0),
+    ),
   )
 }
 

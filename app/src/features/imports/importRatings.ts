@@ -20,7 +20,13 @@ export type DraftRatings = {
 
 const storageKeyPrefix = 'discweave.importRatings.'
 
+/** Fired on window whenever the stored ratings of a draft change. */
+export const draftRatingsChangedEvent = 'discweave:import-ratings-changed'
+
 export const emptyDraftRatings: DraftRatings = { release: {}, tracks: {} }
+
+// Keeps ratings for this session when browser storage is unavailable.
+const memoryRatings = new Map<string, DraftRatings>()
 
 // ponytail: like the staged file plan, pending ratings live in browser storage
 // on this device until the release is confirmed.
@@ -33,13 +39,20 @@ export function loadDraftRatings(draftId: string): DraftRatings {
       tracks: isRecord(parsed.tracks) ? parsed.tracks : {},
     }
   } catch {
-    return emptyDraftRatings
+    return memoryRatings.get(draftId) ?? emptyDraftRatings
   }
 }
 
 export function saveDraftRatings(draftId: string, ratings: DraftRatings) {
+  const empty = countDraftRatings(ratings) === 0
+  if (empty) {
+    memoryRatings.delete(draftId)
+  } else {
+    memoryRatings.set(draftId, ratings)
+  }
+
   try {
-    if (countDraftRatings(ratings) === 0) {
+    if (empty) {
       window.localStorage.removeItem(storageKeyPrefix + draftId)
     } else {
       window.localStorage.setItem(
@@ -48,8 +61,12 @@ export function saveDraftRatings(draftId: string, ratings: DraftRatings) {
       )
     }
   } catch {
-    // Storage can be unavailable; ratings then only live in this view.
+    // Storage can be unavailable; the in-memory copy above is used instead.
   }
+
+  window.dispatchEvent(
+    new CustomEvent(draftRatingsChangedEvent, { detail: { draftId } }),
+  )
 }
 
 export function countDraftRatings(ratings: DraftRatings) {
@@ -90,38 +107,52 @@ export function canRateDraftTrack(
   return !track.isSkipped && mode !== 'releaseOnly'
 }
 
+type RatingWrite = {
+  targetType: 'release' | 'track'
+  targetId: string
+  criterionId: string
+  /** The draft track id for track ratings; null for release ratings. */
+  draftTrackId: string | null
+  rating: DraftRatingValue
+}
+
+export type DraftRatingsResult = {
+  /** A message when some ratings could not be saved. */
+  error: string | null
+  /** The ratings that were written. */
+  saved: DraftRatings
+}
+
 /**
  * Writes the pending ratings to the confirmed release and its catalog tracks.
- * Returns a message when some ratings could not be saved.
  */
 export async function applyDraftRatings(
   draft: ReleaseImportDraft,
   releaseId: string,
   ratings: DraftRatings,
-): Promise<string | null> {
-  const writes: Array<{
-    targetType: 'release' | 'track'
-    targetId: string
-    criterionId: string
-    rating: DraftRatingValue
-  }> = Object.entries(ratings.release).map(([criterionId, rating]) => ({
-    targetType: 'release',
-    targetId: releaseId,
-    criterionId,
-    rating,
-  }))
+): Promise<DraftRatingsResult> {
+  const writes: RatingWrite[] = Object.entries(ratings.release).map(
+    ([criterionId, rating]) => ({
+      targetType: 'release',
+      targetId: releaseId,
+      criterionId,
+      draftTrackId: null,
+      rating,
+    }),
+  )
   let unmatched = 0
 
+  const createCatalogTracks = draft.createCatalogTracks ?? true
   const ratedTracks = draft.tracks.filter(
     (track) =>
-      !track.isSkipped &&
+      canRateDraftTrack(track, createCatalogTracks) &&
       Object.keys(ratings.tracks[track.id] ?? {}).length > 0,
   )
   if (ratedTracks.length > 0) {
     const release = await loadRelease(releaseId)
     const tracklist = release?.tracklist ?? []
     for (const track of ratedTracks) {
-      const trackId = catalogTrackIdFor(track, tracklist)
+      const trackId = catalogTrackIdFor(draft, track, tracklist)
       const set = ratings.tracks[track.id] ?? {}
       if (!trackId) {
         unmatched += Object.keys(set).length
@@ -133,6 +164,7 @@ export async function applyDraftRatings(
           targetType: 'track',
           targetId: trackId,
           criterionId,
+          draftTrackId: track.id,
           rating,
         })
       }
@@ -150,18 +182,30 @@ export async function applyDraftRatings(
       ),
     ),
   )
-  const failed =
-    results.filter((result) => result.status === 'rejected').length + unmatched
-  if (failed === 0) {
-    return null
-  }
+  const saved: DraftRatings = { release: {}, tracks: {} }
+  writes.forEach((write, index) => {
+    if (results[index].status !== 'fulfilled') {
+      return
+    }
 
-  return failed === 1
-    ? '1 rating was not saved.'
-    : `${failed} ratings were not saved.`
+    if (write.draftTrackId === null) {
+      saved.release[write.criterionId] = write.rating
+    } else {
+      saved.tracks[write.draftTrackId] = {
+        ...saved.tracks[write.draftTrackId],
+        [write.criterionId]: write.rating,
+      }
+    }
+  })
+
+  const failed = writes.length - countDraftRatings(saved) + unmatched
+  return { error: notSavedMessage(failed), saved }
 }
 
-/** Applies and clears the ratings saved for a draft; returns an error message. */
+/**
+ * Applies the ratings saved for a draft and keeps only the ones that were not
+ * written; returns an error message.
+ */
 export async function applyPendingDraftRatings(
   draft: ReleaseImportDraft,
   releaseId: string | null | undefined,
@@ -171,25 +215,77 @@ export async function applyPendingDraftRatings(
     return null
   }
 
-  let error: string | null
   try {
-    error = await applyDraftRatings(draft, releaseId, ratings)
+    const { error, saved } = await applyDraftRatings(draft, releaseId, ratings)
+    // Re-read storage so ratings changed while saving are kept, and drop the
+    // ratings of skipped and release-only rows, which have nothing to rate.
+    const remaining = withoutSaved(loadDraftRatings(draft.id), saved)
+    saveDraftRatings(draft.id, onlyRateableTracks(draft, remaining))
+    return error
   } catch (applyError) {
-    error =
-      applyError instanceof Error
-        ? applyError.message
-        : 'Ratings were not saved.'
+    return applyError instanceof Error
+      ? applyError.message
+      : 'Ratings were not saved.'
   }
-  if (!error) {
-    saveDraftRatings(draft.id, emptyDraftRatings)
+}
+
+function notSavedMessage(failed: number) {
+  if (failed === 0) {
+    return null
   }
 
-  return error
+  return failed === 1
+    ? '1 rating was not saved.'
+    : `${failed} ratings were not saved.`
+}
+
+function onlyRateableTracks(
+  draft: ReleaseImportDraft,
+  ratings: DraftRatings,
+): DraftRatings {
+  const createCatalogTracks = draft.createCatalogTracks ?? true
+  const rateable = new Set(
+    draft.tracks
+      .filter((track) => canRateDraftTrack(track, createCatalogTracks))
+      .map((track) => track.id),
+  )
+  return {
+    release: ratings.release,
+    tracks: Object.fromEntries(
+      Object.entries(ratings.tracks).filter(([id]) => rateable.has(id)),
+    ),
+  }
+}
+
+function withoutSaved(current: DraftRatings, saved: DraftRatings) {
+  const tracks: Record<string, DraftRatingSet> = {}
+  for (const [draftTrackId, set] of Object.entries(current.tracks)) {
+    const remaining = withoutSavedSet(set, saved.tracks[draftTrackId] ?? {})
+    if (Object.keys(remaining).length > 0) {
+      tracks[draftTrackId] = remaining
+    }
+  }
+
+  return { release: withoutSavedSet(current.release, saved.release), tracks }
+}
+
+function withoutSavedSet(current: DraftRatingSet, saved: DraftRatingSet) {
+  return Object.fromEntries(
+    Object.entries(current).filter(([criterionId, rating]) => {
+      const written = saved[criterionId]
+      return !(
+        written &&
+        written.value === rating.value &&
+        written.standout === rating.standout
+      )
+    }),
+  )
 }
 
 // Draft tracks have no catalog id after confirm, so match the release rows by
 // linked file first and by disc and position second.
 function catalogTrackIdFor(
+  draft: ReleaseImportDraft,
   track: ReleaseImportDraftTrack,
   tracklist: ReleaseTracklistItemDto[],
 ) {
@@ -206,16 +302,33 @@ function catalogTrackIdFor(
     }
   }
 
-  if (track.position == null) {
+  const position = catalogPositionFor(draft, track)
+  if (position == null) {
     return null
   }
 
   const byPosition = rows.filter(
     (row) =>
-      row.position === track.position &&
+      row.position === position &&
       (row.disc ?? '').trim() === (track.disc ?? '').trim(),
   )
   return byPosition.length === 1 ? (byPosition[0].trackId ?? null) : null
+}
+
+// ponytail: confirm numbers external metadata tracks in draft order, counting
+// every included row, release-only rows too. Confirm does not return a map
+// from draft track to catalog track yet, so mirror that numbering here.
+function catalogPositionFor(
+  draft: ReleaseImportDraft,
+  track: ReleaseImportDraftTrack,
+) {
+  if (track.sourceKind !== 'externalMetadata') {
+    return track.position ?? null
+  }
+
+  const included = draft.tracks.filter((item) => !item.isSkipped)
+  const index = included.findIndex((item) => item.id === track.id)
+  return index < 0 ? null : index + 1
 }
 
 function isRecord<T>(value: unknown): value is Record<string, T> {

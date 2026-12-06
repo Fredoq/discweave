@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RatingCriterion, ReleaseImportDraft } from '../catalog/catalogApi'
@@ -142,5 +142,27 @@ describe('import draft ratings', () => {
     expect(
       screen.queryByText('1 rating set during import is not saved yet.'),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows ratings that fail after the panel is already on screen', () => {
+    const { rerender } = render(<ImportRatingsRetry draft={draft} />)
+    const confirmed = {
+      ...draft,
+      status: 'confirmed',
+      confirmedReleaseId: 'release-1',
+    } as ReleaseImportDraft
+    rerender(<ImportRatingsRetry draft={confirmed} />)
+    expect(screen.queryByRole('region', { name: 'Ratings' })).toBeNull()
+
+    act(() => {
+      saveDraftRatings(draft.id, {
+        release: { overall: { value: 3, standout: false } },
+        tracks: {},
+      })
+    })
+
+    expect(
+      screen.getByText('1 rating set during import is not saved yet.'),
+    ).toBeVisible()
   })
 })

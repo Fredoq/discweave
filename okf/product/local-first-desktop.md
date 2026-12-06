@@ -57,7 +57,11 @@ does not change.
 When no plan was saved, confirmation applies the default plan by default: the
 default naming profile for paths and catalog metadata for writable tags, which
 is what the editor proposes before any manual change. The plan is rebuilt at
-confirm time from the current draft. A device-level "Apply on confirm" switch
+confirm time from the current draft. The default plan only writes tags the
+draft has values for, so it never clears tags the import does not model, such
+as comments or custom frames; clearing those is done in the editor. If a file's
+current tags cannot be read, the default plan is not applied and confirmation
+reports the file. A device-level "Apply on confirm" switch
 leaves files untouched instead, and a saved custom plan always wins over the
 default until it is reset.
 
@@ -80,9 +84,11 @@ the track details (all track criteria), including the standout mark on a 5. Pend
 ratings are kept in desktop browser storage per draft, like the staged file
 plan, and are written through the regular ratings API after confirmation.
 Draft tracks are matched to catalog tracks by linked local file, then by disc
-and position. Release-only rows and skipped tracks are not rated. Ratings that
-cannot be saved stay pending, are reported after confirmation, and can be
-retried or discarded from the confirmed draft.
+and position. External metadata tracks are renumbered on confirm, so they are
+matched by their order among included rows. Release-only rows and skipped
+tracks are not rated, and their ratings are dropped on confirm. Only ratings
+that cannot be saved stay pending; they are reported after confirmation and
+can be retried or discarded from the confirmed draft.
 
 ## Local File Trust
 
