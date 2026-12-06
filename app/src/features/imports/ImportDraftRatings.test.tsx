@@ -9,7 +9,11 @@ import {
   TrackRatingDetails,
   TrackRowRating,
 } from './ImportDraftRatings'
-import { loadDraftRatings, saveDraftRatings } from './importRatings'
+import {
+  applyPendingDraftRatings,
+  loadDraftRatings,
+  saveDraftRatings,
+} from './importRatings'
 
 const catalogApi = vi.hoisted(() => ({
   loadRelease: vi.fn(),
@@ -165,4 +169,48 @@ describe('import draft ratings', () => {
       screen.getByText('1 rating set during import is not saved yet.'),
     ).toBeVisible()
   })
+
+  it.each([
+    ['fails', false],
+    ['succeeds', true],
+  ])(
+    'follows a confirmation write that %s while the panel is mounted',
+    async (_label, succeeds) => {
+      catalogApi.upsertRating.mockImplementation(() =>
+        succeeds
+          ? Promise.resolve({})
+          : Promise.reject(new Error('Network error')),
+      )
+      const { rerender } = render(<ImportRatingsRetry draft={draft} />)
+      act(() => {
+        saveDraftRatings(draft.id, {
+          release: { overall: { value: 4, standout: false } },
+          tracks: {},
+        })
+      })
+      const confirmed = {
+        ...draft,
+        status: 'confirmed',
+        confirmedReleaseId: 'release-1',
+      } as ReleaseImportDraft
+      rerender(<ImportRatingsRetry draft={confirmed} />)
+
+      await act(async () => {
+        await applyPendingDraftRatings(confirmed, 'release-1')
+      })
+
+      const notice = screen.queryByText(
+        '1 rating set during import is not saved yet.',
+      )
+      if (succeeds) {
+        expect(notice).not.toBeInTheDocument()
+      } else {
+        expect(notice).toBeVisible()
+        expect(
+          screen.getByRole('button', { name: 'Retry ratings' }),
+        ).toBeVisible()
+        expect(screen.getByRole('button', { name: 'Discard' })).toBeVisible()
+      }
+    },
+  )
 })

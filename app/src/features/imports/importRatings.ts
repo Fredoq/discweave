@@ -273,10 +273,8 @@ function withoutSavedSet(current: DraftRatingSet, saved: DraftRatingSet) {
   return Object.fromEntries(
     Object.entries(current).filter(([criterionId, rating]) => {
       const written = saved[criterionId]
-      return !(
-        written &&
-        written.value === rating.value &&
-        written.standout === rating.standout
+      return (
+        written?.value !== rating.value || written.standout !== rating.standout
       )
     }),
   )
