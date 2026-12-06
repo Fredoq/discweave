@@ -258,10 +258,12 @@ async function replacePlaceholderCriteria(draftId: string) {
         rating,
       ]),
     )
+  // Re-read storage: the ratings may have changed or been discarded meanwhile.
+  const current = loadDraftRatings(draftId)
   saveDraftRatings(draftId, {
-    release: remap(ratings.release),
+    release: remap(current.release),
     tracks: Object.fromEntries(
-      Object.entries(ratings.tracks).map(([id, set]) => [id, remap(set)]),
+      Object.entries(current.tracks).map(([id, set]) => [id, remap(set)]),
     ),
   })
 }

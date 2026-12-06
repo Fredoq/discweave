@@ -88,6 +88,27 @@ describe('pending draft ratings', () => {
     })
   })
 
+  it('keeps a discard made while criteria are loading', async () => {
+    catalogApi.loadRatingCriteria.mockImplementation(() => {
+      saveDraftRatings(externalDraft.id, { release: {}, tracks: {} })
+      return Promise.resolve([
+        { id: '019f1f55-overall', code: 'overall', isActive: true },
+      ])
+    })
+    saveDraftRatings(externalDraft.id, {
+      release: { 'rating-criterion:overall': rating(3) },
+      tracks: {},
+    })
+
+    await applyPendingDraftRatings(externalDraft, 'release-1')
+
+    expect(catalogApi.upsertRating).not.toHaveBeenCalled()
+    expect(loadDraftRatings(externalDraft.id)).toEqual({
+      release: {},
+      tracks: {},
+    })
+  })
+
   it('matches external tracks by their confirmed order', async () => {
     saveDraftRatings(externalDraft.id, {
       release: {},
