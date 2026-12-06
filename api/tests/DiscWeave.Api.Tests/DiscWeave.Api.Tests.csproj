@@ -25,6 +25,14 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!--
+      Test classes run in parallel and each one starts its own in-memory API host. Host startup blocks a
+      thread-pool thread, so a larger minimum keeps the pool from starving while hosts start together.
+    -->
+    <RuntimeHostConfigurationOption Include="System.Threading.ThreadPool.MinThreads" Value="32" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\src\DiscWeave.Api\DiscWeave.Api.csproj" />
   </ItemGroup>
 

@@ -141,11 +141,12 @@ jobs:
           echo "App changed: ${app}"
           echo "Workflow changed: ${workflow}"
 
-  api:
-    name: API
+  api-checks:
+    name: API checks and publish
     needs: changes
     if: needs.changes.outputs.api == 'true' || needs.changes.outputs.workflow == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -212,20 +213,6 @@ jobs:
       - name: Check API formatting
         run: dotnet format DiscWeave.slnx --verify-no-changes --verbosity minimal
         working-directory: api
-      - name: Build API
-        run: dotnet build DiscWeave.slnx --configuration Release --no-restore
-        working-directory: api
-      - name: Test API
-        run: dotnet test DiscWeave.slnx --configuration Release --no-build --logger trx
-        working-directory: api
-      - name: Upload API test results
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: api-test-results
-          path: api/**/TestResults/*.trx
-          if-no-files-found: ignore
-          retention-days: 14
       - name: Publish local API smoke artifact
         run: dotnet publish src/DiscWeave.Api/DiscWeave.Api.csproj --configuration Release --runtime osx-arm64 --self-contained true --output ../artifacts/local-api-osx-arm64
         working-directory: api
@@ -238,11 +225,61 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  api:
+    name: API tests (${{ matrix.shard }})
+    needs: changes
+    if: needs.changes.outputs.api == 'true' || needs.changes.outputs.workflow == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # API test classes are split by the first letter of their class name. The last shard runs
+        # everything the other shards do not select, including the other test projects, so a new
+        # test class always runs in exactly one shard.
+        include:
+          - shard: 1 of 3
+            filter: >-
+              FullyQualifiedName~DiscWeave.Api.Tests.A|FullyQualifiedName~DiscWeave.Api.Tests.C|FullyQualifiedName~DiscWeave.Api.Tests.D|FullyQualifiedName~DiscWeave.Api.Tests.I
+          - shard: 2 of 3
+            filter: >-
+              FullyQualifiedName~DiscWeave.Api.Tests.E|FullyQualifiedName~DiscWeave.Api.Tests.G|FullyQualifiedName~DiscWeave.Api.Tests.H|FullyQualifiedName~DiscWeave.Api.Tests.L|FullyQualifiedName~DiscWeave.Api.Tests.M|FullyQualifiedName~DiscWeave.Api.Tests.N|FullyQualifiedName~DiscWeave.Api.Tests.O|FullyQualifiedName~DiscWeave.Api.Tests.P|FullyQualifiedName~DiscWeave.Api.Tests.T
+          - shard: 3 of 3
+            filter: >-
+              FullyQualifiedName!~DiscWeave.Api.Tests.A&FullyQualifiedName!~DiscWeave.Api.Tests.C&FullyQualifiedName!~DiscWeave.Api.Tests.D&FullyQualifiedName!~DiscWeave.Api.Tests.I&FullyQualifiedName!~DiscWeave.Api.Tests.E&FullyQualifiedName!~DiscWeave.Api.Tests.G&FullyQualifiedName!~DiscWeave.Api.Tests.H&FullyQualifiedName!~DiscWeave.Api.Tests.L&FullyQualifiedName!~DiscWeave.Api.Tests.M&FullyQualifiedName!~DiscWeave.Api.Tests.N&FullyQualifiedName!~DiscWeave.Api.Tests.O&FullyQualifiedName!~DiscWeave.Api.Tests.P&FullyQualifiedName!~DiscWeave.Api.Tests.T
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          global-json-file: api/global.json
+      - name: Restore API
+        run: dotnet restore DiscWeave.slnx
+        working-directory: api
+      - name: Build API
+        run: dotnet build DiscWeave.slnx --configuration Release --no-restore
+        working-directory: api
+      - name: Test API
+        env:
+          TEST_FILTER: ${{ matrix.filter }}
+        run: dotnet test DiscWeave.slnx --configuration Release --no-build --logger trx --blame-hang-timeout 10m --filter "${TEST_FILTER}"
+        working-directory: api
+      - name: Upload API test results
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: api-test-results-${{ strategy.job-index }}
+          path: api/**/TestResults/*.trx
+          if-no-files-found: ignore
+          retention-days: 14
+
   app:
     name: App and desktop
     needs: changes
     if: needs.changes.outputs.app == 'true' || needs.changes.outputs.workflow == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:

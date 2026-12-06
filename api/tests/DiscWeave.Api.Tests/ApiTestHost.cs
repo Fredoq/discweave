@@ -5,10 +5,8 @@ using DiscWeave.Domain.SharedKernel.Ids;
 using DiscWeave.Infrastructure.Identity;
 using DiscWeave.Infrastructure.Persistence;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace DiscWeave.Api.Tests;
@@ -16,10 +14,12 @@ namespace DiscWeave.Api.Tests;
 internal sealed partial class ApiTestHost : IAsyncDisposable
 {
     private readonly WebApplicationFactory<Program> _factory;
+    private readonly string _connectionString;
 
-    private ApiTestHost(WebApplicationFactory<Program> factory)
+    private ApiTestHost(WebApplicationFactory<Program> factory, string connectionString)
     {
         _factory = factory;
+        _connectionString = connectionString;
     }
 
     public CollectionId DefaultCollectionId { get; private set; }
@@ -55,7 +55,7 @@ internal sealed partial class ApiTestHost : IAsyncDisposable
         string connectionString = await sqlite.CreateDatabaseAsync(cancellationToken);
         WebApplicationFactory<Program> factory = new ConfiguredApiFactory(connectionString, settings, environmentName, configureServices);
 
-        var host = new ApiTestHost(factory);
+        var host = new ApiTestHost(factory, connectionString);
 
         return host;
     }
@@ -267,33 +267,8 @@ internal sealed partial class ApiTestHost : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _factory.DisposeAsync();
-        await ValueTask.CompletedTask;
-    }
-
-    private sealed class ConfiguredApiFactory(
-        string connectionString,
-        IReadOnlyDictionary<string, string?> settings,
-        string environmentName,
-        Action<IServiceCollection>? configureServices)
-        : WebApplicationFactory<Program>
-    {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            _ = builder.UseSetting("ConnectionStrings:DiscWeave", connectionString);
-            _ = builder.UseSetting("DiscWeave:StorageProvider", "Sqlite");
-            _ = builder.UseEnvironment(environmentName);
-            _ = builder.ConfigureAppConfiguration((context, configuration) =>
-            {
-                _ = context;
-                if (settings.Count > 0)
-                {
-                    _ = configuration.AddInMemoryCollection(settings);
-                }
-            });
-            _ = builder.ConfigureServices(services => configureServices?.Invoke(services));
-        }
+        SqliteFixture.ReleasePooledConnections(_connectionString);
     }
 
     private sealed record AuthRequest(string Email, string Password);
-
 }

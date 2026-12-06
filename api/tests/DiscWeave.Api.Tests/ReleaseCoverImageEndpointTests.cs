@@ -72,8 +72,9 @@ public sealed class ReleaseCoverImageEndpointTests : IClassFixture<SqliteFixture
 
     [Theory(DisplayName = "Release cover upload rejects invalid files")]
     [MemberData(nameof(InvalidCoverFiles))]
-    public async Task Release_cover_upload_rejects_invalid_files(byte[] content, string fileName, string contentType)
+    public async Task Release_cover_upload_rejects_invalid_files(InvalidCoverContent invalidContent, string fileName, string contentType)
     {
+        byte[] content = CreateInvalidCoverContent(invalidContent);
         using var tempDirectory = TempDirectory.Create();
         await using ApiTestHost host = await ApiTestHost.CreateAsync(
             _sqlite,
@@ -116,13 +117,33 @@ public sealed class ReleaseCoverImageEndpointTests : IClassFixture<SqliteFixture
         Assert.Equal(HttpStatusCode.NotFound, userDeleteResponse.StatusCode);
     }
 
-    public static TheoryData<byte[], string, string> InvalidCoverFiles()
+    // Theory rows hold a content kind instead of the bytes themselves: xUnit serializes every row during
+    // test discovery, and serializing the 10 MB payload alone took about a minute on every test run.
+    public static TheoryData<InvalidCoverContent, string, string> InvalidCoverFiles()
     {
-        return new TheoryData<byte[], string, string>
+        return new TheoryData<InvalidCoverContent, string, string>
         {
-            { TinyWebpBytes(), "cover.webm", "video/webm" },
-            { "not-an-image"u8.ToArray(), "cover.jpg", "image/jpeg" },
-            { new byte[(10 * 1024 * 1024) + 1], "large.png", "image/png" }
+            { InvalidCoverContent.WebpBytes, "cover.webm", "video/webm" },
+            { InvalidCoverContent.NotAnImage, "cover.jpg", "image/jpeg" },
+            { InvalidCoverContent.OverSizeLimit, "large.png", "image/png" }
+        };
+    }
+
+    public enum InvalidCoverContent
+    {
+        WebpBytes,
+        NotAnImage,
+        OverSizeLimit
+    }
+
+    private static byte[] CreateInvalidCoverContent(InvalidCoverContent invalidContent)
+    {
+        return invalidContent switch
+        {
+            InvalidCoverContent.WebpBytes => TinyWebpBytes(),
+            InvalidCoverContent.NotAnImage => "not-an-image"u8.ToArray(),
+            InvalidCoverContent.OverSizeLimit => new byte[(10 * 1024 * 1024) + 1],
+            _ => throw new ArgumentOutOfRangeException(nameof(invalidContent), invalidContent, null)
         };
     }
 
