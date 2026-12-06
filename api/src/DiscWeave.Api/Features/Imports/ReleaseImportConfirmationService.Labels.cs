@@ -103,9 +103,10 @@ public sealed partial class ReleaseImportConfirmationService
         }
 
         string? discogsLabelId = string.IsNullOrWhiteSpace(labelRequest.DiscogsLabelId) ? null : labelRequest.DiscogsLabelId.Trim();
+        string linkedCacheKey = LinkedLabelCacheKey(discogsLabelId, labelRequest.Name);
         if (discogsLabelId is not null)
         {
-            if (cache.ByDiscogsLabelId.TryGetValue(discogsLabelId, out Label? cachedLinkedLabel))
+            if (cache.ByDiscogsLabelId.TryGetValue(linkedCacheKey, out Label? cachedLinkedLabel))
             {
                 return cachedLinkedLabel;
             }
@@ -118,7 +119,7 @@ public sealed partial class ReleaseImportConfirmationService
                 cancellationToken);
             if (linkedLabel is not null)
             {
-                cache.ByDiscogsLabelId[discogsLabelId] = linkedLabel;
+                cache.ByDiscogsLabelId[linkedCacheKey] = linkedLabel;
                 return linkedLabel;
             }
         }
@@ -146,11 +147,21 @@ public sealed partial class ReleaseImportConfirmationService
         _ = context.Labels.Add(label);
         if (discogsLabelId is not null)
         {
-            cache.ByDiscogsLabelId[discogsLabelId] = label;
+            cache.ByDiscogsLabelId[linkedCacheKey] = label;
             await LinkNewLabelToDiscogsAsync(collectionId, label, discogsLabelId, labelRequest.Name, cancellationToken);
         }
 
         return label;
+    }
+
+    // Several collection labels can share one Discogs link; the requested name picks among them.
+    private static string LinkedLabelCacheKey(string? discogsLabelId, string? requestedName)
+    {
+        return discogsLabelId is null
+            ? string.Empty
+            : string.IsNullOrWhiteSpace(requestedName)
+                ? discogsLabelId
+                : discogsLabelId + "\n" + LabelName.NormalizeKey(requestedName);
     }
 
     private async Task<Label?> FindLabelByDiscogsLinkAsync(
