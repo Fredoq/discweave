@@ -1,29 +1,74 @@
-.import-ratings-release {
+.import-release-rating {
+  align-items: center;
+  background: var(--color-surface-subtle);
   border: 1px solid var(--color-border);
   border-radius: 8px;
-  display: grid;
-  gap: 12px;
-  padding: 12px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+}
+
+.import-release-rating-fields {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.import-release-rating-label {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.import-release-rating-summary {
+  align-items: center;
+  color: var(--color-soft);
+  display: flex;
+  font-size: 12px;
+  gap: 10px;
+  margin: 0;
+}
+
+.import-release-rating-summary .button {
+  min-height: 28px;
 }
 
 .import-rating-field {
   align-items: center;
-  display: grid;
-  gap: 12px;
-  grid-template-columns: 140px minmax(160px, 240px) auto auto;
-  justify-content: start;
+  display: flex;
+  gap: 10px;
   min-width: 0;
 }
 
-.import-rating-field > .button,
-.import-rating-field > .icon-button {
-  justify-self: start;
+.import-rating-field .rating-meter-input:not(.is-compact) {
+  width: 180px;
 }
 
 .import-rating-field.is-compact {
-  gap: 8px;
-  grid-template-columns: 76px auto auto;
-  justify-content: start;
+  gap: 6px;
+}
+
+.import-rating-name {
+  display: grid;
+  gap: 2px;
+  min-width: 64px;
+}
+
+.import-rating-name strong {
+  color: var(--color-heading);
+  font-size: 13px;
+}
+
+.import-rating-name span {
+  color: var(--color-soft);
+  font-size: 12px;
+  font-weight: 650;
 }
 
 .import-rating-field .rating-standout-toggle {
@@ -31,8 +76,8 @@
 }
 
 .import-rating-field.is-compact .rating-standout-toggle {
-  min-height: 26px;
-  padding: 0 8px;
+  min-height: 24px;
+  padding: 0 6px;
 }
 
 .import-rating-clear {
@@ -44,60 +89,52 @@
   visibility: hidden;
 }
 
-.import-ratings-tracks {
-  border-collapse: collapse;
-  font-size: 13px;
-  width: 100%;
+/* Tracklist rows: the rating sits between the row status and the play button. */
+.imports-track-master-item:has(.import-track-row-rating)
+  .release-tracklist-master-row {
+  padding-inline-end: 166px;
 }
 
-.import-ratings-tracks th {
-  color: var(--color-muted);
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  padding: 6px 8px;
-  text-align: left;
-  text-transform: uppercase;
+.imports-track-master-item:has(.import-track-row-rating)
+  .release-tracklist-master-row:not(.has-play-action) {
+  padding-inline-end: 126px;
 }
 
-.import-ratings-tracks td {
-  border-top: 1px solid var(--color-border);
-  height: 40px;
-  padding: 4px 8px;
+.import-track-row-rating {
+  inset-block-start: 50%;
+  inset-inline-end: 46px;
+  position: absolute;
+  transform: translateY(-50%);
 }
 
-.import-ratings-tracks th:nth-child(n + 3),
-.import-ratings-tracks td:nth-child(n + 3) {
-  width: 200px;
+.imports-track-master-item:not(:has(.imports-track-play-icon))
+  .import-track-row-rating {
+  inset-inline-end: 10px;
 }
 
-.import-ratings-position {
-  color: var(--color-muted);
-  width: 40px;
-}
-
-.import-ratings-title {
-  color: var(--color-heading);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-.import-ratings-muted {
+.import-track-row-rating.is-unrated {
   color: var(--color-soft);
-  font-size: 12px;
+  text-align: center;
+  width: 76px;
 }
 
-@media (max-width: 720px) {
-  .import-rating-field {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .import-rating-field .rating-row-label {
-    grid-column: 1 / -1;
-  }
+.import-track-rating-details {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
 }
 
 .import-ratings-retry {
   display: grid;
   gap: 8px;
+}
+
+.import-rating-field .rating-meter-input {
+  flex: none;
+}
+
+.import-rating-field.is-compact .rating-meter-input {
+  width: 76px;
 }

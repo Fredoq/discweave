@@ -73,8 +73,9 @@ by a native folder scan.
 
 ## Ratings During Import
 
-The import draft editor can rate the release and its included catalog tracks
-under the active rating criteria, including the standout mark on a 5. Pending
+The import draft editor rates the release in a strip above the tracklist and
+each included catalog track in its tracklist row (first track criterion) and in
+the track details (all track criteria), including the standout mark on a 5. Pending
 ratings are kept in desktop browser storage per draft, like the staged file
 plan, and are written through the regular ratings API after confirmation.
 Draft tracks are matched to catalog tracks by linked local file, then by disc

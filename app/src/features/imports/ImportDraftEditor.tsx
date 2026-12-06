@@ -36,7 +36,7 @@ import {
 import { ImportArtistCreditsEditor } from './ImportArtistCreditsEditor'
 import { ImportLabelsEditor } from './ImportLabelsEditor'
 import { ImportLocalEditsSection } from './ImportLocalEditsSection'
-import { ImportRatingsSection } from './ImportRatingsSection'
+import { ImportRatingsRetry } from './ImportDraftRatings'
 import { OpenReleaseAfterConfirmToggle } from './OpenReleaseAfterConfirmToggle'
 import { ReleaseIssuesList } from './ImportReleaseIssuesList'
 import { ExternalProvenanceSelectionPanel } from './ExternalProvenanceSelectionPanel'
@@ -528,7 +528,9 @@ export function DraftEditor({
             artists={artists}
             createCatalogTracks={draft.createCatalogTracks ?? true}
             creditRoleOptions={creditRoleOptions}
+            draftId={draft.id}
             isVariousArtists={draft.isVariousArtists}
+            ratingCriteria={ratingCriteria}
             releaseMainArtistCredits={artistCredits.filter(
               (credit) =>
                 credit.role === 'mainArtist' ||
@@ -541,11 +543,7 @@ export function DraftEditor({
             onChange={(tracks) => onChange({ ...draft, tracks })}
           />
         </section>
-        <ImportRatingsSection
-          key={`ratings:${draft.id}`}
-          criteria={ratingCriteria}
-          draft={draft}
-        />
+        <ImportRatingsRetry key={`ratings:${draft.id}`} draft={draft} />
         <ImportLocalEditsSection key={draft.id} draft={draft} />
 
         <p className={isValid ? 'imports-status' : 'imports-error'}>

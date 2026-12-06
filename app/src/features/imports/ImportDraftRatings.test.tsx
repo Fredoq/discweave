@@ -1,8 +1,14 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RatingCriterion, ReleaseImportDraft } from '../catalog/catalogApi'
-import { ImportRatingsSection } from './ImportRatingsSection'
+import {
+  DraftRatingsProvider,
+  ImportRatingsRetry,
+  ReleaseRatingBar,
+  TrackRatingDetails,
+  TrackRowRating,
+} from './ImportDraftRatings'
 import { loadDraftRatings, saveDraftRatings } from './importRatings'
 
 const catalogApi = vi.hoisted(() => ({
@@ -42,26 +48,46 @@ const draft = {
   ],
 } as unknown as ReleaseImportDraft
 
-describe('ImportRatingsSection', () => {
+function Ratings() {
+  return (
+    <DraftRatingsProvider
+      createCatalogTracks
+      criteria={[overall]}
+      draftId={draft.id}
+    >
+      <ReleaseRatingBar />
+      {draft.tracks
+        .filter((track) => !track.isSkipped)
+        .map((track) => (
+          <TrackRowRating key={track.id} track={track} />
+        ))}
+      <TrackRatingDetails track={draft.tracks[0]} />
+    </DraftRatingsProvider>
+  )
+}
+
+describe('import draft ratings', () => {
   beforeEach(() => {
     window.localStorage.clear()
   })
 
-  it('stores release and track ratings for confirm', async () => {
+  it('rates the release above the tracklist and tracks in their rows', async () => {
     const user = userEvent.setup()
-    render(<ImportRatingsSection criteria={[overall]} draft={draft} />)
+    render(<Ratings />)
 
-    const releaseMeter = screen.getByRole('group', {
-      name: 'Release Overall rating',
-    })
-    await user.click(releaseMeter.querySelectorAll('button')[3])
-    const trackMeter = screen.getByRole('group', {
+    await user.click(
+      within(
+        screen.getByRole('group', { name: 'Release Overall rating' }),
+      ).getByRole('button', { name: '4' }),
+    )
+    const [rowMeter] = screen.getAllByRole('group', {
       name: 'Nespole Overall rating',
     })
-    await user.click(trackMeter.querySelectorAll('button')[4])
-    await user.click(
-      screen.getByRole('button', { name: 'Nespole Overall standout' }),
-    )
+    await user.click(within(rowMeter).getByRole('button', { name: '5' }))
+    const [rowStandout] = screen.getAllByRole('button', {
+      name: 'Nespole Overall standout',
+    })
+    await user.click(rowStandout)
 
     expect(loadDraftRatings(draft.id)).toEqual({
       release: { overall: { value: 4, standout: false } },
@@ -70,13 +96,18 @@ describe('ImportRatingsSection', () => {
     expect(
       screen.getByText('2 ratings are saved when you confirm.'),
     ).toBeVisible()
+    // The details panel shows the same track rating and can clear it.
+    expect(screen.getByText('5 / 5')).toBeVisible()
+    await user.click(
+      screen.getByRole('button', { name: 'Clear Nespole Overall rating' }),
+    )
+    expect(loadDraftRatings(draft.id).tracks.t1).toEqual({})
   })
 
-  it('hides skipped tracks and does not rate release-only rows', () => {
-    render(<ImportRatingsSection criteria={[overall]} draft={draft} />)
+  it('does not rate release-only rows', () => {
+    render(<Ratings />)
 
-    expect(screen.queryByText('Skipped')).not.toBeInTheDocument()
-    expect(screen.getByText('Release-only row')).toBeVisible()
+    expect(screen.getByTitle('Release-only rows have no rating')).toBeVisible()
     expect(
       screen.queryByRole('group', { name: 'Interlude Overall rating' }),
     ).not.toBeInTheDocument()
@@ -94,7 +125,7 @@ describe('ImportRatingsSection', () => {
       status: 'confirmed',
       confirmedReleaseId: 'release-1',
     } as ReleaseImportDraft
-    render(<ImportRatingsSection criteria={[overall]} draft={confirmed} />)
+    render(<ImportRatingsRetry draft={confirmed} />)
 
     expect(
       screen.getByText('1 rating set during import is not saved yet.'),

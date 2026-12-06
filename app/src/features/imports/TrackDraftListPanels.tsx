@@ -15,6 +15,7 @@ import {
 } from './importHelpers'
 import { ImportEntitySuggestionRow } from './ImportEntitySuggestions'
 import { FileMoveHintNote } from './FileMoveHintNote'
+import { TrackRatingDetails, TrackRowRating } from './ImportDraftRatings'
 import { ImportTrackArtistEditor } from './ImportTrackArtistEditor'
 import {
   ImportTrackPlayButton,
@@ -108,6 +109,7 @@ function TrackDraftMasterRow({
           {trackReviewState(track)}
         </span>
       </button>
+      <TrackRowRating track={track} />
       <ImportTrackPlayButton
         playback={playback}
         track={track}
@@ -233,6 +235,7 @@ export function TrackDraftDetailPanel({
         onTrackPatch={onTrackPatch}
         onTrackYearDraftChange={onTrackYearDraftChange}
       />
+      <TrackRatingDetails track={selectedTrack} />
       {usesCatalogTrack ? (
         <SuggestionRow
           label="Existing track matches"
