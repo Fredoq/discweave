@@ -74,7 +74,8 @@ public static partial class ExternalMetadataReleaseEndpointRouteBuilderExtension
             ? [.. detail.LabelDetails.Select(label => new ExternalMetadataReleaseDraftLabelResponse(
                 label.Name,
                 label.CatalogNumber,
-                string.IsNullOrWhiteSpace(label.CatalogNumber)))]
+                string.IsNullOrWhiteSpace(label.CatalogNumber),
+                label.ExternalId))]
             : [.. detail.Labels.Select((label, index) => new ExternalMetadataReleaseDraftLabelResponse(
                 label,
                 index == 0 ? detail.CatalogNumber : null,

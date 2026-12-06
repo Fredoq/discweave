@@ -159,7 +159,7 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
 
     private static ReleaseImportLabel ToImportLabel(ReleaseImportLabelRequest request)
     {
-        return new ReleaseImportLabel(request.LabelId, request.Name ?? string.Empty, request.CatalogNumber, request.HasNoCatalogNumber);
+        return new ReleaseImportLabel(request.LabelId, request.Name ?? string.Empty, request.CatalogNumber, request.HasNoCatalogNumber, request.DiscogsLabelId);
     }
 
     private static async Task<IResult> PreflightDraftConfirmationAsync( // NOSONAR: endpoint dependencies are explicit for collection isolation.

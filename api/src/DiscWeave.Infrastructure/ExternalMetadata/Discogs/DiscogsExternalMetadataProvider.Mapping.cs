@@ -96,7 +96,10 @@ public sealed partial class DiscogsExternalMetadataProvider
 
     private static ExternalMetadataReleaseLabel ToReleaseLabel(DiscogsLabelResource label)
     {
-        return new ExternalMetadataReleaseLabel(label.Name?.Trim() ?? string.Empty, EmptyToNull(label.CatalogNumber));
+        return new ExternalMetadataReleaseLabel(
+            label.Name?.Trim() ?? string.Empty,
+            EmptyToNull(label.CatalogNumber),
+            label.Id is > 0 ? label.Id.Value.ToString(CultureInfo.InvariantCulture) : null);
     }
 
     private static ExternalMetadataReleaseCredit[] ReleaseCredits(DiscogsReleaseDetailResponse response)

@@ -22,7 +22,7 @@ public sealed class DiscogsReleaseDetailMappingTests
               "artists": [ { "name": "New Order" } ],
               "genres": [ "Electronic" ],
               "styles": [ "Synth-pop", "Leftfield" ],
-              "labels": [ { "name": "Factory", "catno": "FAC 73" } ],
+              "labels": [ { "id": 8146, "name": "Factory", "catno": "FAC 73" } ],
               "formats": [ { "name": "Vinyl", "descriptions": [ "12\"", "Single" ] } ],
               "identifiers": [
                 { "type": "Barcode", "value": "5016839200371" },
@@ -74,6 +74,7 @@ public sealed class DiscogsReleaseDetailMappingTests
         ExternalMetadataReleaseLabel label = Assert.Single(result.Value.LabelDetails);
         Assert.Equal("Factory", label.Name);
         Assert.Equal("FAC 73", label.CatalogNumber);
+        Assert.Equal("8146", label.ExternalId);
         Assert.Contains(result.Value.Identifiers, identifier => identifier.Type == "Barcode" && identifier.Value == "5016839200371");
         ExternalMetadataReleaseTrack track = Assert.Single(result.Value.Tracklist);
         Assert.Equal("A", track.Position);

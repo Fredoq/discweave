@@ -69,7 +69,7 @@ public sealed partial class DiscogsExternalMetadataProvider
         [property: JsonPropertyName("resource_url")]
         string? ResourceUrl);
 
-    private sealed record DiscogsLabelResource(string? Name, [property: JsonPropertyName("catno")] string? CatalogNumber);
+    private sealed record DiscogsLabelResource(long? Id, string? Name, [property: JsonPropertyName("catno")] string? CatalogNumber);
 
     private sealed record DiscogsFormatResource(string? Name, string[]? Descriptions);
 

@@ -44,6 +44,64 @@ public sealed class LabelDiscogsPreferencesStore : IDisposable
         }
     }
 
+    public async Task<IReadOnlyList<LabelId>> FindLabelIdsByDiscogsLabelIdAsync(
+        CollectionId collectionId,
+        string discogsLabelId,
+        CancellationToken cancellationToken)
+    {
+        string normalizedId = discogsLabelId?.Trim() ?? string.Empty;
+        if (normalizedId.Length == 0 || !Directory.Exists(_directory))
+        {
+            return [];
+        }
+
+        string prefix = $"{collectionId.Value:N}-";
+        List<LabelId> matches = [];
+        await _gate.WaitAsync(cancellationToken);
+        try
+        {
+            foreach (string path in Directory.EnumerateFiles(_directory, prefix + "*.json"))
+            {
+                string labelPart = Path.GetFileNameWithoutExtension(path)[prefix.Length..];
+                if (!Guid.TryParseExact(labelPart, "N", out Guid labelGuid))
+                {
+                    continue;
+                }
+
+                LabelDiscogsPreferences? preferences = await TryReadFileAsync(path, cancellationToken);
+                if (preferences is not null && string.Equals(preferences.DiscogsLabelId, normalizedId, StringComparison.Ordinal))
+                {
+                    matches.Add(new LabelId(labelGuid));
+                }
+            }
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+
+        return matches;
+    }
+
+    private static async Task<LabelDiscogsPreferences?> TryReadFileAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using FileStream stream = File.OpenRead(path);
+            if (stream.Length > 32 * 1024)
+            {
+                return null;
+            }
+
+            LabelDiscogsPreferences? preferences = await JsonSerializer.DeserializeAsync<LabelDiscogsPreferences>(stream, cancellationToken: cancellationToken);
+            return preferences is not null && IsValid(preferences) ? preferences : null;
+        }
+        catch (Exception exception) when (exception is IOException or JsonException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
     public async Task SaveAsync(CollectionId collectionId, LabelId labelId, LabelDiscogsPreferences preferences, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(preferences);
@@ -76,7 +134,7 @@ public sealed class LabelDiscogsPreferencesStore : IDisposable
         }
     }
 
-    private static bool IsValid(LabelDiscogsPreferences preferences)
+    internal static bool IsValid(LabelDiscogsPreferences preferences)
     {
         return preferences.Prefixes is { Length: <= 50 } && preferences.Prefixes.All(prefix =>
             !string.IsNullOrWhiteSpace(prefix) && prefix.Length <= 64 && !prefix.Any(char.IsControl)) &&

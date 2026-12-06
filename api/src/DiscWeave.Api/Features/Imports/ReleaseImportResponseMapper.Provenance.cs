@@ -61,7 +61,7 @@ internal static partial class ReleaseImportResponseMapper
 
     private static ReleaseImportLabelResponse ToLabelResponse(ReleaseImportLabel label)
     {
-        return new ReleaseImportLabelResponse(label.LabelId, label.Name, label.CatalogNumber, label.HasNoCatalogNumber);
+        return new ReleaseImportLabelResponse(label.LabelId, label.Name, label.CatalogNumber, label.HasNoCatalogNumber, label.DiscogsLabelId);
     }
 
     private static string SourceKindCode(ReleaseImportSourceKind sourceKind)
