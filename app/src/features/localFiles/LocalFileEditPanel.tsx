@@ -22,6 +22,7 @@ import {
   normalizePath,
   normalizeTagDraft,
   relativePath,
+  stagedLocalEdits,
   tagChangesByDraftId,
   toDraft,
 } from './localFileEditHelpers'
@@ -231,7 +232,7 @@ export function LocalFileEditPanel({
 
   async function handleApply() {
     if (onStage) {
-      const edits = stagedEdits(drafts, tagChangesByRowId)
+      const edits = stagedLocalEdits(drafts, tagChangesByRowId)
       onStage(edits)
       setStatus(`Saved for confirm: ${edits.length} files will change.`)
       return
@@ -528,24 +529,6 @@ function tagRequest(
         },
       ]
     : []
-}
-
-function stagedEdits(
-  drafts: LocalEditableFileDraft[],
-  tagChangesByRowId: Map<string, LocalEditTags>,
-): StagedLocalEdit[] {
-  return drafts
-    .map((draft) => ({
-      currentPath: draft.currentPath,
-      targetPath: draft.targetPath,
-      targetTags: draft.targetTags,
-      tagChanges: tagChangesByRowId.get(draft.rowId) ?? {},
-    }))
-    .filter(
-      (edit) =>
-        normalizePath(edit.currentPath) !== normalizePath(edit.targetPath) ||
-        hasTagValues(edit.tagChanges),
-    )
 }
 
 function applyButtonLabel(isStaging: boolean, mode: LocalEditMode) {

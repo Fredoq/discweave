@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReleaseImportDraft } from '../catalog/catalogApi'
 import { ImportLocalEditsSection } from './ImportLocalEditsSection'
-import { loadStagedLocalEdits } from './importLocalEdits'
+import {
+  loadAutoApplyLocalEdits,
+  loadStagedLocalEdits,
+} from './importLocalEdits'
 
 vi.mock('../catalog/catalogApi', () => ({
   loadRelease: vi.fn(),
@@ -83,7 +86,7 @@ describe('ImportLocalEditsSection', () => {
     render(<ImportLocalEditsSection draft={draft} />)
 
     await user.click(
-      screen.getByRole('button', { name: /prepare files and tags/i }),
+      screen.getByRole('button', { name: /review files and tags/i }),
     )
     await screen.findByDisplayValue('{releaseArtists} - {title}')
     await user.click(screen.getByRole('button', { name: /save for confirm/i }))
@@ -95,7 +98,9 @@ describe('ImportLocalEditsSection', () => {
     expect(staged[0].targetTags.title).toBe('Song')
     expect(staged[0].tagChanges.title).toBe('Song')
     expect(window.discweaveDesktop?.localEdits?.apply).not.toHaveBeenCalled()
-    expect(screen.getByText('1 file changes after confirm.')).toBeVisible()
+    expect(
+      screen.getByText('Custom plan: 1 file changes after confirm.'),
+    ).toBeVisible()
   })
 
   it('keeps saving disabled until file tags are inspected', async () => {
@@ -105,12 +110,43 @@ describe('ImportLocalEditsSection', () => {
     render(<ImportLocalEditsSection draft={draft} />)
 
     await user.click(
-      screen.getByRole('button', { name: /prepare files and tags/i }),
+      screen.getByRole('button', { name: /review files and tags/i }),
     )
     await screen.findByDisplayValue('{releaseArtists} - {title}')
 
     expect(
       screen.getByRole('button', { name: /save for confirm/i }),
     ).toBeDisabled()
+  })
+
+  it('summarizes the default plan that confirm applies', async () => {
+    render(<ImportLocalEditsSection draft={draft} />)
+
+    expect(
+      await screen.findByText(
+        'Applied on confirm: 1 rename, 1 tag update.',
+        {},
+        { timeout: 2000 },
+      ),
+    ).toBeVisible()
+    expect(
+      screen.getByRole('checkbox', { name: /apply on confirm/i }),
+    ).toBeChecked()
+  })
+
+  it('can leave files unchanged on confirm', async () => {
+    const user = userEvent.setup()
+    render(<ImportLocalEditsSection draft={draft} />)
+
+    await user.click(
+      screen.getByRole('checkbox', { name: /apply on confirm/i }),
+    )
+
+    expect(
+      screen.getByText(
+        'Files are left unchanged when this release is confirmed.',
+      ),
+    ).toBeVisible()
+    expect(loadAutoApplyLocalEdits()).toBe(false)
   })
 })

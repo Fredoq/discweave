@@ -404,6 +404,7 @@ export function renderWorkspace(
           dictionaries={catalogState.dictionaries}
           locationSearch={catalogState.locationSearch}
           ownedItems={catalogState.ownedItems}
+          ratingCriteria={catalogState.ratingCriteria}
           onCatalogChanged={catalogState.onCatalogChanged}
           onSessionExpired={catalogState.onSessionExpired}
         />

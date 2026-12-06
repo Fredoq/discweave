@@ -1,0 +1,98 @@
+.import-ratings-release {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  display: grid;
+  gap: 12px;
+  padding: 12px 14px;
+}
+
+.import-rating-field {
+  align-items: center;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 140px minmax(160px, 240px) auto auto;
+  justify-content: start;
+  min-width: 0;
+}
+
+.import-rating-field > .button,
+.import-rating-field > .icon-button {
+  justify-self: start;
+}
+
+.import-rating-field.is-compact {
+  gap: 8px;
+  grid-template-columns: 76px auto auto;
+  justify-content: start;
+}
+
+.import-rating-field .rating-standout-toggle {
+  min-height: 30px;
+}
+
+.import-rating-field.is-compact .rating-standout-toggle {
+  min-height: 26px;
+  padding: 0 8px;
+}
+
+.import-rating-clear {
+  height: 26px;
+  width: 26px;
+}
+
+.import-rating-clear:disabled {
+  visibility: hidden;
+}
+
+.import-ratings-tracks {
+  border-collapse: collapse;
+  font-size: 13px;
+  width: 100%;
+}
+
+.import-ratings-tracks th {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  padding: 6px 8px;
+  text-align: left;
+  text-transform: uppercase;
+}
+
+.import-ratings-tracks td {
+  border-top: 1px solid var(--color-border);
+  height: 40px;
+  padding: 4px 8px;
+}
+
+.import-ratings-tracks th:nth-child(n + 3),
+.import-ratings-tracks td:nth-child(n + 3) {
+  width: 200px;
+}
+
+.import-ratings-position {
+  color: var(--color-muted);
+  width: 40px;
+}
+
+.import-ratings-title {
+  color: var(--color-heading);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.import-ratings-muted {
+  color: var(--color-soft);
+  font-size: 12px;
+}
+
+@media (max-width: 720px) {
+  .import-rating-field {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .import-rating-field .rating-row-label {
+    grid-column: 1 / -1;
+  }
+}

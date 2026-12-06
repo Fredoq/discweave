@@ -3,7 +3,7 @@ type: Product Direction
 title: Local-First Desktop Direction
 description: DiscWeave v2 is a local-first macOS desktop product with an Electron app and ASP.NET Core sidecar.
 tags: [product, desktop, local-first, macos]
-timestamp: 2026-09-26T00:00:00Z
+timestamp: 2026-12-06T00:00:00Z
 ---
 
 # Local-First Desktop Direction
@@ -54,14 +54,32 @@ Releases tab. Nothing is written to disk while staging. The staged plan is kept
 in desktop browser storage per draft, not in the import session, so the schema
 does not change.
 
-Confirmation writes the catalog first. The staged plan is then applied to the
-new release's linked local audio files through the regular local edit bridge,
-and the catalog paths are reconciled. On success the plan is cleared and the
-Releases tab opens with the confirmed release selected. If applying stops
+When no plan was saved, confirmation applies the default plan by default: the
+default naming profile for paths and catalog metadata for writable tags, which
+is what the editor proposes before any manual change. The plan is rebuilt at
+confirm time from the current draft. A device-level "Apply on confirm" switch
+leaves files untouched instead, and a saved custom plan always wins over the
+default until it is reset.
+
+Confirmation writes the catalog first. The saved or default plan is then
+applied to the new release's linked local audio files through the regular local
+edit bridge, and the catalog paths are reconciled. On success the plan is
+cleared and, unless "Open release after confirm" is turned off on this device,
+the Releases tab opens with the confirmed release selected. If applying stops
 partway, the release stays in the catalog, finished files keep their changes,
 there is no rollback, and the remaining work is done from the Releases tab.
 Tags of import files are readable before confirmation only for files captured
 by a native folder scan.
+
+## Ratings During Import
+
+The import draft editor can rate the release and its included catalog tracks
+under the active rating criteria, including the standout mark on a 5. Pending
+ratings are kept in desktop browser storage per draft, like the staged file
+plan, and are written through the regular ratings API after confirmation.
+Draft tracks are matched to catalog tracks by linked local file, then by disc
+and position. Release-only rows and skipped tracks are not rated. Ratings that
+cannot be saved stay pending and are reported next to the confirmed release.
 
 ## Local File Trust
 

@@ -5,6 +5,7 @@ import type {
   LocalEditMode,
   LocalEditPreviewResult,
   LocalFilePreviewRow,
+  StagedLocalEdit,
 } from './localFileEditTypes'
 import {
   listTagFields,
@@ -490,4 +491,22 @@ export function technicalSummary(
 
 export function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback
+}
+
+export function stagedLocalEdits(
+  drafts: LocalEditableFileDraft[],
+  tagChangesByRowId: Map<string, LocalEditTags>,
+): StagedLocalEdit[] {
+  return drafts
+    .map((draft) => ({
+      currentPath: draft.currentPath,
+      targetPath: draft.targetPath,
+      targetTags: draft.targetTags,
+      tagChanges: tagChangesByRowId.get(draft.rowId) ?? {},
+    }))
+    .filter(
+      (edit) =>
+        normalizePath(edit.currentPath) !== normalizePath(edit.targetPath) ||
+        hasTagValues(edit.tagChanges),
+    )
 }

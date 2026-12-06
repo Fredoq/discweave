@@ -10,6 +10,7 @@ import type {
   ExternalDiscogsBindingRebindRequest,
   ExternalMetadataReleaseDetailDto,
   ExternalMusicBrainzBindingRebindRequest,
+  RatingCriterion,
   ReleaseImportDraft,
 } from '../catalog/catalogApi'
 import {
@@ -35,6 +36,8 @@ import {
 import { ImportArtistCreditsEditor } from './ImportArtistCreditsEditor'
 import { ImportLabelsEditor } from './ImportLabelsEditor'
 import { ImportLocalEditsSection } from './ImportLocalEditsSection'
+import { ImportRatingsSection } from './ImportRatingsSection'
+import { OpenReleaseAfterConfirmToggle } from './OpenReleaseAfterConfirmToggle'
 import { ReleaseIssuesList } from './ImportReleaseIssuesList'
 import { ExternalProvenanceSelectionPanel } from './ExternalProvenanceSelectionPanel'
 import { RecommendedReleaseReview } from './RecommendedReleaseReview'
@@ -54,6 +57,7 @@ export function DraftEditor({
   genreOptions,
   ownedItems = [],
   pendingAction = null,
+  ratingCriteria = [],
   releaseTypeOptions,
   validationMessage,
   onChange,
@@ -70,6 +74,7 @@ export function DraftEditor({
   actionError: string | null
   artists: ArtistRecord[]
   ownedItems?: OwnedItemRecord[]
+  ratingCriteria?: RatingCriterion[]
   creditRoleOptions: DictionaryEntry[]
   dictionaries: CatalogDictionaries
   draft: ReleaseImportDraft
@@ -536,6 +541,11 @@ export function DraftEditor({
             onChange={(tracks) => onChange({ ...draft, tracks })}
           />
         </section>
+        <ImportRatingsSection
+          key={`ratings:${draft.id}`}
+          criteria={ratingCriteria}
+          draft={draft}
+        />
         <ImportLocalEditsSection key={draft.id} draft={draft} />
 
         <p className={isValid ? 'imports-status' : 'imports-error'}>
@@ -551,6 +561,7 @@ export function DraftEditor({
           </p>
         ) : null}
         <div className="imports-actions">
+          <OpenReleaseAfterConfirmToggle />
           {onMoveToTrash ? (
             <MoveToTrashButton
               isConfirmed={draft.status === 'confirmed'}

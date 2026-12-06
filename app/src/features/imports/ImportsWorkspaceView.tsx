@@ -388,6 +388,7 @@ function ImportsDetailColumn({
     ownedItems,
     pendingAction,
     pendingSuggestionId,
+    ratingCriteria,
     relationSuggestions,
     releaseTypeOptions,
     selectedSession,
@@ -458,6 +459,7 @@ function ImportsDetailColumn({
           draft={draft}
           genreOptions={genreOptions}
           ownedItems={ownedItems}
+          ratingCriteria={ratingCriteria}
           releaseTypeOptions={releaseTypeOptions}
           validationMessage={validationMessage}
           pendingAction={pendingAction}

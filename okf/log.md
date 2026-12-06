@@ -1,5 +1,11 @@
 # OKF Maintenance Log
 
+## 2026-12-06
+
+- Import confirmation applies default file names and tags unless switched off,
+  saves ratings set during import, and can stay on Imports instead of opening
+  the release. See [Local-First Desktop](product/local-first-desktop.md).
+
 ## 2026-12-05
 
 - Recorded Discover readiness guidance, cause-specific errors, staged
