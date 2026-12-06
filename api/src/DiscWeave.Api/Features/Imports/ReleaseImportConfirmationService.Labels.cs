@@ -157,14 +157,8 @@ public sealed partial class ReleaseImportConfirmationService
     // Several collection labels can share one Discogs link; the requested name picks among them.
     private static string LinkedLabelCacheKey(string? discogsLabelId, string? requestedName)
     {
-        if (discogsLabelId is null)
-        {
-            return string.Empty;
-        }
-
-        return string.IsNullOrWhiteSpace(requestedName)
-            ? discogsLabelId
-            : discogsLabelId + "\n" + LabelName.NormalizeKey(requestedName);
+        string nameKey = string.IsNullOrWhiteSpace(requestedName) ? string.Empty : LabelName.NormalizeKey(requestedName);
+        return discogsLabelId is null ? string.Empty : discogsLabelId + "\n" + nameKey;
     }
 
     private async Task<Label?> FindLabelByDiscogsLinkAsync(
