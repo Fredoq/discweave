@@ -29,6 +29,7 @@ internal static partial class ReleaseImportResponseMapper
                 .ThenBy(
                     track => OptionalReference(track.LocalFile)?.RelativePath,
                     StringComparer.Ordinal)
+                .ThenBy(track => track.Id.Value)
         ];
     }
 

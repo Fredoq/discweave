@@ -25,6 +25,20 @@ public sealed class ReleaseImportDraftTrackOrderTests
         Assert.Equal(expected, ordered.Select(track => track.Title));
     }
 
+    [Fact(DisplayName = "Draft tracks with the same disc, side and position keep one order")]
+    public void Tied_draft_tracks_keep_one_order()
+    {
+        var collectionId = CollectionId.New();
+        var draftId = ReleaseImportDraftId.New();
+        ReleaseImportDraftTrack first = Track(collectionId, draftId, "1", "A", 1, "First");
+        ReleaseImportDraftTrack second = Track(collectionId, draftId, "1", "A", 1, "Second");
+
+        ReleaseImportDraftTrack[] forward = ReleaseImportResponseMapper.OrderDraftTracks([first, second]);
+        ReleaseImportDraftTrack[] reversed = ReleaseImportResponseMapper.OrderDraftTracks([second, first]);
+
+        Assert.Equal(forward.Select(track => track.Id), reversed.Select(track => track.Id));
+    }
+
     private static ReleaseImportDraftTrack Track(
         CollectionId collectionId,
         ReleaseImportDraftId draftId,
