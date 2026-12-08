@@ -1,3 +1,4 @@
+import { Trash2 } from 'lucide-react'
 import type { ReleaseImportLooseFileCandidate } from '../catalog/catalogApi'
 import {
   decisionBadgeClass,
@@ -16,9 +17,11 @@ type LooseFilesPanelProps = Readonly<{
   compact?: boolean
   isAttaching?: boolean
   isCreatingDraft?: boolean
+  isTrashing?: boolean
   onCreateDraft?: (candidateIds: string[]) => void
   onReviewLooseFiles?: () => void
   onStartAttach?: (candidateIds: string[]) => void
+  onTrash?: (candidateIds: string[]) => void
 }>
 
 type LooseFileCandidateCardProps = Readonly<{
@@ -26,6 +29,7 @@ type LooseFileCandidateCardProps = Readonly<{
   isSelectable: boolean
   isSelected: boolean
   onToggle: (candidateId: string) => void
+  onTrash?: (candidateIds: string[]) => void
 }>
 
 type LooseFileReviewState = ReturnType<typeof useLooseFileReviewState>
@@ -35,12 +39,14 @@ export function LooseFilesPanel({
   compact = false,
   isAttaching = false,
   isCreatingDraft = false,
+  isTrashing = false,
   onCreateDraft,
   onReviewLooseFiles,
   onStartAttach,
+  onTrash,
 }: LooseFilesPanelProps) {
   const review = useLooseFileReviewState(candidates)
-  const isBusy = isAttaching || isCreatingDraft
+  const isBusy = isAttaching || isCreatingDraft || isTrashing
 
   return (
     <section
@@ -64,6 +70,7 @@ export function LooseFilesPanel({
           onCreateDraft={onCreateDraft}
           onReviewLooseFiles={onReviewLooseFiles}
           onStartAttach={onStartAttach}
+          onTrash={onTrash}
         />
       </div>
     </section>
@@ -101,6 +108,7 @@ function LooseFilesPanelContent({
   onCreateDraft,
   onReviewLooseFiles,
   onStartAttach,
+  onTrash,
 }: Readonly<{
   compact: boolean
   isAttaching: boolean
@@ -110,6 +118,7 @@ function LooseFilesPanelContent({
   onCreateDraft?: (candidateIds: string[]) => void
   onReviewLooseFiles?: () => void
   onStartAttach?: (candidateIds: string[]) => void
+  onTrash?: (candidateIds: string[]) => void
 }>) {
   if (compact) {
     return <LooseFilesCompactSummary review={review} />
@@ -134,11 +143,14 @@ function LooseFilesPanelContent({
         onCreateDraft={onCreateDraft}
         onReviewLooseFiles={onReviewLooseFiles}
         onStartAttach={onStartAttach}
+        onTrash={onTrash}
       />
       <LooseFileFilterButtons review={review} />
       <LooseFileGroups
-        canSelect={Boolean(onCreateDraft || onStartAttach)}
+        canSelect={Boolean(onCreateDraft || onStartAttach || onTrash)}
+        isBusy={isBusy}
         review={review}
+        onTrash={onTrash}
       />
     </>
   )
@@ -174,6 +186,7 @@ function LooseFileDraftActions({
   onCreateDraft,
   onReviewLooseFiles,
   onStartAttach,
+  onTrash,
 }: Readonly<{
   isAttaching: boolean
   isBusy: boolean
@@ -182,8 +195,9 @@ function LooseFileDraftActions({
   onCreateDraft?: (candidateIds: string[]) => void
   onReviewLooseFiles?: () => void
   onStartAttach?: (candidateIds: string[]) => void
+  onTrash?: (candidateIds: string[]) => void
 }>) {
-  if (!onCreateDraft && !onReviewLooseFiles && !onStartAttach) {
+  if (!onCreateDraft && !onReviewLooseFiles && !onStartAttach && !onTrash) {
     return null
   }
 
@@ -250,6 +264,19 @@ function LooseFileDraftActions({
             {isAttaching ? 'Attaching files' : 'Attach to existing release'}
           </button>
         ) : null}
+        {onTrash ? (
+          <button
+            className="button button-danger button-compact imports-loose-trash-button"
+            disabled={review.selectedPendingIds.length === 0 || isBusy}
+            type="button"
+            onClick={() => onTrash(review.selectedPendingIds)}
+          >
+            <Trash2 aria-hidden="true" size={14} />
+            {review.selectedPendingIds.length > 0
+              ? `Move ${review.selectedPendingIds.length} to Trash`
+              : 'Move selected to Trash'}
+          </button>
+        ) : null}
       </div>
     </div>
   )
@@ -280,10 +307,14 @@ function LooseFileFilterButtons({
 
 function LooseFileGroups({
   canSelect,
+  isBusy,
   review,
+  onTrash,
 }: Readonly<{
   canSelect: boolean
+  isBusy: boolean
   review: LooseFileReviewState
+  onTrash?: (candidateIds: string[]) => void
 }>) {
   if (review.groups.length === 0) {
     return (
@@ -322,6 +353,11 @@ function LooseFileGroups({
                 isSelectable={canSelect && candidate.decision === 'pending'}
                 key={candidate.id}
                 onToggle={review.toggleCandidate}
+                onTrash={
+                  candidate.decision === 'pending' && !isBusy
+                    ? onTrash
+                    : undefined
+                }
               />
             ))}
           </div>
@@ -344,6 +380,7 @@ function LooseFileCandidateCard({
   isSelectable,
   isSelected,
   onToggle,
+  onTrash,
 }: LooseFileCandidateCardProps) {
   return (
     <article className="imports-loose-card">
@@ -363,9 +400,24 @@ function LooseFileCandidateCard({
           <strong>{candidate.relativePath}</strong>
           <span>{candidate.filePath}</span>
         </div>
-        <span className={`badge status-badge ${decisionBadgeClass(candidate)}`}>
-          {decisionLabel(candidate.decision)}
-        </span>
+        <div className="imports-loose-card-status">
+          <span
+            className={`badge status-badge ${decisionBadgeClass(candidate)}`}
+          >
+            {decisionLabel(candidate.decision)}
+          </span>
+          {onTrash ? (
+            <button
+              aria-label={`Move ${candidate.relativePath} to Trash`}
+              className="imports-draft-trash-button imports-loose-card-trash"
+              title="Move to Trash"
+              type="button"
+              onClick={() => onTrash([candidate.id])}
+            >
+              <Trash2 aria-hidden="true" size={14} />
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {candidate.moveHint ? (

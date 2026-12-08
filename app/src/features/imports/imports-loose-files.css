@@ -455,3 +455,15 @@
     grid-template-columns: 1fr;
   }
 }
+
+.imports-loose-card-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.imports-loose-trash-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -190,6 +190,17 @@ export async function searchImportAttachmentReleases(search: string) {
   return getAllPages<ReleaseDto>('/api/releases', { search: term })
 }
 
+export async function markLooseFilesTrashed(
+  sessionId: string,
+  candidateIds: string[],
+) {
+  return sendJson<ReleaseImportSession>(
+    `/api/imports/${sessionId}/loose-file-trash`,
+    'POST',
+    { candidateIds },
+  )
+}
+
 export async function attachLooseFilesToRelease(
   sessionId: string,
   request: {

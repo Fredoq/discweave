@@ -18,6 +18,7 @@ export const terminalLooseFileDecisions = new Set([
   'converted',
   'convertedToDraft',
   'attachedToRelease',
+  'trashed',
 ])
 
 export type LooseFileFilter = (typeof looseFileFilters)[number]['id']
@@ -233,6 +234,10 @@ export function decisionBadgeClass(candidate: ReleaseImportLooseFileCandidate) {
     return 'status-amber'
   }
 
+  if (candidate.decision === 'trashed') {
+    return 'status-gray'
+  }
+
   if (terminalLooseFileDecisions.has(candidate.decision)) {
     return 'status-green'
   }
@@ -241,6 +246,10 @@ export function decisionBadgeClass(candidate: ReleaseImportLooseFileCandidate) {
 }
 
 export function decisionLabel(decision: string) {
+  if (decision === 'trashed') {
+    return 'Moved to Trash'
+  }
+
   return humanizeToken(decision)
 }
 

@@ -22,10 +22,12 @@ import {
 import { ImportRelationSuggestionsPanel } from './ImportRelationSuggestionsPanel'
 import { ImportRelationSuggestionsSummary } from './ImportRelationSuggestionsSummary'
 import { ImportReleaseTrashDialog } from './ImportReleaseTrashDialog'
+import { LooseFileTrashDialog } from './LooseFileTrashDialog'
 import {
   useImportReleaseTrash,
   type ImportReleaseTrash,
 } from './useImportReleaseTrash'
+import { useLooseFileTrash } from './useLooseFileTrash'
 import type { ImportsWorkspaceController } from './useImportsWorkspaceController'
 
 type ImportsWorkspaceViewProps = Readonly<{
@@ -44,6 +46,15 @@ export function ImportsWorkspaceView({
   const selectedSessionLooseCandidates =
     controller.selectedSession?.looseFileCandidates ?? []
   const selectedSessionId = controller.selectedSession?.id ?? ''
+  const looseTrash = useLooseFileTrash(
+    selectedSessionLooseCandidates,
+    controller.actions.markLooseFilesTrashed,
+  )
+  const onTrashLooseFiles = looseTrash.isAvailable
+    ? (candidateIds: string[]) => {
+        void looseTrash.open(candidateIds)
+      }
+    : undefined
   const isLooseReviewOpen = looseReviewSessionId === selectedSessionId
   const selectedSessionHasPendingLooseFiles =
     selectedSessionLooseCandidates.some(
@@ -76,16 +87,19 @@ export function ImportsWorkspaceView({
               }
             : undefined
         }
+        onTrashLooseFiles={onTrashLooseFiles}
       />
       <ImportsDetailColumn
         controller={controller}
         selectedSessionLooseCandidates={selectedSessionLooseCandidates}
         shouldShowLooseReview={shouldShowLooseReview}
         trash={trash}
+        onTrashLooseFiles={onTrashLooseFiles}
       />
       {controller.draft ? (
         <ImportReleaseTrashDialog draft={controller.draft} trash={trash} />
       ) : null}
+      <LooseFileTrashDialog trash={looseTrash} />
       {controller.draft && controller.confirmationPreflight ? (
         <ImportConfirmationDialog
           draft={controller.draft}
@@ -107,6 +121,7 @@ function ImportsMainColumn({
   onOpenLooseReview,
   onSelectDraft,
   onTrashDraft,
+  onTrashLooseFiles,
   selectedSessionLooseCandidates,
   selectedSessionHasPendingLooseFiles,
   shouldShowLooseReview,
@@ -115,6 +130,7 @@ function ImportsMainColumn({
   onOpenLooseReview: () => void
   onSelectDraft: (draftId: string) => void
   onTrashDraft?: (draft: ReleaseImportDraft) => void
+  onTrashLooseFiles?: (candidateIds: string[]) => void
   selectedSessionLooseCandidates: LooseFileCandidateList
   selectedSessionHasPendingLooseFiles: boolean
   shouldShowLooseReview: boolean
@@ -211,12 +227,14 @@ function ImportsMainColumn({
           compact={shouldShowLooseReview}
           isAttaching={pendingAction === 'loose-file-attachment'}
           isCreatingDraft={pendingAction === 'loose-file-draft'}
+          isTrashing={pendingAction === 'loose-file-trash'}
           onReviewLooseFiles={
             selectedSessionHasPendingLooseFiles && draft
               ? onOpenLooseReview
               : undefined
           }
           onStartAttach={attachment.startLooseFileAttachment}
+          onTrash={onTrashLooseFiles}
         />
       ) : null}
 
@@ -369,11 +387,13 @@ function ImportsDetailColumn({
   selectedSessionLooseCandidates,
   shouldShowLooseReview,
   trash,
+  onTrashLooseFiles,
 }: Readonly<{
   controller: ImportsWorkspaceController
   selectedSessionLooseCandidates: LooseFileCandidateList
   shouldShowLooseReview: boolean
   trash: ImportReleaseTrash
+  onTrashLooseFiles?: (candidateIds: string[]) => void
 }>) {
   const {
     actions,
@@ -409,10 +429,12 @@ function ImportsDetailColumn({
           candidates={selectedSessionLooseCandidates}
           isAttaching={pendingAction === 'loose-file-attachment'}
           isCreatingDraft={pendingAction === 'loose-file-draft'}
+          isTrashing={pendingAction === 'loose-file-trash'}
           onCreateDraft={(request) => {
             void actions.createLooseFileDraft(request)
           }}
           onStartAttach={attachment.startLooseFileAttachment}
+          onTrash={onTrashLooseFiles}
         />
       </div>
     )

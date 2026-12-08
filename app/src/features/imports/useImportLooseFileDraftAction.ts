@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import {
   createImportDraftFromLooseFiles,
+  markLooseFilesTrashed as markLooseFilesTrashedRequest,
   type CreateLooseFileDraftRequest,
   type ReleaseImportConfirmationPreflight,
   type ReleaseImportDraft,
@@ -87,5 +88,39 @@ export function useImportLooseFileDraftAction({
     ],
   )
 
-  return { createLooseFileDraft }
+  const markLooseFilesTrashed = useCallback(
+    async (candidateIds: string[]) => {
+      if (!selectedSession || candidateIds.length === 0) return
+
+      setStatus('Updating loose files')
+      setPendingAction('loose-file-trash')
+      setError(null)
+      try {
+        const session = await markLooseFilesTrashedRequest(
+          selectedSession.id,
+          candidateIds,
+        )
+        setSelectedSession(session)
+        const sessionsLoaded = await refreshSessions()
+        if (!sessionsLoaded) return
+        setStatus('Loose files moved to Trash')
+        setError(null)
+      } catch (requestError) {
+        handleRequestError(requestError, 'Loose file update failed')
+      } finally {
+        setPendingAction(null)
+      }
+    },
+    [
+      handleRequestError,
+      refreshSessions,
+      selectedSession,
+      setError,
+      setPendingAction,
+      setSelectedSession,
+      setStatus,
+    ],
+  )
+
+  return { createLooseFileDraft, markLooseFilesTrashed }
 }
