@@ -392,4 +392,29 @@ describe('import file actions', () => {
     })
     expect(trashItem).toHaveBeenCalledTimes(1)
   })
+
+  it('reports earlier moves when a later folder can no longer be inspected', async () => {
+    const first = await writeFile('Library/A/01.flac')
+    const second = await writeFile('Library/B/01.flac')
+    const trashItem = vi.fn().mockImplementationOnce(async () => {
+      await fs.rm(path.dirname(second), { recursive: true, force: true })
+    })
+    const { actions } = actionsWith({ trashItem })
+    const request = {
+      groups: [
+        { sourcePath: path.dirname(first), filePaths: [first] },
+        { sourcePath: path.dirname(second), filePaths: [second] },
+      ],
+    }
+    const plan = await actions.planLooseFileTrash(request)
+
+    await expect(
+      actions.trashLooseFiles({ ...request, planId: plan.planId }),
+    ).resolves.toMatchObject({
+      ok: false,
+      groups: [{ ok: true, trashedPaths: [path.dirname(first)] }],
+      message: expect.stringMatching(/changed/i),
+    })
+    expect(trashItem).toHaveBeenCalledTimes(1)
+  })
 })

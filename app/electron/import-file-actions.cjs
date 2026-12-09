@@ -196,11 +196,7 @@ function createImportFileActions({
     }
 
     const { plan } = snapshots[index]
-    if (
-      index > 0 &&
-      JSON.stringify(await inspectReleaseTrash(requests[index])) !==
-        JSON.stringify(snapshots[index])
-    ) {
+    if (index > 0 && !(await stillMatches(requests[index], snapshots[index]))) {
       return {
         ok: false,
         groups,
@@ -221,6 +217,19 @@ function createImportFileActions({
       }
     }
     return await trashLooseFolders(requests, snapshots, index + 1, done)
+  }
+
+  // A folder that cannot be inspected any more counts as changed, so the
+  // folders already moved are still reported.
+  async function stillMatches(request, snapshot) {
+    try {
+      return (
+        JSON.stringify(await inspectReleaseTrash(request)) ===
+        JSON.stringify(snapshot)
+      )
+    } catch {
+      return false
+    }
   }
 
   async function trashPlanTargets(plan) {
