@@ -47,6 +47,7 @@ export function ImportsWorkspaceView({
     controller.selectedSession?.looseFileCandidates ?? []
   const selectedSessionId = controller.selectedSession?.id ?? ''
   const looseTrash = useLooseFileTrash(
+    selectedSessionId,
     selectedSessionLooseCandidates,
     controller.actions.markLooseFilesTrashed,
   )

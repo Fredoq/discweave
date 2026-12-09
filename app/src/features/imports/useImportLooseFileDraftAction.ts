@@ -88,28 +88,42 @@ export function useImportLooseFileDraftAction({
     ],
   )
 
+  // Records moved files against the session they were planned in, even if
+  // another session was opened meanwhile. Resolves false only when the
+  // record request failed, so the caller can retry it without moving again.
   const markLooseFilesTrashed = useCallback(
-    async (candidateIds: string[]) => {
-      if (!selectedSession || candidateIds.length === 0) return
+    async (sessionId: string, candidateIds: string[]) => {
+      if (candidateIds.length === 0) return true
 
       setStatus('Updating loose files')
       setPendingAction('loose-file-trash')
       setError(null)
       try {
         const session = await markLooseFilesTrashedRequest(
-          selectedSession.id,
+          sessionId,
           candidateIds,
         )
-        setSelectedSession(session)
-        const sessionsLoaded = await refreshSessions()
-        if (!sessionsLoaded) return
-        setStatus('Loose files moved to Trash')
-        setError(null)
+        if (selectedSession?.id === sessionId) {
+          setSelectedSession(session)
+        }
       } catch (requestError) {
         handleRequestError(requestError, 'Loose file update failed')
+        setPendingAction(null)
+        return false
+      }
+
+      try {
+        const sessionsLoaded = await refreshSessions()
+        if (sessionsLoaded) {
+          setStatus('Loose files moved to Trash')
+          setError(null)
+        }
+      } catch (requestError) {
+        handleRequestError(requestError, 'Session refresh failed')
       } finally {
         setPendingAction(null)
       }
+      return true
     },
     [
       handleRequestError,

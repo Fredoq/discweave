@@ -250,7 +250,7 @@ describe('App import loose file Trash', () => {
 
         await user.click(
           h.within(dialog).getByRole('button', {
-            name: 'Select all 2 and trash the folder',
+            name: 'Select all 2 loose files in this folder',
           }),
         )
 
@@ -427,6 +427,104 @@ describe('App import loose file Trash', () => {
           { groups: unknown[] },
         ]
         expect(request.groups).toHaveLength(80)
+      },
+    )
+  })
+
+  it('retries saving moved files without moving them again', async () => {
+    vi.stubGlobal('__discweaveUseRealCatalogApi', true)
+    window.history.pushState({}, '', '/imports')
+    const fetchMock = h.mockFetch(
+      sessionsResponse(),
+      sessionDetailResponse(),
+      h.jsonResponse({ code: 'server_error', message: 'Database busy.' }, 500),
+      sessionDetailResponse(['loose-1', 'loose-2']),
+      sessionsResponse(),
+    )
+    const planLooseFileTrash = vi
+      .fn()
+      .mockResolvedValue(
+        planned('plan-all', plan('folder', [firstPath, secondPath])),
+      )
+    const trashLooseFiles = vi
+      .fn()
+      .mockResolvedValue(
+        moved({ mode: 'folder', trashedPaths: [releaseFolder] }),
+      )
+
+    await withDesktopImports(
+      { planLooseFileTrash, trashLooseFiles },
+      async () => {
+        const user = await openSession()
+        await user.click(
+          h.screen.getByRole('button', { name: 'Select all pending' }),
+        )
+        await user.click(
+          h.screen.getByRole('button', { name: 'Move 2 to Trash' }),
+        )
+        const dialog = await h.screen.findByRole('dialog', {
+          name: 'Move 2 loose files to Trash?',
+        })
+        await h.within(dialog).findByText('The whole folder goes to Trash')
+        await user.click(
+          h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
+        )
+
+        expect(await h.within(dialog).findByRole('alert')).toHaveTextContent(
+          '2 loose files were moved to Trash, but saving that failed.',
+        )
+        await user.click(
+          h.within(dialog).getByRole('button', { name: 'Retry saving' }),
+        )
+
+        expect(
+          await h.screen.findByText('Loose files moved to Trash'),
+        ).toBeInTheDocument()
+        expect(h.screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(trashLooseFiles).toHaveBeenCalledTimes(1)
+      },
+    )
+
+    const recordCalls = fetchMock.mock.calls.filter(([input]) =>
+      requestUrl(input).includes(
+        '/api/imports/import-session-trash/loose-file-trash',
+      ),
+    )
+    expect(recordCalls).toHaveLength(2)
+    expect(requestBody(recordCalls[1][1])).toEqual({
+      candidateIds: ['loose-1', 'loose-2'],
+    })
+  })
+
+  it('does not reopen the dialog when the inspection ends after cancel', async () => {
+    vi.stubGlobal('__discweaveUseRealCatalogApi', true)
+    window.history.pushState({}, '', '/imports')
+    h.mockFetch(sessionsResponse(), sessionDetailResponse())
+    let finishPlan: (value: ReturnType<typeof planned>) => void = () => {}
+    const planLooseFileTrash = vi.fn(
+      () =>
+        new Promise<ReturnType<typeof planned>>((resolve) => {
+          finishPlan = resolve
+        }),
+    )
+
+    await withDesktopImports(
+      { planLooseFileTrash, trashLooseFiles: vi.fn() },
+      async () => {
+        const user = await openSession()
+        await user.click(
+          h.screen.getByRole('button', {
+            name: 'Move Scene Delete/01 Channel.flac to Trash',
+          }),
+        )
+        await h.screen.findByText('Checking loose files...')
+        await user.click(h.screen.getByRole('button', { name: 'Cancel' }))
+        await h.act(async () => {
+          finishPlan(planned('late', plan('files', [firstPath])))
+          await Promise.resolve()
+        })
+
+        expect(h.screen.queryByRole('dialog')).not.toBeInTheDocument()
       },
     )
   })

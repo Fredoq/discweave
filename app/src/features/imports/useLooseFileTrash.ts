@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import type { ReleaseImportLooseFileCandidate } from '../catalog/catalogApi'
 import {
   isLooseFileTrashAvailable,
@@ -8,15 +8,27 @@ import {
   type LooseFileTrashSelection,
 } from './looseFileTrash'
 
+/** Files already in the Trash whose new state is not saved yet. */
+export type UnrecordedLooseFileTrash = Readonly<{
+  sessionId: string
+  candidateIds: string[]
+}>
+
+/** A desktop plan bound to the import session it was made in. */
+export type PlannedLooseFileTrash = LooseFileTrashSelection &
+  Readonly<{ sessionId: string }>
+
 export type LooseFileTrashState =
   | { status: 'closed' }
   | { status: 'planning' }
-  | { status: 'ready'; selection: LooseFileTrashSelection }
-  | { status: 'trashing'; selection: LooseFileTrashSelection }
+  | { status: 'ready'; selection: PlannedLooseFileTrash }
+  | { status: 'trashing'; selection: PlannedLooseFileTrash }
   | {
       status: 'failed'
-      selection: LooseFileTrashSelection | null
+      selection: PlannedLooseFileTrash | null
       message: string
+      unrecorded?: UnrecordedLooseFileTrash
+      isSaving?: boolean
     }
 
 export type LooseFileTrash = Readonly<{
@@ -26,15 +38,22 @@ export type LooseFileTrash = Readonly<{
   selectFolder: (group: LooseFileTrashGroup) => Promise<void>
   cancel: () => void
   confirm: () => Promise<void>
+  retryRecord: () => Promise<void>
 }>
 
+/**
+ * @param onTrashed records moved files; resolves false when the record
+ * request failed and nothing was saved.
+ */
 export function useLooseFileTrash(
+  sessionId: string,
   candidates: ReleaseImportLooseFileCandidate[],
-  onTrashed: (candidateIds: string[]) => Promise<void>,
+  onTrashed: (sessionId: string, candidateIds: string[]) => Promise<boolean>,
 ): LooseFileTrash {
   const [state, setState] = useState<LooseFileTrashState>({
     status: 'closed',
   })
+  const inspection = useRef(0)
   const isAvailable = isLooseFileTrashAvailable()
 
   const open = useCallback(
@@ -48,13 +67,17 @@ export function useLooseFileTrash(
         return
       }
 
+      const token = ++inspection.current
       setState({ status: 'planning' })
       try {
+        const selection = await planLooseFileTrash(selected, candidates)
+        if (token !== inspection.current) return
         setState({
           status: 'ready',
-          selection: await planLooseFileTrash(selected, candidates),
+          selection: { ...selection, sessionId },
         })
       } catch (error) {
+        if (token !== inspection.current) return
         setState({
           status: 'failed',
           selection: null,
@@ -65,7 +88,7 @@ export function useLooseFileTrash(
         })
       }
     },
-    [candidates],
+    [candidates, sessionId],
   )
 
   const selectFolder = useCallback(
@@ -85,8 +108,42 @@ export function useLooseFileTrash(
   )
 
   const cancel = useCallback(() => {
+    inspection.current += 1
     setState({ status: 'closed' })
   }, [])
+
+  const record = useCallback(
+    async (
+      selection: PlannedLooseFileTrash | null,
+      unrecorded: UnrecordedLooseFileTrash,
+      moveFailure: string | null,
+    ) => {
+      const recorded = await onTrashed(
+        unrecorded.sessionId,
+        unrecorded.candidateIds,
+      )
+      if (!recorded) {
+        setState({
+          status: 'failed',
+          selection,
+          unrecorded,
+          message: `${formatMoved(unrecorded.candidateIds.length)} moved to Trash, but saving that failed. Retry saving; nothing will be moved again.`,
+        })
+        return
+      }
+
+      setState(
+        moveFailure
+          ? {
+              status: 'failed',
+              selection,
+              message: `${moveFailure} ${formatMoved(unrecorded.candidateIds.length)} already moved to Trash.`,
+            }
+          : { status: 'closed' },
+      )
+    },
+    [onTrashed],
+  )
 
   const confirm = useCallback(async () => {
     if (state.status !== 'ready') {
@@ -96,34 +153,46 @@ export function useLooseFileTrash(
     const { selection } = state
     setState({ status: 'trashing', selection })
     const outcome = await trashLooseFileSelection(selection)
-    if (outcome.trashedCandidateIds.length > 0) {
-      await onTrashed(outcome.trashedCandidateIds)
-    }
-
-    if (outcome.failureMessage) {
-      setState({
-        status: 'failed',
-        selection,
-        message: failureMessage(
-          outcome.trashedCandidateIds.length,
-          outcome.failureMessage,
-        ),
-      })
+    if (outcome.trashedCandidateIds.length === 0) {
+      setState(
+        outcome.failureMessage
+          ? { status: 'failed', selection, message: outcome.failureMessage }
+          : { status: 'closed' },
+      )
       return
     }
 
-    setState({ status: 'closed' })
-  }, [onTrashed, state])
+    await record(
+      selection,
+      {
+        sessionId: selection.sessionId,
+        candidateIds: outcome.trashedCandidateIds,
+      },
+      outcome.failureMessage,
+    )
+  }, [record, state])
 
-  return { isAvailable, state, open, selectFolder, cancel, confirm }
+  const retryRecord = useCallback(async () => {
+    if (state.status !== 'failed' || !state.unrecorded) {
+      return
+    }
+
+    const { selection, unrecorded } = state
+    setState({ ...state, isSaving: true })
+    await record(selection, unrecorded, null)
+  }, [record, state])
+
+  return {
+    isAvailable,
+    state,
+    open,
+    selectFolder,
+    cancel,
+    confirm,
+    retryRecord,
+  }
 }
 
-function failureMessage(movedCount: number, message: string) {
-  if (movedCount === 0) {
-    return message
-  }
-
-  const moved =
-    movedCount === 1 ? '1 loose file was' : `${movedCount} loose files were`
-  return `${message} ${moved} already moved to Trash.`
+function formatMoved(count: number) {
+  return count === 1 ? '1 loose file was' : `${count} loose files were`
 }

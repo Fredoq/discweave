@@ -88,6 +88,26 @@ public sealed partial class DesktopImportEndpointTests
         Assert.Equal(HttpStatusCode.NotFound, unknownResponse.StatusCode);
     }
 
+    [Fact(DisplayName = "Loose trash never overwrites a candidate consumed after it was read")]
+    public async Task Loose_trash_never_overwrites_a_candidate_consumed_after_it_was_read()
+    {
+        using var root = TempImportRoot.Create();
+        string audioPath = Path.Combine(root.Path, "01 Race.flac");
+        await File.WriteAllTextAsync(audioPath, "fake flac");
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        using JsonDocument scanDocument = await PostLooseScanAsync(
+            client,
+            root.Path,
+            LooseAudioFile(root.Path, audioPath, "trash-hash-race", "Race"));
+        Guid candidateId = LooseCandidateId(scanDocument, "01 Race.flac");
+
+        bool conflicted = await host.StaleLooseFileTrashConflictsAsync(candidateId);
+
+        Assert.True(conflicted);
+        Assert.Equal("attachedToRelease", await host.LooseFileDecisionAsync(candidateId));
+    }
+
     private static Guid LooseCandidateId(JsonDocument document, string relativePath)
     {
         return document.RootElement.GetProperty("looseFileCandidates").EnumerateArray()

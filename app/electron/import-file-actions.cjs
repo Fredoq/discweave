@@ -189,8 +189,24 @@ function createImportFileActions({
       )
     }
 
+    const confirmed = snapshots.map((snapshot) => JSON.stringify(snapshot))
     const groups = []
-    for (const { plan } of snapshots) {
+    for (const [index, { plan }] of snapshots.entries()) {
+      // Earlier moves take time, so each folder is checked again right
+      // before its own move.
+      if (
+        index > 0 &&
+        JSON.stringify(await inspectReleaseTrash(request.groups[index])) !==
+          confirmed[index]
+      ) {
+        return {
+          ok: false,
+          groups,
+          failedPath: plan.folderPath,
+          message:
+            'The loose files changed while moving. Close the dialog and confirm a new plan.',
+        }
+      }
       const result = await trashPlanTargets(plan)
       groups.push(result)
       if (!result.ok) {

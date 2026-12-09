@@ -18,7 +18,9 @@ export function LooseFileTrashDialog({
     (count, group) => count + group.candidates.length,
     0,
   )
-  const isTrashing = state.status === 'trashing'
+  const isTrashing =
+    state.status === 'trashing' ||
+    (state.status === 'failed' && state.isSaving === true)
 
   return (
     <div className="imports-confirmation-backdrop">
@@ -83,6 +85,18 @@ export function LooseFileTrashDialog({
           >
             {state.status === 'failed' ? 'Close' : 'Cancel'}
           </button>
+          {state.status === 'failed' && state.unrecorded ? (
+            <button
+              className="button button-primary"
+              disabled={state.isSaving}
+              type="button"
+              onClick={() => {
+                void trash.retryRecord()
+              }}
+            >
+              {state.isSaving ? 'Saving...' : 'Retry saving'}
+            </button>
+          ) : null}
           <button
             className="button button-danger"
             disabled={state.status !== 'ready'}
@@ -162,7 +176,8 @@ function LooseTrashGroupSummary({
                 type="button"
                 onClick={onSelectFolder}
               >
-                Select all {audioCount + siblingCount} and trash the folder
+                Select all {audioCount + siblingCount} loose files in this
+                folder
               </button>
             </p>
           ) : null}

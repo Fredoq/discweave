@@ -56,7 +56,18 @@ public static partial class ReleaseImportScanService
             candidate.MarkTrashed(now);
         }
 
-        _ = await context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            _ = await context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Another request consumed a candidate after it was read here.
+            throw new DomainException(
+                "release_import_loose_file.already_consumed",
+                "Loose file candidate has already been consumed");
+        }
+
         return session;
     }
 }

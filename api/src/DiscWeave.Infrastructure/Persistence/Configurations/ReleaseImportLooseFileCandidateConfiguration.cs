@@ -41,7 +41,11 @@ internal sealed class ReleaseImportLooseFileCandidateConfiguration : IEntityType
         _ = builder.Property<string>("_albumArtistHintsJson").HasColumnName("album_artist_hints_json").HasMaxLength(8192).IsRequired();
         _ = builder.Property(candidate => candidate.TrackNumber).HasColumnName("track_number");
         _ = builder.Property(candidate => candidate.Reason).HasColumnName("reason").HasMaxLength(128).IsRequired();
-        _ = builder.Property(candidate => candidate.Decision).HasColumnName("decision").HasMaxLength(64).IsRequired();
+        _ = builder.Property(candidate => candidate.Decision)
+            .HasColumnName("decision")
+            .HasMaxLength(64)
+            .IsRequired()
+            .IsConcurrencyToken();
         _ = builder.Property(candidate => candidate.SourceDraftId).HasColumnName("source_release_import_draft_id").HasConversion(PersistenceValueConverters.NullableReleaseImportDraftId);
         _ = builder.Property(candidate => candidate.SourceDraftTrackId).HasColumnName("source_release_import_draft_track_id").HasConversion(PersistenceValueConverters.NullableReleaseImportDraftTrackId);
         _ = builder.Property(candidate => candidate.CreatedAt).HasColumnName("created_at");

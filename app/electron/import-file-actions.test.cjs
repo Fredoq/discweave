@@ -366,4 +366,30 @@ describe('import file actions', () => {
       message: 'Permission denied',
     })
   })
+
+  it('stops before a later folder that changed during earlier moves', async () => {
+    const first = await writeFile('Library/A/01.flac')
+    const second = await writeFile('Library/B/01.flac')
+    const trashItem = vi.fn().mockImplementationOnce(async () => {
+      await writeFile('Library/B/new.mp3')
+    })
+    const { actions } = actionsWith({ trashItem })
+    const request = {
+      groups: [
+        { sourcePath: path.dirname(first), filePaths: [first] },
+        { sourcePath: path.dirname(second), filePaths: [second] },
+      ],
+    }
+    const plan = await actions.planLooseFileTrash(request)
+
+    await expect(
+      actions.trashLooseFiles({ ...request, planId: plan.planId }),
+    ).resolves.toMatchObject({
+      ok: false,
+      groups: [{ ok: true, trashedPaths: [path.dirname(first)] }],
+      failedPath: path.dirname(second),
+      message: expect.stringMatching(/changed/i),
+    })
+    expect(trashItem).toHaveBeenCalledTimes(1)
+  })
 })
