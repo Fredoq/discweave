@@ -31,12 +31,13 @@ describe('import file actions', () => {
     protectedFolders = [],
     openPath = vi.fn().mockResolvedValue(''),
     trashItem = vi.fn().mockResolvedValue(undefined),
+    fileSystem = fs,
   } = {}) {
     return {
       openPath,
       trashItem,
       actions: createImportFileActions({
-        fs,
+        fs: fileSystem,
         shell: { openPath, trashItem },
         isTrustedFilePath: async (filePath) => trusted(filePath),
         protectedFolders: async () => protectedFolders,
@@ -413,6 +414,40 @@ describe('import file actions', () => {
     ).resolves.toMatchObject({
       ok: false,
       groups: [{ ok: true, trashedPaths: [path.dirname(first)] }],
+      message: expect.stringMatching(/changed/i),
+    })
+    expect(trashItem).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports earlier moves when inspecting a later folder throws', async () => {
+    const first = await writeFile('Library/A/01.flac')
+    const second = await writeFile('Library/B/01.flac')
+    let failInspection = false
+    const fileSystem = {
+      ...fs,
+      lstat: async (filePath) => {
+        if (failInspection) throw new Error('EACCES: permission denied')
+        return await fs.lstat(filePath)
+      },
+    }
+    const trashItem = vi.fn().mockImplementationOnce(async () => {
+      failInspection = true
+    })
+    const { actions } = actionsWith({ trashItem, fileSystem })
+    const request = {
+      groups: [
+        { sourcePath: path.dirname(first), filePaths: [first] },
+        { sourcePath: path.dirname(second), filePaths: [second] },
+      ],
+    }
+    const plan = await actions.planLooseFileTrash(request)
+
+    await expect(
+      actions.trashLooseFiles({ ...request, planId: plan.planId }),
+    ).resolves.toMatchObject({
+      ok: false,
+      groups: [{ ok: true, trashedPaths: [path.dirname(first)] }],
+      failedPath: path.dirname(second),
       message: expect.stringMatching(/changed/i),
     })
     expect(trashItem).toHaveBeenCalledTimes(1)
