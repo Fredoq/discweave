@@ -3,16 +3,21 @@ import type { ReleaseImportLooseFileCandidate } from '../catalog/catalogApi'
 import {
   isLooseFileTrashAvailable,
   planLooseFileTrash,
-  trashLooseFileGroups,
+  trashLooseFileSelection,
   type LooseFileTrashGroup,
+  type LooseFileTrashSelection,
 } from './looseFileTrash'
 
 export type LooseFileTrashState =
   | { status: 'closed' }
   | { status: 'planning' }
-  | { status: 'ready'; groups: LooseFileTrashGroup[] }
-  | { status: 'trashing'; groups: LooseFileTrashGroup[] }
-  | { status: 'failed'; groups: LooseFileTrashGroup[]; message: string }
+  | { status: 'ready'; selection: LooseFileTrashSelection }
+  | { status: 'trashing'; selection: LooseFileTrashSelection }
+  | {
+      status: 'failed'
+      selection: LooseFileTrashSelection | null
+      message: string
+    }
 
 export type LooseFileTrash = Readonly<{
   isAvailable: boolean
@@ -47,12 +52,12 @@ export function useLooseFileTrash(
       try {
         setState({
           status: 'ready',
-          groups: await planLooseFileTrash(selected, candidates),
+          selection: await planLooseFileTrash(selected, candidates),
         })
       } catch (error) {
         setState({
           status: 'failed',
-          groups: [],
+          selection: null,
           message:
             error instanceof Error && error.message
               ? error.message
@@ -70,7 +75,7 @@ export function useLooseFileTrash(
       }
 
       await open([
-        ...state.groups.flatMap((item) =>
+        ...state.selection.groups.flatMap((item) =>
           item.candidates.map((candidate) => candidate.id),
         ),
         ...group.unselectedSiblingIds,
@@ -88,9 +93,9 @@ export function useLooseFileTrash(
       return
     }
 
-    const { groups } = state
-    setState({ status: 'trashing', groups })
-    const outcome = await trashLooseFileGroups(groups)
+    const { selection } = state
+    setState({ status: 'trashing', selection })
+    const outcome = await trashLooseFileSelection(selection)
     if (outcome.trashedCandidateIds.length > 0) {
       await onTrashed(outcome.trashedCandidateIds)
     }
@@ -98,7 +103,7 @@ export function useLooseFileTrash(
     if (outcome.failureMessage) {
       setState({
         status: 'failed',
-        groups,
+        selection,
         message: failureMessage(
           outcome.trashedCandidateIds.length,
           outcome.failureMessage,

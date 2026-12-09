@@ -12,7 +12,8 @@ export function LooseFileTrashDialog({
   }
 
   const headingId = 'loose-file-trash-dialog-title'
-  const groups = state.status === 'planning' ? [] : state.groups
+  const groups =
+    state.status === 'planning' ? [] : (state.selection?.groups ?? [])
   const fileCount = groups.reduce(
     (count, group) => count + group.candidates.length,
     0,

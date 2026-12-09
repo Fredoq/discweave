@@ -155,6 +155,24 @@ export type ImportReleaseTrashResult = {
   message?: string
 }
 
+export type ImportLooseFileTrashRequest = {
+  groups: ImportReleaseTrashRequest[]
+}
+
+export type ImportLooseFileTrashPlan = {
+  planId: string
+  /** One plan per requested group, in request order. */
+  groups: Omit<ImportReleaseTrashPlan, 'planId'>[]
+}
+
+export type ImportLooseFileTrashResult = {
+  ok: boolean
+  /** Results for the groups that were attempted, in request order. */
+  groups: ImportReleaseTrashResult[]
+  failedPath: string | null
+  message?: string
+}
+
 export type WatchedImportFolder = {
   sourceRoot: string
   /** Import session that receives new releases; assigned by the app. */
@@ -198,6 +216,12 @@ declare global {
         trashRelease?: (
           request: ImportReleaseTrashRequest & { planId: string },
         ) => Promise<ImportReleaseTrashResult>
+        planLooseFileTrash?: (
+          request: ImportLooseFileTrashRequest,
+        ) => Promise<ImportLooseFileTrashPlan>
+        trashLooseFiles?: (
+          request: ImportLooseFileTrashRequest & { planId: string },
+        ) => Promise<ImportLooseFileTrashResult>
         rescanSource?: (
           sourceRoot: string,
           options?: { mode?: DesktopImportScanMode },

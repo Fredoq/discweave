@@ -43,7 +43,8 @@ Pending loose files can go to the Trash the same way, from the loose file
 selection bar or from a single file.
 
 - Selected loose files are planned per containing folder, with the same rules
-  as a draft. A folder goes whole only when every audio file in it is selected,
+  as a draft, and one desktop plan covers every folder of the selection, so
+  the selection size has no folder limit. A folder goes whole only when every audio file in it is selected,
   so a partial selection keeps the folder and the dialog offers to select the
   folder's other pending loose files.
 - Only the loose files that actually reached the Trash are marked

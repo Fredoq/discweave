@@ -82,15 +82,30 @@ function sessionDetailResponse(
 
 function plan(mode: 'folder' | 'files', audioFiles: string[]) {
   return {
-    planId: `plan-${mode}-${audioFiles.length}`,
     mode,
     folderPath: releaseFolder,
     audioFiles,
-    missingFiles: [],
+    missingFiles: [] as string[],
     otherFileCount: mode === 'folder' ? 1 : 0,
     otherFileSamples: mode === 'folder' ? ['cover.jpg'] : [],
     foreignAudioFileCount: mode === 'folder' ? 0 : 2 - audioFiles.length,
   }
+}
+
+function planned(planId: string, ...groups: ReturnType<typeof plan>[]) {
+  return { planId, groups }
+}
+
+function moved(...groups: Array<{ mode: string; trashedPaths: string[] }>) {
+  return {
+    ok: true,
+    groups: groups.map((group) => ({ ...group, ok: true, failedPath: null })),
+    failedPath: null,
+  }
+}
+
+const selectionRequest = {
+  groups: [{ sourcePath: releaseFolder, filePaths: [firstPath, secondPath] }],
 }
 
 function requestUrl(input: unknown) {
@@ -139,57 +154,57 @@ describe('App import loose file Trash', () => {
       sessionDetailResponse(['loose-1', 'loose-2']),
       sessionsResponse(),
     )
-    const planReleaseTrash = vi
+    const planLooseFileTrash = vi
       .fn()
-      .mockResolvedValue(plan('folder', [firstPath, secondPath]))
-    const trashRelease = vi.fn().mockResolvedValue({
-      ok: true,
-      mode: 'folder',
-      trashedPaths: [releaseFolder],
-      failedPath: null,
-    })
-
-    await withDesktopImports({ planReleaseTrash, trashRelease }, async () => {
-      const user = await openSession()
-      const bulkButton = h.screen.getByRole('button', {
-        name: 'Move selected to Trash',
-      })
-      expect(bulkButton).toBeDisabled()
-
-      await user.click(
-        h.screen.getByRole('button', { name: 'Select all pending' }),
+      .mockResolvedValue(
+        planned('plan-all', plan('folder', [firstPath, secondPath])),
       )
-      await user.click(
-        h.screen.getByRole('button', { name: 'Move 2 to Trash' }),
-      )
-      const dialog = await h.screen.findByRole('dialog', {
-        name: 'Move 2 loose files to Trash?',
-      })
-      expect(planReleaseTrash).toHaveBeenCalledWith({
-        sourcePath: releaseFolder,
-        filePaths: [firstPath, secondPath],
-      })
-      expect(
-        await h.within(dialog).findByText('The whole folder goes to Trash'),
-      ).toBeVisible()
-      expect(
-        h.within(dialog).getByText('1 other file (cover.jpg)'),
-      ).toBeVisible()
-
-      await user.click(
-        h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
+    const trashLooseFiles = vi
+      .fn()
+      .mockResolvedValue(
+        moved({ mode: 'folder', trashedPaths: [releaseFolder] }),
       )
 
-      expect(
-        await h.screen.findByText('Loose files moved to Trash'),
-      ).toBeInTheDocument()
-      expect(trashRelease).toHaveBeenCalledWith({
-        sourcePath: releaseFolder,
-        filePaths: [firstPath, secondPath],
-        planId: 'plan-folder-2',
-      })
-      expect(h.screen.queryByRole('dialog')).not.toBeInTheDocument()
-    })
+    await withDesktopImports(
+      { planLooseFileTrash, trashLooseFiles },
+      async () => {
+        const user = await openSession()
+        const bulkButton = h.screen.getByRole('button', {
+          name: 'Move selected to Trash',
+        })
+        expect(bulkButton).toBeDisabled()
+
+        await user.click(
+          h.screen.getByRole('button', { name: 'Select all pending' }),
+        )
+        await user.click(
+          h.screen.getByRole('button', { name: 'Move 2 to Trash' }),
+        )
+        const dialog = await h.screen.findByRole('dialog', {
+          name: 'Move 2 loose files to Trash?',
+        })
+        expect(planLooseFileTrash).toHaveBeenCalledWith(selectionRequest)
+        expect(
+          await h.within(dialog).findByText('The whole folder goes to Trash'),
+        ).toBeVisible()
+        expect(
+          h.within(dialog).getByText('1 other file (cover.jpg)'),
+        ).toBeVisible()
+
+        await user.click(
+          h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
+        )
+
+        expect(
+          await h.screen.findByText('Loose files moved to Trash'),
+        ).toBeInTheDocument()
+        expect(trashLooseFiles).toHaveBeenCalledWith({
+          ...selectionRequest,
+          planId: 'plan-all',
+        })
+        expect(h.screen.queryByRole('dialog')).not.toBeInTheDocument()
+      },
+    )
 
     const trashCall = fetchMock.mock.calls.find(([input]) =>
       requestUrl(input).includes(
@@ -206,48 +221,50 @@ describe('App import loose file Trash', () => {
     vi.stubGlobal('__discweaveUseRealCatalogApi', true)
     window.history.pushState({}, '', '/imports')
     h.mockFetch(sessionsResponse(), sessionDetailResponse())
-    const planReleaseTrash = vi
+    const planLooseFileTrash = vi
       .fn()
-      .mockResolvedValueOnce(plan('files', [firstPath]))
-      .mockResolvedValueOnce(plan('folder', [firstPath, secondPath]))
-    const trashRelease = vi.fn()
-
-    await withDesktopImports({ planReleaseTrash, trashRelease }, async () => {
-      const user = await openSession()
-
-      await user.click(
-        h.screen.getByRole('button', {
-          name: 'Move Scene Delete/01 Channel.flac to Trash',
-        }),
+      .mockResolvedValueOnce(planned('plan-one', plan('files', [firstPath])))
+      .mockResolvedValueOnce(
+        planned('plan-all', plan('folder', [firstPath, secondPath])),
       )
-      const dialog = await h.screen.findByRole('dialog', {
-        name: 'Move 1 loose file to Trash?',
-      })
-      expect(
-        await h
-          .within(dialog)
-          .findByText('Only 1 file goes to Trash, the folder stays'),
-      ).toBeVisible()
+    const trashLooseFiles = vi.fn()
 
-      await user.click(
-        h.within(dialog).getByRole('button', {
-          name: 'Select all 2 and trash the folder',
-        }),
-      )
+    await withDesktopImports(
+      { planLooseFileTrash, trashLooseFiles },
+      async () => {
+        const user = await openSession()
 
-      expect(
-        await h.screen.findByRole('dialog', {
-          name: 'Move 2 loose files to Trash?',
-        }),
-      ).toBeVisible()
-      expect(planReleaseTrash).toHaveBeenLastCalledWith({
-        sourcePath: releaseFolder,
-        filePaths: [firstPath, secondPath],
-      })
-      await user.click(h.screen.getByRole('button', { name: 'Cancel' }))
-      expect(h.screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(trashRelease).not.toHaveBeenCalled()
-    })
+        await user.click(
+          h.screen.getByRole('button', {
+            name: 'Move Scene Delete/01 Channel.flac to Trash',
+          }),
+        )
+        const dialog = await h.screen.findByRole('dialog', {
+          name: 'Move 1 loose file to Trash?',
+        })
+        expect(
+          await h
+            .within(dialog)
+            .findByText('Only 1 file goes to Trash, the folder stays'),
+        ).toBeVisible()
+
+        await user.click(
+          h.within(dialog).getByRole('button', {
+            name: 'Select all 2 and trash the folder',
+          }),
+        )
+
+        expect(
+          await h.screen.findByRole('dialog', {
+            name: 'Move 2 loose files to Trash?',
+          }),
+        ).toBeVisible()
+        expect(planLooseFileTrash).toHaveBeenLastCalledWith(selectionRequest)
+        await user.click(h.screen.getByRole('button', { name: 'Cancel' }))
+        expect(h.screen.queryByRole('dialog')).not.toBeInTheDocument()
+        expect(trashLooseFiles).not.toHaveBeenCalled()
+      },
+    )
   })
 
   it('records only the files that reached Trash when the move fails', async () => {
@@ -259,37 +276,49 @@ describe('App import loose file Trash', () => {
       sessionDetailResponse(['loose-1']),
       sessionsResponse(),
     )
-    const planReleaseTrash = vi
+    const planLooseFileTrash = vi
       .fn()
-      .mockResolvedValue(plan('files', [firstPath, secondPath]))
-    const trashRelease = vi.fn().mockResolvedValue({
+      .mockResolvedValue(
+        planned('plan-files', plan('files', [firstPath, secondPath])),
+      )
+    const trashLooseFiles = vi.fn().mockResolvedValue({
       ok: false,
-      mode: 'files',
-      trashedPaths: [firstPath],
+      groups: [
+        {
+          ok: false,
+          mode: 'files',
+          trashedPaths: [firstPath],
+          failedPath: secondPath,
+          message: 'Permission denied.',
+        },
+      ],
       failedPath: secondPath,
       message: 'Permission denied.',
     })
 
-    await withDesktopImports({ planReleaseTrash, trashRelease }, async () => {
-      const user = await openSession()
-      await user.click(
-        h.screen.getByRole('button', { name: 'Select all pending' }),
-      )
-      await user.click(
-        h.screen.getByRole('button', { name: 'Move 2 to Trash' }),
-      )
-      const dialog = await h.screen.findByRole('dialog', {
-        name: 'Move 2 loose files to Trash?',
-      })
-      await h.within(dialog).findByText(/the folder stays/)
-      await user.click(
-        h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
-      )
+    await withDesktopImports(
+      { planLooseFileTrash, trashLooseFiles },
+      async () => {
+        const user = await openSession()
+        await user.click(
+          h.screen.getByRole('button', { name: 'Select all pending' }),
+        )
+        await user.click(
+          h.screen.getByRole('button', { name: 'Move 2 to Trash' }),
+        )
+        const dialog = await h.screen.findByRole('dialog', {
+          name: 'Move 2 loose files to Trash?',
+        })
+        await h.within(dialog).findByText(/the folder stays/)
+        await user.click(
+          h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
+        )
 
-      expect(await h.within(dialog).findByRole('alert')).toHaveTextContent(
-        'Permission denied. 1 loose file was already moved to Trash.',
-      )
-    })
+        expect(await h.within(dialog).findByRole('alert')).toHaveTextContent(
+          'Permission denied. 1 loose file was already moved to Trash.',
+        )
+      },
+    )
 
     const trashCall = fetchMock.mock.calls.find(([input]) =>
       requestUrl(input).includes('/loose-file-trash'),
@@ -308,38 +337,42 @@ describe('App import loose file Trash', () => {
       sessionDetailResponse(['loose-1']),
       sessionsResponse(),
     )
-    const planReleaseTrash = vi.fn().mockResolvedValue({
-      ...plan('folder', [firstPath]),
-      missingFiles: [secondPath],
-    })
-    const trashRelease = vi.fn().mockResolvedValue({
-      ok: true,
-      mode: 'folder',
-      trashedPaths: [releaseFolder],
-      failedPath: null,
-    })
+    const planLooseFileTrash = vi.fn().mockResolvedValue(
+      planned('plan-missing', {
+        ...plan('folder', [firstPath]),
+        missingFiles: [secondPath],
+      }),
+    )
+    const trashLooseFiles = vi
+      .fn()
+      .mockResolvedValue(
+        moved({ mode: 'folder', trashedPaths: [releaseFolder] }),
+      )
 
-    await withDesktopImports({ planReleaseTrash, trashRelease }, async () => {
-      const user = await openSession()
-      await user.click(
-        h.screen.getByRole('button', { name: 'Select all pending' }),
-      )
-      await user.click(
-        h.screen.getByRole('button', { name: 'Move 2 to Trash' }),
-      )
-      const dialog = await h.screen.findByRole('dialog', {
-        name: 'Move 2 loose files to Trash?',
-      })
-      expect(
-        await h.within(dialog).findByText('1 file already missing'),
-      ).toBeVisible()
-      await user.click(
-        h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
-      )
-      expect(
-        await h.screen.findByText('Loose files moved to Trash'),
-      ).toBeInTheDocument()
-    })
+    await withDesktopImports(
+      { planLooseFileTrash, trashLooseFiles },
+      async () => {
+        const user = await openSession()
+        await user.click(
+          h.screen.getByRole('button', { name: 'Select all pending' }),
+        )
+        await user.click(
+          h.screen.getByRole('button', { name: 'Move 2 to Trash' }),
+        )
+        const dialog = await h.screen.findByRole('dialog', {
+          name: 'Move 2 loose files to Trash?',
+        })
+        expect(
+          await h.within(dialog).findByText('1 file already missing'),
+        ).toBeVisible()
+        await user.click(
+          h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
+        )
+        expect(
+          await h.screen.findByText('Loose files moved to Trash'),
+        ).toBeInTheDocument()
+      },
+    )
 
     const trashCall = fetchMock.mock.calls.find(([input]) =>
       requestUrl(input).includes('/loose-file-trash'),
@@ -349,36 +382,52 @@ describe('App import loose file Trash', () => {
     })
   })
 
-  it('refuses to plan more folders than the desktop shell can keep', async () => {
+  it('plans any number of folders with one desktop plan', async () => {
     vi.stubGlobal('__discweaveUseRealCatalogApi', true)
     window.history.pushState({}, '', '/imports')
-    const manyCandidates = Array.from({ length: 65 }, (_, index) =>
-      candidate(
-        `loose-${index}`,
-        `${sourceRoot}/Folder ${index}/01 Track.flac`,
-      ),
+    const folderPaths = Array.from(
+      { length: 80 },
+      (_, index) => `${sourceRoot}/Folder ${String(index).padStart(2, '0')}`,
+    )
+    const manyCandidates = folderPaths.map((folderPath, index) =>
+      candidate(`loose-${index}`, `${folderPath}/01 Track.flac`),
     )
     h.mockFetch(sessionsResponse(), sessionDetailResponse([], manyCandidates))
-    const planReleaseTrash = vi.fn()
-    const trashRelease = vi.fn()
+    const planLooseFileTrash = vi.fn().mockResolvedValue(
+      planned(
+        'plan-many',
+        ...folderPaths.map((folderPath) => ({
+          ...plan('folder', [`${folderPath}/01 Track.flac`]),
+          folderPath,
+        })),
+      ),
+    )
+    const trashLooseFiles = vi.fn()
 
-    await withDesktopImports({ planReleaseTrash, trashRelease }, async () => {
-      const user = await openSession()
-      await user.click(
-        h.screen.getByRole('button', { name: 'Select all pending' }),
-      )
-      await user.click(
-        h.screen.getByRole('button', { name: 'Move 65 to Trash' }),
-      )
-      const dialog = await h.screen.findByRole('dialog')
+    await withDesktopImports(
+      { planLooseFileTrash, trashLooseFiles },
+      async () => {
+        const user = await openSession()
+        await user.click(
+          h.screen.getByRole('button', { name: 'Select all pending' }),
+        )
+        await user.click(
+          h.screen.getByRole('button', { name: 'Move 80 to Trash' }),
+        )
+        const dialog = await h.screen.findByRole('dialog', {
+          name: 'Move 80 loose files to Trash?',
+        })
 
-      expect(await h.within(dialog).findByRole('alert')).toHaveTextContent(
-        'Select files from at most 64 folders at a time.',
-      )
-      expect(
-        h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
-      ).toBeDisabled()
-      expect(planReleaseTrash).not.toHaveBeenCalled()
-    })
+        expect(h.within(dialog).getByText('80 folders')).toBeVisible()
+        expect(
+          h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
+        ).toBeEnabled()
+        expect(planLooseFileTrash).toHaveBeenCalledTimes(1)
+        const [request] = planLooseFileTrash.mock.calls[0] as [
+          { groups: unknown[] },
+        ]
+        expect(request.groups).toHaveLength(80)
+      },
+    )
   })
 })

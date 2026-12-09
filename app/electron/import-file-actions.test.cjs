@@ -258,4 +258,112 @@ describe('import file actions', () => {
       message: 'Permission denied',
     })
   })
+
+  it('plans every loose file folder under one plan and trashes each', async () => {
+    const whole = await writeFile('Library/Whole/01.flac')
+    await writeFile('Library/Whole/cover.jpg')
+    const partial = await writeFile('Library/Partial/01.flac')
+    await writeFile('Library/Partial/kept.mp3')
+    const { actions, trashItem } = actionsWith()
+    const request = {
+      groups: [
+        { sourcePath: path.dirname(whole), filePaths: [whole] },
+        { sourcePath: path.dirname(partial), filePaths: [partial] },
+      ],
+    }
+
+    const plan = await actions.planLooseFileTrash(request)
+    expect(plan.groups).toMatchObject([
+      { mode: 'folder', audioFiles: [whole], otherFileCount: 1 },
+      { mode: 'files', audioFiles: [partial], foreignAudioFileCount: 1 },
+    ])
+    await expect(
+      actions.trashLooseFiles({ ...request, planId: plan.planId }),
+    ).resolves.toEqual({
+      ok: true,
+      groups: [
+        {
+          ok: true,
+          mode: 'folder',
+          trashedPaths: [path.dirname(whole)],
+          failedPath: null,
+        },
+        { ok: true, mode: 'files', trashedPaths: [partial], failedPath: null },
+      ],
+      failedPath: null,
+    })
+    expect(trashItem).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps one loose file plan valid however many folders it covers', async () => {
+    const files = []
+    for (let i = 0; i < 70; i++)
+      files.push(await writeFile(`Library/F${i}/01.flac`))
+    const { actions, trashItem } = actionsWith()
+    const request = {
+      groups: files.map((filePath) => ({
+        sourcePath: path.dirname(filePath),
+        filePaths: [filePath],
+      })),
+    }
+
+    const plan = await actions.planLooseFileTrash(request)
+
+    expect(plan.groups).toHaveLength(70)
+    await expect(
+      actions.trashLooseFiles({ ...request, planId: plan.planId }),
+    ).resolves.toMatchObject({ ok: true })
+    expect(trashItem).toHaveBeenCalledTimes(70)
+  })
+
+  it('moves no loose files when any planned folder changed', async () => {
+    const first = await writeFile('Library/A/01.flac')
+    const second = await writeFile('Library/B/01.flac')
+    const { actions, trashItem } = actionsWith()
+    const request = {
+      groups: [
+        { sourcePath: path.dirname(first), filePaths: [first] },
+        { sourcePath: path.dirname(second), filePaths: [second] },
+      ],
+    }
+    const plan = await actions.planLooseFileTrash(request)
+    await writeFile('Library/B/new.mp3')
+
+    await expect(
+      actions.trashLooseFiles({ ...request, planId: plan.planId }),
+    ).rejects.toThrow(/changed/i)
+    await expect(actions.planLooseFileTrash({ groups: [] })).rejects.toThrow(
+      'At least one loose file folder is required.',
+    )
+    expect(trashItem).not.toHaveBeenCalled()
+  })
+
+  it('stops at the first loose file folder that fails', async () => {
+    const first = await writeFile('Library/A/01.flac')
+    const second = await writeFile('Library/B/01.flac')
+    const trashItem = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('Permission denied'))
+    const { actions } = actionsWith({ trashItem })
+    const request = {
+      groups: [
+        { sourcePath: path.dirname(first), filePaths: [first] },
+        { sourcePath: path.dirname(second), filePaths: [second] },
+      ],
+    }
+    const plan = await actions.planLooseFileTrash(request)
+
+    await expect(
+      actions.trashLooseFiles({ ...request, planId: plan.planId }),
+    ).resolves.toMatchObject({
+      ok: false,
+      groups: [
+        { ok: true, trashedPaths: [path.dirname(first)] },
+        { ok: false, trashedPaths: [], failedPath: path.dirname(second) },
+      ],
+      failedPath: path.dirname(second),
+      message: 'Permission denied',
+    })
+  })
 })

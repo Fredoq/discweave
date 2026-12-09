@@ -1,15 +1,24 @@
-import type { ReleaseImportLooseFileCandidate } from '../catalog/catalogApi'
 import type {
-  ImportReleaseTrashPlan,
+  ImportLooseFileTrashPlan,
+  ImportReleaseTrashRequest,
   ImportReleaseTrashResult,
-} from './importFileActions'
+} from '../../desktop'
+import type { ReleaseImportLooseFileCandidate } from '../catalog/catalogApi'
+
+export type LooseFileFolderPlan = ImportLooseFileTrashPlan['groups'][number]
 
 export type LooseFileTrashGroup = Readonly<{
   folderPath: string
   candidates: ReleaseImportLooseFileCandidate[]
-  plan: ImportReleaseTrashPlan
+  plan: LooseFileFolderPlan
   /** Pending loose files in the same folder that are not selected. */
   unselectedSiblingIds: string[]
+}>
+
+/** One desktop plan covers every folder of the selection. */
+export type LooseFileTrashSelection = Readonly<{
+  planId: string
+  groups: LooseFileTrashGroup[]
 }>
 
 export type LooseFileTrashOutcome = Readonly<{
@@ -17,17 +26,13 @@ export type LooseFileTrashOutcome = Readonly<{
   failureMessage: string | null
 }>
 
-// The desktop shell keeps at most 64 pending Trash plans, so one request must
-// not plan more folders than that or the oldest plans expire before confirm.
-export const maxLooseFileTrashFolders = 64
-
 function importsBridge() {
   return globalThis.window?.discweaveDesktop?.imports
 }
 
 export function isLooseFileTrashAvailable() {
   const bridge = importsBridge()
-  return Boolean(bridge?.planReleaseTrash && bridge.trashRelease)
+  return Boolean(bridge?.planLooseFileTrash && bridge.trashLooseFiles)
 }
 
 export function looseFileFolder(filePath: string) {
@@ -38,36 +43,36 @@ export function looseFileFolder(filePath: string) {
   return separatorIndex > 0 ? filePath.slice(0, separatorIndex) : filePath
 }
 
-// Each folder gets its own plan, so a folder goes to Trash whole only when
-// every audio file in it is selected.
+// Each folder is planned on its own, so a folder goes to Trash whole only
+// when every audio file in it is selected.
 export async function planLooseFileTrash(
   selected: ReleaseImportLooseFileCandidate[],
   allCandidates: ReleaseImportLooseFileCandidate[],
-): Promise<LooseFileTrashGroup[]> {
-  const plan = importsBridge()?.planReleaseTrash
-  if (!plan) {
+): Promise<LooseFileTrashSelection> {
+  const planTrash = importsBridge()?.planLooseFileTrash
+  if (!planTrash) {
     throw new Error(
       'Moving files to Trash is available only in the desktop app.',
     )
   }
 
   const selectedIds = new Set(selected.map((candidate) => candidate.id))
-  const groups = groupByFolder(
-    selected.filter((candidate) => candidate.filePath.trim()),
-  )
-  if (groups.size > maxLooseFileTrashFolders) {
-    throw new Error(
-      `Select files from at most ${maxLooseFileTrashFolders} folders at a time. This selection spans ${groups.size} folders.`,
-    )
+  const folders = [
+    ...groupByFolder(
+      selected.filter((candidate) => candidate.filePath.trim()),
+    ).entries(),
+  ]
+  const plan = await planTrash({ groups: folders.map(folderRequest) })
+  if (plan.groups.length !== folders.length) {
+    throw new Error('The desktop app returned an incomplete Trash plan.')
   }
-  return await Promise.all(
-    [...groups.entries()].map(async ([folderPath, candidates]) => ({
+
+  return {
+    planId: plan.planId,
+    groups: folders.map(([folderPath, candidates], index) => ({
       folderPath,
       candidates,
-      plan: await plan({
-        sourcePath: folderPath,
-        filePaths: candidates.map((candidate) => candidate.filePath),
-      }),
+      plan: plan.groups[index],
       unselectedSiblingIds: allCandidates
         .filter(
           (candidate) =>
@@ -77,53 +82,56 @@ export async function planLooseFileTrash(
         )
         .map((candidate) => candidate.id),
     })),
-  )
+  }
 }
 
-export async function trashLooseFileGroups(
-  groups: LooseFileTrashGroup[],
+export async function trashLooseFileSelection(
+  selection: LooseFileTrashSelection,
 ): Promise<LooseFileTrashOutcome> {
-  const trash = importsBridge()?.trashRelease
+  const trash = importsBridge()?.trashLooseFiles
   if (!trash) {
     throw new Error(
       'Moving files to Trash is available only in the desktop app.',
     )
   }
 
-  const trashedCandidateIds: string[] = []
-  for (const group of groups) {
-    let result: ImportReleaseTrashResult
-    try {
-      result = await trash({
-        sourcePath: group.folderPath,
-        filePaths: group.candidates.map((candidate) => candidate.filePath),
-        planId: group.plan.planId,
-      })
-    } catch (error) {
-      return {
-        trashedCandidateIds,
-        failureMessage: errorMessage(error),
-      }
+  try {
+    const result = await trash({
+      groups: selection.groups.map((group) =>
+        folderRequest([group.folderPath, group.candidates]),
+      ),
+      planId: selection.planId,
+    })
+    return {
+      trashedCandidateIds: selection.groups.flatMap((group, index) => {
+        const groupResult = result.groups.at(index)
+        return groupResult ? movedCandidateIds(group, groupResult) : []
+      }),
+      failureMessage: result.ok
+        ? null
+        : (result.message ?? 'The system could not move a file.'),
     }
-
-    trashedCandidateIds.push(...trashedIds(group, result))
-    if (!result.ok) {
-      return {
-        trashedCandidateIds,
-        failureMessage: result.message ?? 'The system could not move a file.',
-      }
-    }
+  } catch (error) {
+    return { trashedCandidateIds: [], failureMessage: errorMessage(error) }
   }
-
-  return { trashedCandidateIds, failureMessage: null }
 }
 
-function trashedIds(
+function folderRequest([folderPath, candidates]: readonly [
+  string,
+  ReleaseImportLooseFileCandidate[],
+]): ImportReleaseTrashRequest {
+  return {
+    sourcePath: folderPath,
+    filePaths: candidates.map((candidate) => candidate.filePath),
+  }
+}
+
+// Files that were already missing never reach the Trash, so they stay
+// pending; in folder mode the folder carries every planned audio file.
+function movedCandidateIds(
   group: LooseFileTrashGroup,
   result: ImportReleaseTrashResult,
 ) {
-  // Files that were already missing never reach the Trash, so they stay
-  // pending; in folder mode the folder carries every planned audio file.
   const movedPaths = new Set(
     result.ok
       ? group.plan.audioFiles
