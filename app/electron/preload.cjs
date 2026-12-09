@@ -52,6 +52,10 @@ contextBridge.exposeInMainWorld('discweaveDesktop', {
       ipcRenderer.invoke('discweave:imports:plan-release-trash', request),
     trashRelease: (request) =>
       ipcRenderer.invoke('discweave:imports:trash-release', request),
+    planLooseFileTrash: (request) =>
+      ipcRenderer.invoke('discweave:imports:plan-loose-file-trash', request),
+    trashLooseFiles: (request) =>
+      ipcRenderer.invoke('discweave:imports:trash-loose-files', request),
     watch: {
       list: () => ipcRenderer.invoke('discweave:imports:watch:list'),
       add: (request) =>

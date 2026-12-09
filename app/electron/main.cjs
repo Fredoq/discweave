@@ -350,6 +350,16 @@ ipcMain.handle(
   async (_event, request) =>
     await currentImportFileActions().trashRelease(request),
 )
+ipcMain.handle(
+  'discweave:imports:plan-loose-file-trash',
+  async (_event, request) =>
+    await currentImportFileActions().planLooseFileTrash(request),
+)
+ipcMain.handle(
+  'discweave:imports:trash-loose-files',
+  async (_event, request) =>
+    await currentImportFileActions().trashLooseFiles(request),
+)
 
 ipcMain.handle(
   'discweave:local-files:open',

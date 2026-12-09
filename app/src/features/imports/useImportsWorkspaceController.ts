@@ -547,7 +547,7 @@ export function useImportsWorkspaceController({
       confirmDraft,
       confirmDraftAfterPreflight,
       confirmExternalOriginalDraft,
-      createLooseFileDraft: looseFileDraft.createLooseFileDraft,
+      ...looseFileDraft,
       deleteSession: sessionLifecycle.deleteSession,
       dismissLocalEditFailure: () => setLocalEditFailure(null),
       openSession,

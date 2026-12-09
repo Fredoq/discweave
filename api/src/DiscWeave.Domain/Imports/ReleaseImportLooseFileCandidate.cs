@@ -15,6 +15,7 @@ public sealed class ReleaseImportLooseFileCandidate : IEntity<ReleaseImportLoose
     public const string ConsumedDecision = "consumed";
     public const string ConvertedToDraftDecision = "convertedToDraft";
     public const string AttachedToReleaseDecision = "attachedToRelease";
+    public const string TrashedDecision = "trashed";
 
     private string _albumArtistHintsJson = "[]";
     private string _artistHintsJson = "[]";
@@ -129,6 +130,19 @@ public sealed class ReleaseImportLooseFileCandidate : IEntity<ReleaseImportLoose
         }
 
         Decision = AttachedToReleaseDecision;
+        UpdatedAt = updatedAt;
+    }
+
+    public void MarkTrashed(DateTimeOffset updatedAt)
+    {
+        if (Decision != PendingDecision)
+        {
+            throw new DomainException(
+                "release_import_loose_file.already_consumed",
+                "Loose file candidate has already been consumed");
+        }
+
+        Decision = TrashedDecision;
         UpdatedAt = updatedAt;
     }
 

@@ -4,6 +4,7 @@ const path = require('node:path')
 
 const audioExtensions = new Set(['.flac', '.mp3', '.wav', '.ogg', '.m4a'])
 const otherFileSampleLimit = 5
+const maxPendingPlans = 64
 
 // Import drafts are not in the catalog yet, so their files are trusted only
 // when a scan of this desktop shell captured them.
@@ -15,7 +16,13 @@ function createImportFileActions({
   homeDirectory = os.homedir(),
 }) {
   const pendingPlans = new Map()
-  return { openFile, planReleaseTrash, trashRelease }
+  return {
+    openFile,
+    planReleaseTrash,
+    trashRelease,
+    planLooseFileTrash,
+    trashLooseFiles,
+  }
 
   async function openFile(request) {
     const filePath = normalizedAbsolutePath(request?.path)
@@ -54,11 +61,45 @@ function createImportFileActions({
 
   async function planReleaseTrash(request) {
     const snapshot = await inspectReleaseTrash(request)
+    return { ...snapshot.plan, planId: rememberPlan(snapshot) }
+  }
+
+  // Loose files from many folders share one plan, so a single confirmation
+  // covers every folder no matter how many there are.
+  async function planLooseFileTrash(request) {
+    const snapshots = await inspectLooseFileTrash(request)
+    return {
+      planId: rememberPlan(snapshots),
+      groups: snapshots.map((snapshot) => snapshot.plan),
+    }
+  }
+
+  function rememberPlan(snapshot) {
     const planId = randomUUID()
-    if (pendingPlans.size >= 64)
+    if (pendingPlans.size >= maxPendingPlans)
       pendingPlans.delete(pendingPlans.keys().next().value)
     pendingPlans.set(planId, JSON.stringify(snapshot))
-    return { ...snapshot.plan, planId }
+    return planId
+  }
+
+  function takePlan(planId) {
+    const expected = pendingPlans.get(planId)
+    pendingPlans.delete(planId)
+    if (!expected) {
+      throw new Error(
+        'A new Trash confirmation is required. Close the dialog and try again.',
+      )
+    }
+    return expected
+  }
+
+  async function inspectLooseFileTrash(request) {
+    const groups = Array.isArray(request?.groups) ? request.groups : []
+    if (groups.length === 0) {
+      throw new Error('At least one loose file folder is required.')
+    }
+
+    return await Promise.all(groups.map(inspectReleaseTrash))
   }
 
   async function inspectReleaseTrash(request) {
@@ -125,20 +166,73 @@ function createImportFileActions({
   }
 
   async function trashRelease(request) {
-    const expected = pendingPlans.get(request?.planId)
-    pendingPlans.delete(request?.planId)
-    if (!expected) {
-      throw new Error(
-        'A new Trash confirmation is required. Close the dialog and try again.',
-      )
-    }
+    const expected = takePlan(request?.planId)
     const snapshot = await inspectReleaseTrash(request)
     if (JSON.stringify(snapshot) !== expected) {
       throw new Error(
         'The release files changed. Close the dialog and confirm a new plan.',
       )
     }
-    const { plan } = snapshot
+    return await trashPlanTargets(snapshot.plan)
+  }
+
+  async function trashLooseFiles(request) {
+    const expected = takePlan(request?.planId)
+    const snapshots = await inspectLooseFileTrash(request)
+    if (JSON.stringify(snapshots) !== expected) {
+      throw new Error(
+        'The loose files changed. Close the dialog and confirm a new plan.',
+      )
+    }
+
+    return await trashLooseFolders(request.groups, snapshots, 0, [])
+  }
+
+  // Folders move one at a time, in order. Earlier moves take time, so each
+  // folder after the first is checked again right before its own move.
+  async function trashLooseFolders(requests, snapshots, index, groups) {
+    if (index >= snapshots.length) {
+      return { ok: true, groups, failedPath: null }
+    }
+
+    const { plan } = snapshots[index]
+    if (index > 0 && !(await stillMatches(requests[index], snapshots[index]))) {
+      return {
+        ok: false,
+        groups,
+        failedPath: plan.folderPath,
+        message:
+          'The loose files changed while moving. Close the dialog and confirm a new plan.',
+      }
+    }
+
+    const result = await trashPlanTargets(plan)
+    const done = [...groups, result]
+    if (!result.ok) {
+      return {
+        ok: false,
+        groups: done,
+        failedPath: result.failedPath,
+        message: result.message,
+      }
+    }
+    return await trashLooseFolders(requests, snapshots, index + 1, done)
+  }
+
+  // A folder that cannot be inspected any more counts as changed, so the
+  // folders already moved are still reported.
+  async function stillMatches(request, snapshot) {
+    try {
+      return (
+        JSON.stringify(await inspectReleaseTrash(request)) ===
+        JSON.stringify(snapshot)
+      )
+    } catch {
+      return false
+    }
+  }
+
+  async function trashPlanTargets(plan) {
     const targets =
       plan.mode === 'folder' ? [plan.folderPath] : [...plan.audioFiles]
     const trashedPaths = []

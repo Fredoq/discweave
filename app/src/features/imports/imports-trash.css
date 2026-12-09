@@ -124,3 +124,33 @@
   outline: 3px solid rgba(141, 47, 47, 0.16);
   outline-offset: 1px;
 }
+
+.imports-trash-target-keep {
+  border-color: var(--color-border);
+  background: #f7f8f5;
+  color: var(--color-muted);
+}
+
+.imports-trash-target .imports-trash-counts {
+  margin-top: 6px;
+}
+
+.imports-trash-target .imports-trash-note {
+  margin-top: 6px;
+}
+
+.imports-trash-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #1f5f9e;
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.imports-trash-link:disabled {
+  color: var(--color-soft);
+  cursor: default;
+}

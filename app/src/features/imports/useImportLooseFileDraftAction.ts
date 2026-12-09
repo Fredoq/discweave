@@ -1,6 +1,7 @@
-import { useCallback } from 'react'
+import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import {
   createImportDraftFromLooseFiles,
+  markLooseFilesTrashed as markLooseFilesTrashedRequest,
   type CreateLooseFileDraftRequest,
   type ReleaseImportConfirmationPreflight,
   type ReleaseImportDraft,
@@ -19,7 +20,7 @@ type Props = Readonly<{
   setError: (value: string | null) => void
   setPendingAction: (value: string | null) => void
   setSelectedDraftId: (value: string) => void
-  setSelectedSession: (value: ReleaseImportSession) => void
+  setSelectedSession: Dispatch<SetStateAction<ReleaseImportSession | null>>
   setStatus: (value: string) => void
 }>
 
@@ -87,5 +88,52 @@ export function useImportLooseFileDraftAction({
     ],
   )
 
-  return { createLooseFileDraft }
+  // Records moved files against the session they were planned in, even if
+  // another session was opened meanwhile. Resolves false only when the
+  // record request failed, so the caller can retry it without moving again.
+  const markLooseFilesTrashed = useCallback(
+    async (sessionId: string, candidateIds: string[]) => {
+      if (candidateIds.length === 0) return true
+
+      setStatus('Updating loose files')
+      setPendingAction('loose-file-trash')
+      setError(null)
+      try {
+        const session = await markLooseFilesTrashedRequest(
+          sessionId,
+          candidateIds,
+        )
+        setSelectedSession((current) =>
+          current?.id === sessionId ? session : current,
+        )
+      } catch (requestError) {
+        handleRequestError(requestError, 'Loose file update failed')
+        setPendingAction(null)
+        return false
+      }
+
+      try {
+        const sessionsLoaded = await refreshSessions()
+        if (sessionsLoaded) {
+          setStatus('Loose files moved to Trash')
+          setError(null)
+        }
+      } catch (requestError) {
+        handleRequestError(requestError, 'Session refresh failed')
+      } finally {
+        setPendingAction(null)
+      }
+      return true
+    },
+    [
+      handleRequestError,
+      refreshSessions,
+      setError,
+      setPendingAction,
+      setSelectedSession,
+      setStatus,
+    ],
+  )
+
+  return { createLooseFileDraft, markLooseFilesTrashed }
 }

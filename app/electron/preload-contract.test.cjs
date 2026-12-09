@@ -59,8 +59,10 @@ describe('desktop preload contract', () => {
     expect(Object.keys(bridge.imports).sort()).toEqual([
       'openFile',
       'pickAndScan',
+      'planLooseFileTrash',
       'planReleaseTrash',
       'rescanSource',
+      'trashLooseFiles',
       'trashRelease',
       'watch',
     ])
@@ -236,6 +238,22 @@ describe('desktop preload contract', () => {
     await bridge.discover.generate({ mode: 'familiar' })
     expect(invoke).toHaveBeenLastCalledWith('discweave:discover:generate', {
       mode: 'familiar',
+    })
+
+    const looseRequest = {
+      groups: [
+        { sourcePath: '/music/Loose', filePaths: ['/music/Loose/a.flac'] },
+      ],
+    }
+    await bridge.imports.planLooseFileTrash(looseRequest)
+    await bridge.imports.trashLooseFiles({ ...looseRequest, planId: 'loose' })
+    expect(invoke).toHaveBeenCalledWith(
+      'discweave:imports:plan-loose-file-trash',
+      looseRequest,
+    )
+    expect(invoke).toHaveBeenCalledWith('discweave:imports:trash-loose-files', {
+      ...looseRequest,
+      planId: 'loose',
     })
   })
 
