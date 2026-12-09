@@ -99,11 +99,7 @@ function createImportFileActions({
       throw new Error('At least one loose file folder is required.')
     }
 
-    const snapshots = []
-    for (const group of groups) {
-      snapshots.push(await inspectReleaseTrash(group))
-    }
-    return snapshots
+    return await Promise.all(groups.map(inspectReleaseTrash))
   }
 
   async function inspectReleaseTrash(request) {
@@ -189,36 +185,42 @@ function createImportFileActions({
       )
     }
 
-    const confirmed = snapshots.map((snapshot) => JSON.stringify(snapshot))
-    const groups = []
-    for (const [index, { plan }] of snapshots.entries()) {
-      // Earlier moves take time, so each folder is checked again right
-      // before its own move.
-      if (
-        index > 0 &&
-        JSON.stringify(await inspectReleaseTrash(request.groups[index])) !==
-          confirmed[index]
-      ) {
-        return {
-          ok: false,
-          groups,
-          failedPath: plan.folderPath,
-          message:
-            'The loose files changed while moving. Close the dialog and confirm a new plan.',
-        }
-      }
-      const result = await trashPlanTargets(plan)
-      groups.push(result)
-      if (!result.ok) {
-        return {
-          ok: false,
-          groups,
-          failedPath: result.failedPath,
-          message: result.message,
-        }
+    return await trashLooseFolders(request.groups, snapshots, 0, [])
+  }
+
+  // Folders move one at a time, in order. Earlier moves take time, so each
+  // folder after the first is checked again right before its own move.
+  async function trashLooseFolders(requests, snapshots, index, groups) {
+    if (index >= snapshots.length) {
+      return { ok: true, groups, failedPath: null }
+    }
+
+    const { plan } = snapshots[index]
+    if (
+      index > 0 &&
+      JSON.stringify(await inspectReleaseTrash(requests[index])) !==
+        JSON.stringify(snapshots[index])
+    ) {
+      return {
+        ok: false,
+        groups,
+        failedPath: plan.folderPath,
+        message:
+          'The loose files changed while moving. Close the dialog and confirm a new plan.',
       }
     }
-    return { ok: true, groups, failedPath: null }
+
+    const result = await trashPlanTargets(plan)
+    const done = [...groups, result]
+    if (!result.ok) {
+      return {
+        ok: false,
+        groups: done,
+        failedPath: result.failedPath,
+        message: result.message,
+      }
+    }
+    return await trashLooseFolders(requests, snapshots, index + 1, done)
   }
 
   async function trashPlanTargets(plan) {

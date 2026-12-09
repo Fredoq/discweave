@@ -146,11 +146,7 @@ function LooseTrashGroupSummary({
           <Folder aria-hidden="true" size={18} />
         )}
         <div>
-          <strong>
-            {isFolder
-              ? 'The whole folder goes to Trash'
-              : `Only ${formatCount(audioCount, 'file')} ${audioCount === 1 ? 'goes' : 'go'} to Trash, the folder stays`}
-          </strong>
+          <strong>{targetLabel(isFolder, audioCount)}</strong>
           <TrashFolderPath path={plan.folderPath ?? group.folderPath} />
           <ul className="imports-trash-counts">
             <li>{formatCount(audioCount, 'audio file')}</li>
@@ -217,6 +213,15 @@ function otherFileSummary(count: number, samples: string[]) {
   return count > samples.length
     ? `${samples.join(', ')}, …`
     : samples.join(', ')
+}
+
+function targetLabel(isFolder: boolean, audioCount: number) {
+  if (isFolder) {
+    return 'The whole folder goes to Trash'
+  }
+
+  const verb = audioCount === 1 ? 'goes' : 'go'
+  return `Only ${formatCount(audioCount, 'file')} ${verb} to Trash, the folder stays`
 }
 
 function formatCount(count: number, noun: string) {
