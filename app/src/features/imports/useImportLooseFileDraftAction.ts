@@ -1,4 +1,4 @@
-import { useCallback } from 'react'
+import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import {
   createImportDraftFromLooseFiles,
   markLooseFilesTrashed as markLooseFilesTrashedRequest,
@@ -20,7 +20,7 @@ type Props = Readonly<{
   setError: (value: string | null) => void
   setPendingAction: (value: string | null) => void
   setSelectedDraftId: (value: string) => void
-  setSelectedSession: (value: ReleaseImportSession) => void
+  setSelectedSession: Dispatch<SetStateAction<ReleaseImportSession | null>>
   setStatus: (value: string) => void
 }>
 
@@ -103,9 +103,9 @@ export function useImportLooseFileDraftAction({
           sessionId,
           candidateIds,
         )
-        if (selectedSession?.id === sessionId) {
-          setSelectedSession(session)
-        }
+        setSelectedSession((current) =>
+          current?.id === sessionId ? session : current,
+        )
       } catch (requestError) {
         handleRequestError(requestError, 'Loose file update failed')
         setPendingAction(null)
@@ -128,7 +128,6 @@ export function useImportLooseFileDraftAction({
     [
       handleRequestError,
       refreshSessions,
-      selectedSession,
       setError,
       setPendingAction,
       setSelectedSession,
