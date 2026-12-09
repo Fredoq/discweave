@@ -17,6 +17,10 @@ export type LooseFileTrashOutcome = Readonly<{
   failureMessage: string | null
 }>
 
+// The desktop shell keeps at most 64 pending Trash plans, so one request must
+// not plan more folders than that or the oldest plans expire before confirm.
+export const maxLooseFileTrashFolders = 64
+
 function importsBridge() {
   return globalThis.window?.discweaveDesktop?.imports
 }
@@ -51,6 +55,11 @@ export async function planLooseFileTrash(
   const groups = groupByFolder(
     selected.filter((candidate) => candidate.filePath.trim()),
   )
+  if (groups.size > maxLooseFileTrashFolders) {
+    throw new Error(
+      `Select files from at most ${maxLooseFileTrashFolders} folders at a time. This selection spans ${groups.size} folders.`,
+    )
+  }
   return await Promise.all(
     [...groups.entries()].map(async ([folderPath, candidates]) => ({
       folderPath,
@@ -113,13 +122,17 @@ function trashedIds(
   group: LooseFileTrashGroup,
   result: ImportReleaseTrashResult,
 ) {
-  if (result.ok) {
-    return group.candidates.map((candidate) => candidate.id)
-  }
-
-  const trashedPaths = new Set(result.trashedPaths)
+  // Files that were already missing never reach the Trash, so they stay
+  // pending; in folder mode the folder carries every planned audio file.
+  const movedPaths = new Set(
+    result.ok
+      ? group.plan.audioFiles
+      : result.trashedPaths.filter((trashedPath) =>
+          group.plan.audioFiles.includes(trashedPath),
+        ),
+  )
   return group.candidates
-    .filter((candidate) => trashedPaths.has(candidate.filePath))
+    .filter((candidate) => movedPaths.has(candidate.filePath))
     .map((candidate) => candidate.id)
 }
 

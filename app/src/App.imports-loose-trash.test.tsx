@@ -65,13 +65,16 @@ function sessionsResponse() {
   })
 }
 
-function sessionDetailResponse(trashedIds: string[] = []) {
+function sessionDetailResponse(
+  trashedIds: string[] = [],
+  candidates = [
+    candidate('loose-1', firstPath),
+    candidate('loose-2', secondPath),
+  ],
+) {
   return h.jsonResponse({
     ...sessionListItem,
-    looseFileCandidates: [
-      candidate('loose-1', firstPath),
-      candidate('loose-2', secondPath),
-    ].map((item) =>
+    looseFileCandidates: candidates.map((item) =>
       trashedIds.includes(item.id) ? { ...item, decision: 'trashed' } : item,
     ),
   })
@@ -122,7 +125,7 @@ async function openSession() {
   const user = h.userEvent.setup()
   h.render(<h.App />)
   await user.click(await h.screen.findByText(sourceRoot))
-  await h.screen.findByText('Loose files')
+  await h.screen.findByRole('heading', { name: 'Loose file review' })
   return user
 }
 
@@ -293,6 +296,89 @@ describe('App import loose file Trash', () => {
     )
     expect(requestBody(trashCall?.[1])).toEqual({
       candidateIds: ['loose-1'],
+    })
+  })
+
+  it('keeps already missing loose files pending after the move', async () => {
+    vi.stubGlobal('__discweaveUseRealCatalogApi', true)
+    window.history.pushState({}, '', '/imports')
+    const fetchMock = h.mockFetch(
+      sessionsResponse(),
+      sessionDetailResponse(),
+      sessionDetailResponse(['loose-1']),
+      sessionsResponse(),
+    )
+    const planReleaseTrash = vi.fn().mockResolvedValue({
+      ...plan('folder', [firstPath]),
+      missingFiles: [secondPath],
+    })
+    const trashRelease = vi.fn().mockResolvedValue({
+      ok: true,
+      mode: 'folder',
+      trashedPaths: [releaseFolder],
+      failedPath: null,
+    })
+
+    await withDesktopImports({ planReleaseTrash, trashRelease }, async () => {
+      const user = await openSession()
+      await user.click(
+        h.screen.getByRole('button', { name: 'Select all pending' }),
+      )
+      await user.click(
+        h.screen.getByRole('button', { name: 'Move 2 to Trash' }),
+      )
+      const dialog = await h.screen.findByRole('dialog', {
+        name: 'Move 2 loose files to Trash?',
+      })
+      expect(
+        await h.within(dialog).findByText('1 file already missing'),
+      ).toBeVisible()
+      await user.click(
+        h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
+      )
+      expect(
+        await h.screen.findByText('Loose files moved to Trash'),
+      ).toBeInTheDocument()
+    })
+
+    const trashCall = fetchMock.mock.calls.find(([input]) =>
+      requestUrl(input).includes('/loose-file-trash'),
+    )
+    expect(requestBody(trashCall?.[1])).toEqual({
+      candidateIds: ['loose-1'],
+    })
+  })
+
+  it('refuses to plan more folders than the desktop shell can keep', async () => {
+    vi.stubGlobal('__discweaveUseRealCatalogApi', true)
+    window.history.pushState({}, '', '/imports')
+    const manyCandidates = Array.from({ length: 65 }, (_, index) =>
+      candidate(
+        `loose-${index}`,
+        `${sourceRoot}/Folder ${index}/01 Track.flac`,
+      ),
+    )
+    h.mockFetch(sessionsResponse(), sessionDetailResponse([], manyCandidates))
+    const planReleaseTrash = vi.fn()
+    const trashRelease = vi.fn()
+
+    await withDesktopImports({ planReleaseTrash, trashRelease }, async () => {
+      const user = await openSession()
+      await user.click(
+        h.screen.getByRole('button', { name: 'Select all pending' }),
+      )
+      await user.click(
+        h.screen.getByRole('button', { name: 'Move 65 to Trash' }),
+      )
+      const dialog = await h.screen.findByRole('dialog')
+
+      expect(await h.within(dialog).findByRole('alert')).toHaveTextContent(
+        'Select files from at most 64 folders at a time.',
+      )
+      expect(
+        h.within(dialog).getByRole('button', { name: 'Move to Trash' }),
+      ).toBeDisabled()
+      expect(planReleaseTrash).not.toHaveBeenCalled()
     })
   })
 })
