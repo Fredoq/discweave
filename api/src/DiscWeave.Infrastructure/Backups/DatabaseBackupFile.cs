@@ -18,13 +18,13 @@ internal sealed partial record DatabaseBackupFile(string FilePath, DateTimeOffse
 
     public static IReadOnlyList<DatabaseBackupFile> List(string directory)
     {
-        if (!System.IO.Directory.Exists(directory))
+        if (!Directory.Exists(directory))
         {
             return [];
         }
 
         List<DatabaseBackupFile> files = [];
-        foreach (string filePath in System.IO.Directory.EnumerateFiles(directory, "discweave-*.sqlite"))
+        foreach (string filePath in Directory.EnumerateFiles(directory, "discweave-*.sqlite"))
         {
             Match match = FileNamePattern().Match(Path.GetFileName(filePath));
             if (match.Success &&
