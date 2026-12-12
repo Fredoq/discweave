@@ -1,6 +1,7 @@
 import type { PlaylistSuggestionsBridge } from './features/playlists/playlistSuggestionTypes'
 import type { PlaylistExportBridge } from './features/playlists/playlistExportTypes'
 import type { DiscoverBridge } from './features/discover/discoverTypes'
+import type { UpdateCheckResult } from './features/updates/updateCheckTypes'
 import type {
   DesktopFolderScanRequest,
   DesktopImportScanMode,
@@ -197,6 +198,9 @@ declare global {
       playlistSuggestions?: PlaylistSuggestionsBridge
       playlists?: PlaylistExportBridge
       discover?: DiscoverBridge
+      updates?: {
+        check: () => Promise<UpdateCheckResult>
+      }
       exports: {
         download: (
           format: DesktopExportFormat,

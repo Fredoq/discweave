@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld('discweaveDesktop', {
   backend: {
     status: () => ipcRenderer.invoke('discweave:backend:status'),
   },
+  updates: {
+    check: () => ipcRenderer.invoke('discweave:updates:check'),
+  },
   playlistSuggestions: {
     status: () => ipcRenderer.invoke('discweave:playlist-suggestions:status'),
     generate: (request) =>

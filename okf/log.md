@@ -1,5 +1,11 @@
 # OKF Maintenance Log
 
+## 2026-12-12
+
+- The packaged desktop app shows a dismissible banner when a newer GitHub
+  Release exists, linking to its release page without auto-updating. See
+  [Local-First Desktop](product/local-first-desktop.md).
+
 ## 2026-12-06
 
 - Import confirmation matches labels by their Discogs label link before the

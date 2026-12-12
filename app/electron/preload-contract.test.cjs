@@ -54,6 +54,7 @@ describe('desktop preload contract', () => {
       'localFiles',
       'playlistSuggestions',
       'playlists',
+      'updates',
     ])
     expect(Object.keys(bridge.backend)).toEqual(['status'])
     expect(Object.keys(bridge.imports).sort()).toEqual([
@@ -88,6 +89,7 @@ describe('desktop preload contract', () => {
       'apply',
     ])
     expect(Object.keys(bridge.localFiles)).toEqual(['open'])
+    expect(Object.keys(bridge.updates)).toEqual(['check'])
 
     await expect(bridge.backend.status()).resolves.toEqual({ health: 'ready' })
     await expect(
@@ -161,6 +163,8 @@ describe('desktop preload contract', () => {
       inspectionId: 'plan',
       allowPartial: false,
     })
+    await bridge.updates.check()
+    expect(invoke).toHaveBeenCalledWith('discweave:updates:check')
     expect(invoke).toHaveBeenNthCalledWith(1, 'discweave:backend:status')
     expect(invoke).toHaveBeenNthCalledWith(
       2,

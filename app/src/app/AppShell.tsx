@@ -1,6 +1,7 @@
 import { LogOut, Plus } from 'lucide-react'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { DiscWeaveLogo } from './DiscWeaveLogo'
+import { UpdateBanner } from '../features/updates/UpdateBanner'
 import { appRoutes, type AppRoute, type AppRoutePath } from './routes'
 import {
   folderWatchAttentionCount,
@@ -85,6 +86,7 @@ export function AppShell({
       />
 
       <section className="workspace" aria-labelledby="workspace-title">
+        <UpdateBanner />
         <WorkspaceHeader
           actionStatus={actionStatus}
           route={activeRoute}
