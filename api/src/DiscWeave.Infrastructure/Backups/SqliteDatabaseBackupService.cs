@@ -30,7 +30,7 @@ internal sealed partial class SqliteDatabaseBackupService(
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            IReadOnlyList<DatabaseBackupFile> existing = DatabaseBackupFile.List(settings.Directory!);
+            IReadOnlyList<DatabaseBackupFile> existing = ListBackups(settings);
             var spacing = TimeSpan.FromMinutes(settings.OperationBackupMinimumSpacingMinutes);
 
             return existing.Count > 0 && timeProvider.GetUtcNow() - existing[0].CreatedAt < spacing
@@ -54,7 +54,7 @@ internal sealed partial class SqliteDatabaseBackupService(
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            DatabaseBackupFile? newestScheduled = DatabaseBackupFile.List(settings.Directory!)
+            DatabaseBackupFile? newestScheduled = ListBackups(settings)
                 .FirstOrDefault(file => file.IsScheduled);
             var interval = TimeSpan.FromHours(settings.ScheduledIntervalHours);
 
@@ -93,7 +93,14 @@ internal sealed partial class SqliteDatabaseBackupService(
         }
 
         LogBackupWritten(logger, reason, filePath);
-        Prune(settings);
+        try
+        {
+            Prune(settings);
+        }
+        catch (DatabaseBackupFailedException)
+        {
+            // The new backup is already written; pruning is retried after the next backup.
+        }
 
         return new DatabaseBackupResult(DatabaseBackupStatus.Created, filePath);
     }
@@ -113,9 +120,22 @@ internal sealed partial class SqliteDatabaseBackupService(
         sourceConnection.BackupDatabase(destinationConnection);
     }
 
+    private IReadOnlyList<DatabaseBackupFile> ListBackups(DatabaseBackupOptions settings)
+    {
+        try
+        {
+            return DatabaseBackupFile.List(settings.Directory!);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            LogBackupDirectoryUnreadable(logger, exception, settings.Directory!);
+            throw new DatabaseBackupFailedException("The database backup directory could not be read.", exception);
+        }
+    }
+
     private void Prune(DatabaseBackupOptions settings)
     {
-        IReadOnlyList<DatabaseBackupFile> files = DatabaseBackupFile.List(settings.Directory!);
+        IReadOnlyList<DatabaseBackupFile> files = ListBackups(settings);
         IEnumerable<DatabaseBackupFile> expired = files.Where(file => file.IsScheduled)
             .Skip(settings.ScheduledRetentionCount)
             .Concat(files.Where(file => !file.IsScheduled).Skip(settings.OperationRetentionCount));
@@ -149,4 +169,7 @@ internal sealed partial class SqliteDatabaseBackupService(
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Expired database backup {BackupPath} could not be removed")]
     private static partial void LogExpiredBackupNotRemoved(ILogger logger, string backupPath);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Database backup directory {BackupDirectory} could not be read")]
+    private static partial void LogBackupDirectoryUnreadable(ILogger logger, Exception exception, string backupDirectory);
 }
