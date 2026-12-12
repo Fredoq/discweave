@@ -1,5 +1,6 @@
 using DiscWeave.Application.Catalog;
 using DiscWeave.Application.Catalog.CoverArtwork;
+using DiscWeave.Infrastructure.Backups;
 using DiscWeave.Infrastructure.ExternalMetadata.CoverArtArchive;
 using DiscWeave.Application.Catalog.Releases;
 using DiscWeave.Application.Catalog.Artists;
@@ -47,13 +48,11 @@ public static class DependencyInjection
             _ = services.AddSingleton(localDesktopPaths);
         }
 
-        _ = services.AddDbContext<DiscWeaveDbContext>(options =>
-        {
-            string sqliteConnectionString = string.IsNullOrWhiteSpace(configuredConnectionString)
-                ? $"Data Source={(localDesktopPaths ?? throw new InvalidOperationException("Local desktop paths are not configured.")).DatabasePath}"
-                : configuredConnectionString;
-            _ = options.UseSqlite(sqliteConnectionString);
-        });
+        string sqliteConnectionString = string.IsNullOrWhiteSpace(configuredConnectionString)
+            ? $"Data Source={(localDesktopPaths ?? throw new InvalidOperationException("Local desktop paths are not configured.")).DatabasePath}"
+            : configuredConnectionString;
+        _ = services.AddDbContext<DiscWeaveDbContext>(options => _ = options.UseSqlite(sqliteConnectionString));
+        AddDatabaseBackups(services, configuration, sqliteConnectionString, localDesktopPaths);
         _ = services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<DiscWeaveDbContext>());
         _ = services.AddScoped<IExternalSourceLookup, ExternalSourceLookup>();
         _ = services.AddScoped<IArtistQueries, ArtistQueries>();
@@ -152,6 +151,33 @@ public static class DependencyInjection
         _ = services.AddScoped<IUserClaimsPrincipalFactory<DiscWeaveUser>, DiscWeaveUserClaimsPrincipalFactory>();
 
         return services;
+    }
+
+    private static void AddDatabaseBackups(
+        IServiceCollection services,
+        IConfiguration configuration,
+        string sqliteConnectionString,
+        LocalDesktopPaths? localDesktopPaths)
+    {
+        _ = services.AddOptions<DatabaseBackupOptions>()
+            .Bind(configuration.GetSection(DatabaseBackupOptions.SectionName))
+            .Validate(DatabaseBackupOptions.IsValid, "Database backup options are invalid")
+            .ValidateOnStart();
+        if (localDesktopPaths is not null)
+        {
+            string backupDirectory = localDesktopPaths.BackupDirectory;
+            _ = services.PostConfigure<DatabaseBackupOptions>(options =>
+            {
+                if (string.IsNullOrWhiteSpace(options.Directory))
+                {
+                    options.Directory = backupDirectory;
+                }
+            });
+        }
+
+        _ = services.AddSingleton(new SqliteDatabaseBackupSource(sqliteConnectionString));
+        _ = services.AddSingleton<IDatabaseBackupService, SqliteDatabaseBackupService>();
+        _ = services.AddHostedService<DatabaseBackupScheduler>();
     }
 
     private static void ValidateStorageProvider(IConfiguration configuration)

@@ -3,7 +3,7 @@ type: Workflow
 title: Destructive Operations
 description: User data is important and destructive operations require explicit confirmation.
 tags: [workflow, data-safety, destructive-actions]
-timestamp: 2026-10-13T00:00:00Z
+timestamp: 2026-12-12T00:00:00Z
 ---
 
 # Destructive Operations
@@ -19,6 +19,13 @@ scope of deletion or mutation clear to the user.
 - Make the affected collection, entity, and relationship scope clear.
 - Write tests for destructive workflows that affect domain data, imports,
   exports, or collection isolation.
+
+## Safety Backups
+
+JSON restore and deleting an import session, an artist, or a release first
+write an automatic database backup. If that backup fails, the operation is
+refused and nothing changes. See
+[SQLite Storage](../architecture/sqlite-storage.md#automatic-backups).
 
 ## Deleting Import Files From Disk
 

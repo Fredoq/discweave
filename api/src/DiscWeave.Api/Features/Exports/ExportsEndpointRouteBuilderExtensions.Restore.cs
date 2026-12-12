@@ -1,3 +1,4 @@
+using DiscWeave.Infrastructure.Backups;
 using DiscWeave.Application.Errors;
 using DiscWeave.Application.Persistence;
 using DiscWeave.Application.Security;
@@ -20,6 +21,7 @@ public static partial class ExportsEndpointRouteBuilderExtensions
         DiscWeaveDbContext context,
         IUnitOfWork unitOfWork,
         ICurrentCollection currentCollection,
+        IDatabaseBackupService backups,
         CancellationToken cancellationToken)
     {
         if (!request.Headers.TryGetValue(RestoreConfirmationHeader, out Microsoft.Extensions.Primitives.StringValues confirmation) ||
@@ -31,6 +33,12 @@ public static partial class ExportsEndpointRouteBuilderExtensions
         if (snapshot.FormatVersion is < MinimumSupportedRestoreFormatVersion or > CurrentFormatVersion)
         {
             return EndpointErrors.BadRequest("export_restore.format_version_unsupported", "Export format version is not supported");
+        }
+
+        IResult? backupFailure = await PreOperationBackup.EnsureAsync(backups, DatabaseBackupReason.BeforeJsonRestore, cancellationToken);
+        if (backupFailure is not null)
+        {
+            return backupFailure;
         }
 
         CollectionId collectionId = currentCollection.CollectionId;

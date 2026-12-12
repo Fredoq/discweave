@@ -1,5 +1,13 @@
 # OKF Maintenance Log
 
+## 2026-12-12
+
+- The API writes a daily SQLite backup and one before JSON restore and import
+  session, artist, and release deletes, with bounded retention; a failed
+  pre-operation backup refuses the operation. See
+  [SQLite Storage](architecture/sqlite-storage.md) and
+  [Destructive Operations](workflows/destructive-operations.md).
+
 ## 2026-12-06
 
 - Import confirmation matches labels by their Discogs label link before the

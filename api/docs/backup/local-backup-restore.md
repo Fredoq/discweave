@@ -13,6 +13,34 @@ A complete local backup includes:
 - portable JSON export for human-readable recovery;
 - portable CSV ZIP export for spreadsheet inspection.
 
+## Automatic database backups
+
+The local desktop app copies `discweave.sqlite` into the `backups/` folder of
+the data directory on its own. Copies use the SQLite online backup API, so they
+are consistent while the app is running.
+
+- Scheduled: one copy per day, checked at startup and then hourly, so a day the
+  app was closed is caught up at the next launch. The newest 7 are kept.
+- Before bulk or cascading changes: JSON restore, deleting an import session,
+  deleting an artist, and deleting a release. The newest 10 are kept. A
+  backup newer than 5 minutes stands in for a new one, so a burst of deletes
+  shares the copy taken before the first of them.
+- If a pre-operation backup cannot be written, the operation is refused with
+  `backup.failed` and nothing changes.
+- File names are `discweave-<UTC time>Z-<reason>.sqlite`, for example
+  `discweave-20261212T090000000Z-before-release-delete.sqlite`.
+- Settings live under `DiscWeave:Backups` (`Directory`,
+  `ScheduledIntervalHours`, `ScheduledRetentionCount`,
+  `OperationRetentionCount`, `OperationBackupMinimumSpacingMinutes`). Outside
+  local desktop mode backups are off unless `Directory` is set.
+
+Automatic copies cover the database only. Cover and import artifacts and
+`integrations.local.json` still need the full directory copy below.
+
+To restore an automatic copy: quit DiscWeave, move the current
+`discweave.sqlite` aside, copy the chosen backup to `discweave.sqlite` in the
+data directory, and start DiscWeave.
+
 ## Safe backup process
 
 1. Quit DiscWeave so SQLite has no active writer.

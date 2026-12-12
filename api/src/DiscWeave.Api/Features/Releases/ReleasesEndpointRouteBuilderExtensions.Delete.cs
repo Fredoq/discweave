@@ -1,3 +1,4 @@
+using DiscWeave.Infrastructure.Backups;
 using DiscWeave.Api.Http;
 using DiscWeave.Application.Catalog.Releases;
 using DiscWeave.Application.Errors;
@@ -20,6 +21,7 @@ public static partial class ReleasesEndpointRouteBuilderExtensions
         DiscWeaveDbContext context,
         ICurrentCollection currentCollection,
         IReleaseCoverStorage coverStorage,
+        IDatabaseBackupService backups,
         CancellationToken cancellationToken)
     {
         if (!DeleteConfirmation.Matches(request, "release", releaseId))
@@ -35,6 +37,12 @@ public static partial class ReleasesEndpointRouteBuilderExtensions
         if (release is null)
         {
             return EndpointErrors.NotFound("release.not_found", "Release was not found");
+        }
+
+        IResult? backupFailure = await PreOperationBackup.EnsureAsync(backups, DatabaseBackupReason.BeforeReleaseDelete, cancellationToken);
+        if (backupFailure is not null)
+        {
+            return backupFailure;
         }
 
         await using Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction =

@@ -13,6 +13,7 @@ internal sealed class LocalDesktopPaths
         ImportArtifactDirectory = Path.Combine(ArtifactDirectory, "imports");
         IntegrationSettingsPath = Path.Combine(dataDirectory, "integrations.local.json");
         LogDirectory = Path.Combine(dataDirectory, "logs");
+        BackupDirectory = Path.Combine(dataDirectory, "backups");
     }
 
     public string DataDirectory { get; }
@@ -28,6 +29,8 @@ internal sealed class LocalDesktopPaths
     public string IntegrationSettingsPath { get; }
 
     public string LogDirectory { get; }
+
+    public string BackupDirectory { get; }
 
     public static LocalDesktopPaths Resolve()
     {
