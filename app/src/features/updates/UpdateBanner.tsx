@@ -10,11 +10,11 @@ export function UpdateBanner() {
   return (
     <>
       {/* Mounted before the check resolves so screen readers announce it. */}
-      <p className="visually-hidden" role="status">
+      <output className="visually-hidden">
         {update
           ? `DiscWeave ${update.latestVersion} is available. You are using ${update.currentVersion}.`
           : ''}
-      </p>
+      </output>
       {update ? <UpdateNotice update={update} onDismiss={dismiss} /> : null}
     </>
   )
