@@ -23,8 +23,9 @@ scope of deletion or mutation clear to the user.
 ## Safety Backups
 
 JSON restore and deleting an import session, an artist, or a release first
-write an automatic database backup. If that backup fails, the operation is
-refused and nothing changes. Outside local desktop mode backups are off unless
+write an automatic database backup, or reuse one made in the last 5 minutes.
+A reused backup can be a scheduled one and does not contain changes made after
+it. If a new backup fails, the operation is refused and nothing changes. Outside local desktop mode backups are off unless
 `DiscWeave:Backups:Directory` is set, and these operations then run without a
 copy. See [SQLite Storage](../architecture/sqlite-storage.md#automatic-backups)
 and [local backup and restore](../../api/docs/backup/local-backup-restore.md#automatic-database-backups).
