@@ -1,5 +1,11 @@
 # OKF Maintenance Log
 
+## 2026-12-13
+
+- Import rows linked to an existing track start from that track's saved
+  ratings, and confirm writes only ratings set in the draft. See
+  [Local-First Desktop](product/local-first-desktop.md).
+
 ## 2026-12-12
 
 - The API writes a daily SQLite backup and one before JSON restore and import

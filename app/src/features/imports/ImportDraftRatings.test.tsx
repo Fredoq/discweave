@@ -17,6 +17,7 @@ import {
 
 const catalogApi = vi.hoisted(() => ({
   loadRelease: vi.fn(),
+  loadTargetRatings: vi.fn(),
   upsertRating: vi.fn(),
 }))
 
@@ -106,6 +107,91 @@ describe('import draft ratings', () => {
       screen.getByRole('button', { name: 'Clear Nespole Overall rating' }),
     )
     expect(loadDraftRatings(draft.id).tracks.t1).toEqual({})
+  })
+
+  it('starts a linked row from the existing track rating', async () => {
+    const user = userEvent.setup()
+    catalogApi.loadTargetRatings.mockResolvedValue([
+      {
+        id: 'r1',
+        criterionId: 'overall',
+        targetType: 'track',
+        targetId: 'catalog-1',
+        value: 5,
+        standout: true,
+      },
+    ])
+    const linked = {
+      ...draft.tracks[0],
+      trackMode: 'link',
+      selectedTrackId: 'catalog-1',
+    } as ReleaseImportDraft['tracks'][number]
+    render(
+      <DraftRatingsProvider
+        createCatalogTracks
+        criteria={[overall]}
+        draftId={draft.id}
+      >
+        <TrackRatingDetails track={linked} />
+      </DraftRatingsProvider>,
+    )
+
+    expect(await screen.findByText('5 / 5 · linked track')).toBeVisible()
+    expect(catalogApi.loadTargetRatings).toHaveBeenCalledWith('track', [
+      'catalog-1',
+    ])
+    expect(
+      screen.getByRole('button', { name: 'Nespole Overall standout' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+    // Nothing is stored, so confirm leaves the existing rating alone.
+    expect(loadDraftRatings(draft.id).tracks).toEqual({})
+    expect(
+      screen.getByRole('button', { name: 'Clear Nespole Overall rating' }),
+    ).toBeDisabled()
+
+    await user.click(
+      within(
+        screen.getByRole('group', { name: 'Nespole Overall rating' }),
+      ).getByRole('button', { name: '3' }),
+    )
+    expect(loadDraftRatings(draft.id).tracks.t1).toEqual({
+      overall: { value: 3, standout: false },
+    })
+    expect(screen.getByText('3 / 5')).toBeVisible()
+
+    await user.click(
+      screen.getByRole('button', { name: 'Clear Nespole Overall rating' }),
+    )
+    expect(screen.getByText('5 / 5 · linked track')).toBeVisible()
+  })
+
+  it('loads the ratings of all linked rows in one request', async () => {
+    catalogApi.loadTargetRatings.mockReset()
+    catalogApi.loadTargetRatings.mockResolvedValue([])
+    const rows = ['catalog-1', 'catalog-2'].map((selectedTrackId, index) => ({
+      ...draft.tracks[0],
+      id: `linked-${index}`,
+      trackMode: 'link' as const,
+      selectedTrackId,
+    }))
+    render(
+      <DraftRatingsProvider
+        createCatalogTracks
+        criteria={[overall]}
+        draftId={draft.id}
+      >
+        {rows.map((row) => (
+          <TrackRowRating key={row.id} track={row} />
+        ))}
+      </DraftRatingsProvider>,
+    )
+
+    await act(async () => {})
+    expect(catalogApi.loadTargetRatings).toHaveBeenCalledTimes(1)
+    expect(catalogApi.loadTargetRatings).toHaveBeenCalledWith('track', [
+      'catalog-1',
+      'catalog-2',
+    ])
   })
 
   it('does not rate release-only rows', () => {
