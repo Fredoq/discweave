@@ -1,3 +1,4 @@
+using DiscWeave.Infrastructure.Backups;
 using DiscWeave.Api.Auth;
 using DiscWeave.Api.Features.ExternalSources;
 using DiscWeave.Api.Http;
@@ -237,6 +238,7 @@ public static partial class ArtistsEndpointRouteBuilderExtensions
         HttpRequest request,
         DiscWeaveDbContext context,
         ICurrentCollection currentCollection,
+        IDatabaseBackupService backups,
         CancellationToken cancellationToken)
     {
         if (!DeleteConfirmation.Matches(request, "artist", artistId))
@@ -250,6 +252,12 @@ public static partial class ArtistsEndpointRouteBuilderExtensions
         if (artist is null)
         {
             return EndpointErrors.NotFound("artist.not_found", "Artist was not found");
+        }
+
+        IResult? backupFailure = await PreOperationBackup.EnsureAsync(backups, DatabaseBackupReason.BeforeArtistDelete, cancellationToken);
+        if (backupFailure is not null)
+        {
+            return backupFailure;
         }
 
         await using Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction =
