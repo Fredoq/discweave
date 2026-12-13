@@ -4,13 +4,25 @@ using Microsoft.Extensions.Options;
 
 namespace DiscWeave.Infrastructure.Backups;
 
-internal sealed partial class SqliteDatabaseBackupService(
-    SqliteDatabaseBackupSource source,
-    IOptions<DatabaseBackupOptions> options,
-    TimeProvider timeProvider,
-    ILogger<SqliteDatabaseBackupService> logger) : IDatabaseBackupService, IDisposable
+internal sealed partial class SqliteDatabaseBackupService : IDatabaseBackupService, IDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly SqliteDatabaseBackupSource _source;
+    private readonly IOptions<DatabaseBackupOptions> _options;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<SqliteDatabaseBackupService> _logger;
+
+    public SqliteDatabaseBackupService(
+        SqliteDatabaseBackupSource source,
+        IOptions<DatabaseBackupOptions> options,
+        TimeProvider timeProvider,
+        ILogger<SqliteDatabaseBackupService> logger)
+    {
+        _source = source;
+        _options = options;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
 
     public async Task<DatabaseBackupResult> BackupBeforeOperationAsync(
         DatabaseBackupReason reason,
@@ -18,10 +30,10 @@ internal sealed partial class SqliteDatabaseBackupService(
     {
         if (reason == DatabaseBackupReason.Scheduled)
         {
-            throw new ArgumentOutOfRangeException(nameof(reason), reason, "Use the scheduled backup entry point.");
+            throw new ArgumentOutOfRangeException(nameof(reason), reason, "Use the scheduled backup entry point");
         }
 
-        DatabaseBackupOptions settings = options.Value;
+        DatabaseBackupOptions settings = _options.Value;
         if (!settings.IsEnabled)
         {
             return new DatabaseBackupResult(DatabaseBackupStatus.Disabled);
@@ -30,12 +42,12 @@ internal sealed partial class SqliteDatabaseBackupService(
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            IReadOnlyList<DatabaseBackupFile> existing = ListBackups(settings);
+            DatabaseBackupFile? recent = NewestNotAfterNow(ListBackups(settings), scheduledOnly: false);
             var spacing = TimeSpan.FromMinutes(settings.OperationBackupMinimumSpacingMinutes);
 
-            return existing.Count > 0 && timeProvider.GetUtcNow() - existing[0].CreatedAt < spacing
-                ? new DatabaseBackupResult(DatabaseBackupStatus.RecentBackupReused, existing[0].FilePath)
-                : CreateBackup(settings, reason);
+            return recent is not null && _timeProvider.GetUtcNow() - recent.CreatedAt < spacing
+                ? new DatabaseBackupResult(DatabaseBackupStatus.RecentBackupReused, recent.FilePath)
+                : CreateBackup(settings, reason, cancellationToken);
         }
         finally
         {
@@ -45,7 +57,7 @@ internal sealed partial class SqliteDatabaseBackupService(
 
     public async Task<DatabaseBackupResult> BackupIfScheduledBackupIsDueAsync(CancellationToken cancellationToken)
     {
-        DatabaseBackupOptions settings = options.Value;
+        DatabaseBackupOptions settings = _options.Value;
         if (!settings.IsEnabled)
         {
             return new DatabaseBackupResult(DatabaseBackupStatus.Disabled);
@@ -54,13 +66,12 @@ internal sealed partial class SqliteDatabaseBackupService(
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            DatabaseBackupFile? newestScheduled = ListBackups(settings)
-                .FirstOrDefault(file => file.IsScheduled);
+            DatabaseBackupFile? newestScheduled = NewestNotAfterNow(ListBackups(settings), scheduledOnly: true);
             var interval = TimeSpan.FromHours(settings.ScheduledIntervalHours);
 
-            return newestScheduled is not null && timeProvider.GetUtcNow() - newestScheduled.CreatedAt < interval
+            return newestScheduled is not null && _timeProvider.GetUtcNow() - newestScheduled.CreatedAt < interval
                 ? new DatabaseBackupResult(DatabaseBackupStatus.NotDue, newestScheduled.FilePath)
-                : CreateBackup(settings, DatabaseBackupReason.Scheduled);
+                : CreateBackup(settings, DatabaseBackupReason.Scheduled, cancellationToken);
         }
         finally
         {
@@ -73,26 +84,46 @@ internal sealed partial class SqliteDatabaseBackupService(
         _gate.Dispose();
     }
 
-    private DatabaseBackupResult CreateBackup(DatabaseBackupOptions settings, DatabaseBackupReason reason)
+    // A backup stamped later than now (the clock moved back) never counts as fresh.
+    private DatabaseBackupFile? NewestNotAfterNow(IReadOnlyList<DatabaseBackupFile> files, bool scheduledOnly)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+
+        return files.FirstOrDefault(file => file.CreatedAt <= now && (!scheduledOnly || file.IsScheduled));
+    }
+
+    private DatabaseBackupResult CreateBackup(
+        DatabaseBackupOptions settings,
+        DatabaseBackupReason reason,
+        CancellationToken cancellationToken)
     {
         string directory = settings.Directory!;
-        string filePath = Path.Combine(directory, DatabaseBackupFile.FileNameFor(timeProvider.GetUtcNow(), reason));
+        string filePath = Path.Combine(directory, DatabaseBackupFile.FileNameFor(_timeProvider.GetUtcNow(), reason));
         string partialPath = filePath + ".partial";
 
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             _ = Directory.CreateDirectory(directory);
             CopyDatabase(partialPath);
+
+            // The SQLite copy itself cannot be interrupted; a request cancelled during it publishes nothing.
+            cancellationToken.ThrowIfCancellationRequested();
             File.Move(partialPath, filePath, overwrite: false);
+        }
+        catch (OperationCanceledException)
+        {
+            _ = TryDelete(partialPath);
+            throw;
         }
         catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
         {
             _ = TryDelete(partialPath);
-            LogBackupFailed(logger, exception, reason);
-            throw new DatabaseBackupFailedException("The database backup could not be written.", exception);
+            LogBackupFailed(_logger, exception, reason);
+            throw new DatabaseBackupFailedException("The database backup could not be written", exception);
         }
 
-        LogBackupWritten(logger, reason, filePath);
+        LogBackupWritten(_logger, reason, filePath);
         try
         {
             Prune(settings);
@@ -108,7 +139,7 @@ internal sealed partial class SqliteDatabaseBackupService(
     private void CopyDatabase(string destinationPath)
     {
         // The SQLite online backup API takes a consistent snapshot while the app keeps its own connections open.
-        using var sourceConnection = new SqliteConnection(source.ReadOnlyConnectionString);
+        using var sourceConnection = new SqliteConnection(_source.ReadOnlyConnectionString);
         using var destinationConnection = new SqliteConnection(new SqliteConnectionStringBuilder
         {
             DataSource = destinationPath,
@@ -128,8 +159,8 @@ internal sealed partial class SqliteDatabaseBackupService(
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            LogBackupDirectoryUnreadable(logger, exception, settings.Directory!);
-            throw new DatabaseBackupFailedException("The database backup directory could not be read.", exception);
+            LogBackupDirectoryUnreadable(_logger, exception, settings.Directory!);
+            throw new DatabaseBackupFailedException("The database backup directory could not be read", exception);
         }
     }
 
@@ -143,7 +174,7 @@ internal sealed partial class SqliteDatabaseBackupService(
         {
             if (!TryDelete(file.FilePath))
             {
-                LogExpiredBackupNotRemoved(logger, file.FilePath);
+                LogExpiredBackupNotRemoved(_logger, file.FilePath);
             }
         }
     }

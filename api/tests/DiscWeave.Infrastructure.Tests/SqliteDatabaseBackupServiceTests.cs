@@ -8,6 +8,7 @@ namespace DiscWeave.Infrastructure.Tests;
 
 public sealed class SqliteDatabaseBackupServiceTests : IDisposable
 {
+    private static readonly TimeSpan TestTimeout = TimeSpan.FromSeconds(30);
     private readonly string _root = Path.Combine(Path.GetTempPath(), $"discweave-backup-{Guid.CreateVersion7():N}");
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 12, 12, 9, 0, 0, TimeSpan.Zero));
 
@@ -29,28 +30,28 @@ public sealed class SqliteDatabaseBackupServiceTests : IDisposable
     [Fact(DisplayName = "A scheduled backup is a readable copy of the database")]
     public async Task A_scheduled_backup_is_a_readable_copy_of_the_database()
     {
-        await CreateSourceDatabaseAsync("Closer");
+        await CreateSourceDatabaseAsync("Closer").WaitAsync(TestTimeout);
         using SqliteDatabaseBackupService service = CreateService();
 
-        DatabaseBackupResult result = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None);
+        DatabaseBackupResult result = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None).WaitAsync(TestTimeout);
 
         Assert.Equal(DatabaseBackupStatus.Created, result.Status);
         Assert.Equal("discweave-20261212T090000000Z-scheduled.sqlite", Path.GetFileName(result.FilePath));
-        Assert.Equal(["Closer"], await ReadTitlesAsync(result.FilePath!));
+        Assert.Equal(["Closer"], await ReadTitlesAsync(result.FilePath!).WaitAsync(TestTimeout));
         Assert.False(File.Exists(result.FilePath + ".partial"));
     }
 
     [Fact(DisplayName = "A scheduled backup is taken again only after the interval has passed")]
     public async Task A_scheduled_backup_is_taken_again_only_after_the_interval_has_passed()
     {
-        await CreateSourceDatabaseAsync("Closer");
+        await CreateSourceDatabaseAsync("Closer").WaitAsync(TestTimeout);
         using SqliteDatabaseBackupService service = CreateService();
-        _ = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None);
+        _ = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None).WaitAsync(TestTimeout);
 
         _time.Advance(TimeSpan.FromHours(23));
-        DatabaseBackupResult early = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None);
+        DatabaseBackupResult early = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None).WaitAsync(TestTimeout);
         _time.Advance(TimeSpan.FromHours(1));
-        DatabaseBackupResult due = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None);
+        DatabaseBackupResult due = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None).WaitAsync(TestTimeout);
 
         Assert.Equal(DatabaseBackupStatus.NotDue, early.Status);
         Assert.Equal(DatabaseBackupStatus.Created, due.Status);
@@ -60,14 +61,14 @@ public sealed class SqliteDatabaseBackupServiceTests : IDisposable
     [Fact(DisplayName = "Operations close together share the backup taken before the first one")]
     public async Task Operations_close_together_share_the_backup_taken_before_the_first_one()
     {
-        await CreateSourceDatabaseAsync("Closer");
+        await CreateSourceDatabaseAsync("Closer").WaitAsync(TestTimeout);
         using SqliteDatabaseBackupService service = CreateService();
 
-        DatabaseBackupResult first = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeReleaseDelete, CancellationToken.None);
+        DatabaseBackupResult first = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeReleaseDelete, CancellationToken.None).WaitAsync(TestTimeout);
         _time.Advance(TimeSpan.FromMinutes(4));
-        DatabaseBackupResult second = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeArtistDelete, CancellationToken.None);
+        DatabaseBackupResult second = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeArtistDelete, CancellationToken.None).WaitAsync(TestTimeout);
         _time.Advance(TimeSpan.FromMinutes(1));
-        DatabaseBackupResult third = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeArtistDelete, CancellationToken.None);
+        DatabaseBackupResult third = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeArtistDelete, CancellationToken.None).WaitAsync(TestTimeout);
 
         Assert.Equal(DatabaseBackupStatus.Created, first.Status);
         Assert.EndsWith("-before-release-delete.sqlite", first.FilePath, StringComparison.Ordinal);
@@ -79,7 +80,7 @@ public sealed class SqliteDatabaseBackupServiceTests : IDisposable
     [Fact(DisplayName = "Old backups beyond the retention count are removed separately for scheduled and operation backups")]
     public async Task Old_backups_beyond_the_retention_count_are_removed_separately_for_scheduled_and_operation_backups()
     {
-        await CreateSourceDatabaseAsync("Closer");
+        await CreateSourceDatabaseAsync("Closer").WaitAsync(TestTimeout);
         using SqliteDatabaseBackupService service = CreateService(new DatabaseBackupOptions
         {
             Directory = BackupDirectory,
@@ -89,9 +90,9 @@ public sealed class SqliteDatabaseBackupServiceTests : IDisposable
 
         for (int day = 0; day < 4; day++)
         {
-            _ = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None);
+            _ = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None).WaitAsync(TestTimeout);
             _time.Advance(TimeSpan.FromHours(1));
-            _ = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeJsonRestore, CancellationToken.None);
+            _ = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeJsonRestore, CancellationToken.None).WaitAsync(TestTimeout);
             _time.Advance(TimeSpan.FromHours(23));
         }
 
@@ -108,10 +109,10 @@ public sealed class SqliteDatabaseBackupServiceTests : IDisposable
     [Fact(DisplayName = "Backups are off when no backup directory is configured")]
     public async Task Backups_are_off_when_no_backup_directory_is_configured()
     {
-        await CreateSourceDatabaseAsync("Closer");
+        await CreateSourceDatabaseAsync("Closer").WaitAsync(TestTimeout);
         using SqliteDatabaseBackupService service = CreateService(new DatabaseBackupOptions());
 
-        DatabaseBackupResult result = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeReleaseDelete, CancellationToken.None);
+        DatabaseBackupResult result = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeReleaseDelete, CancellationToken.None).WaitAsync(TestTimeout);
 
         Assert.Equal(DatabaseBackupStatus.Disabled, result.Status);
         Assert.False(Directory.Exists(BackupDirectory));
@@ -120,14 +121,46 @@ public sealed class SqliteDatabaseBackupServiceTests : IDisposable
     [Fact(DisplayName = "A backup that cannot be written reports a failure and leaves no partial file")]
     public async Task A_backup_that_cannot_be_written_reports_a_failure_and_leaves_no_partial_file()
     {
-        await CreateSourceDatabaseAsync("Closer");
-        await File.WriteAllTextAsync(BackupDirectory, "not a directory");
+        await CreateSourceDatabaseAsync("Closer").WaitAsync(TestTimeout);
+        await File.WriteAllTextAsync(BackupDirectory, "not a directory").WaitAsync(TestTimeout);
         using SqliteDatabaseBackupService service = CreateService();
 
         _ = await Assert.ThrowsAsync<DatabaseBackupFailedException>(
-            () => service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeReleaseDelete, CancellationToken.None));
+            () => service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeReleaseDelete, CancellationToken.None).WaitAsync(TestTimeout));
 
         Assert.Equal(["discweave.sqlite", "backups"], [.. Directory.GetFileSystemEntries(_root).Select(Path.GetFileName).OrderDescending(StringComparer.Ordinal)!]);
+    }
+
+    [Fact(DisplayName = "A backup stamped in the future does not count as recent after the clock moves back")]
+    public async Task A_backup_stamped_in_the_future_does_not_count_as_recent_after_the_clock_moves_back()
+    {
+        await CreateSourceDatabaseAsync("Closer").WaitAsync(TestTimeout);
+        _ = Directory.CreateDirectory(BackupDirectory);
+        await File.WriteAllTextAsync(Path.Combine(BackupDirectory, "discweave-20261214T090000000Z-scheduled.sqlite"), string.Empty).WaitAsync(TestTimeout);
+        await File.WriteAllTextAsync(Path.Combine(BackupDirectory, "discweave-20261214T090000000Z-before-release-delete.sqlite"), string.Empty).WaitAsync(TestTimeout);
+        using SqliteDatabaseBackupService service = CreateService();
+
+        DatabaseBackupResult scheduled = await service.BackupIfScheduledBackupIsDueAsync(CancellationToken.None).WaitAsync(TestTimeout);
+        _time.Advance(TimeSpan.FromMinutes(1));
+        DatabaseBackupResult operation = await service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeReleaseDelete, CancellationToken.None).WaitAsync(TestTimeout);
+
+        Assert.Equal(DatabaseBackupStatus.Created, scheduled.Status);
+        Assert.Equal(DatabaseBackupStatus.RecentBackupReused, operation.Status);
+        Assert.Equal(scheduled.FilePath, operation.FilePath);
+    }
+
+    [Fact(DisplayName = "A cancelled backup request writes no backup file")]
+    public async Task A_cancelled_backup_request_writes_no_backup_file()
+    {
+        await CreateSourceDatabaseAsync("Closer").WaitAsync(TestTimeout);
+        using SqliteDatabaseBackupService service = CreateService();
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        _ = await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => service.BackupBeforeOperationAsync(DatabaseBackupReason.BeforeReleaseDelete, cancellation.Token).WaitAsync(TestTimeout));
+
+        Assert.False(Directory.Exists(BackupDirectory) && Directory.EnumerateFileSystemEntries(BackupDirectory).Any());
     }
 
     private SqliteDatabaseBackupService CreateService(DatabaseBackupOptions? options = null)

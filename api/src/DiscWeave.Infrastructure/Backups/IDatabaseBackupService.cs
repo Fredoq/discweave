@@ -7,16 +7,3 @@ public interface IDatabaseBackupService
 
     Task<DatabaseBackupResult> BackupIfScheduledBackupIsDueAsync(CancellationToken cancellationToken);
 }
-
-public enum DatabaseBackupStatus
-{
-    Created,
-    RecentBackupReused,
-    NotDue,
-    Disabled,
-}
-
-public sealed record DatabaseBackupResult(DatabaseBackupStatus Status, string? FilePath = null);
-
-public sealed class DatabaseBackupFailedException(string message, Exception innerException)
-    : Exception(message, innerException);

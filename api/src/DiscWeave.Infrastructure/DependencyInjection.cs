@@ -52,7 +52,10 @@ public static class DependencyInjection
             ? $"Data Source={(localDesktopPaths ?? throw new InvalidOperationException("Local desktop paths are not configured.")).DatabasePath}"
             : configuredConnectionString;
         _ = services.AddDbContext<DiscWeaveDbContext>(options => _ = options.UseSqlite(sqliteConnectionString));
-        AddDatabaseBackups(services, configuration, sqliteConnectionString, localDesktopPaths);
+        string? defaultBackupDirectory = IsLocalDesktopMode()
+            ? (localDesktopPaths ?? LocalDesktopPaths.Resolve()).BackupDirectory
+            : null;
+        AddDatabaseBackups(services, configuration, sqliteConnectionString, defaultBackupDirectory);
         _ = services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<DiscWeaveDbContext>());
         _ = services.AddScoped<IExternalSourceLookup, ExternalSourceLookup>();
         _ = services.AddScoped<IArtistQueries, ArtistQueries>();
@@ -157,20 +160,20 @@ public static class DependencyInjection
         IServiceCollection services,
         IConfiguration configuration,
         string sqliteConnectionString,
-        LocalDesktopPaths? localDesktopPaths)
+        string? defaultBackupDirectory)
     {
         _ = services.AddOptions<DatabaseBackupOptions>()
             .Bind(configuration.GetSection(DatabaseBackupOptions.SectionName))
             .Validate(DatabaseBackupOptions.IsValid, "Database backup options are invalid")
             .ValidateOnStart();
-        if (localDesktopPaths is not null)
+        // Local desktop mode backs up by default, also when an explicit connection string is set.
+        if (defaultBackupDirectory is not null)
         {
-            string backupDirectory = localDesktopPaths.BackupDirectory;
             _ = services.PostConfigure<DatabaseBackupOptions>(options =>
             {
                 if (string.IsNullOrWhiteSpace(options.Directory))
                 {
-                    options.Directory = backupDirectory;
+                    options.Directory = defaultBackupDirectory;
                 }
             });
         }

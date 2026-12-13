@@ -3,9 +3,22 @@ using System.Text.RegularExpressions;
 
 namespace DiscWeave.Infrastructure.Backups;
 
-internal sealed partial record DatabaseBackupFile(string FilePath, DateTimeOffset CreatedAt, string ReasonCode)
+internal sealed partial record DatabaseBackupFile
 {
     private const string TimestampFormat = "yyyyMMdd'T'HHmmssfff";
+
+    public DatabaseBackupFile(string filePath, DateTimeOffset createdAt, string reasonCode)
+    {
+        FilePath = filePath;
+        CreatedAt = createdAt;
+        ReasonCode = reasonCode;
+    }
+
+    public string FilePath { get; }
+
+    public DateTimeOffset CreatedAt { get; }
+
+    public string ReasonCode { get; }
 
     public bool IsScheduled => string.Equals(ReasonCode, DatabaseBackupReason.Scheduled.ToCode(), StringComparison.Ordinal);
 

@@ -29,6 +29,8 @@ are consistent while the app is running.
   `backup.failed` and nothing changes.
 - File names are `discweave-<UTC time>Z-<reason>.sqlite`, for example
   `discweave-20261212T090000000Z-before-release-delete.sqlite`.
+- Local desktop mode turns backups on by default, even with an explicit
+  connection string.
 - Settings live under `DiscWeave:Backups` (`Directory`,
   `ScheduledIntervalHours`, `ScheduledRetentionCount`,
   `OperationRetentionCount`, `OperationBackupMinimumSpacingMinutes`). Outside
@@ -37,9 +39,11 @@ are consistent while the app is running.
 Automatic copies cover the database only. Cover and import artifacts and
 `integrations.local.json` still need the full directory copy below.
 
-To restore an automatic copy: quit DiscWeave, move the current
-`discweave.sqlite` aside, copy the chosen backup to `discweave.sqlite` in the
-data directory, and start DiscWeave.
+To restore an automatic copy: quit DiscWeave, then move the current
+`discweave.sqlite` aside together with any `discweave.sqlite-wal`,
+`discweave.sqlite-shm`, or `discweave.sqlite-journal` beside it. A leftover
+sidecar would replay old changes onto the restored copy. Copy the chosen
+backup to `discweave.sqlite` in the data directory and start DiscWeave.
 
 ## Safe backup process
 
