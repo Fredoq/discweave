@@ -10,6 +10,7 @@ import {
 } from 'react'
 import {
   loadTargetRatings,
+  type EntityRating,
   type RatingCriterion,
   type RatingTargetType,
   type ReleaseImportDraft,
@@ -64,6 +65,23 @@ export function DraftRatingsProvider({
   >({})
   const requestedLinks = useRef(new Set<string>())
   const pendingLinks = useRef(new Set<string>())
+  function flushLinkedRatings() {
+    const ids = [...pendingLinks.current]
+    pendingLinks.current.clear()
+    loadTargetRatings('track', ids).then(
+      (items) => {
+        const loaded = linkedRatingSets(ids, items)
+        setLinkedRatings((current) => ({ ...current, ...loaded }))
+      },
+      () => {
+        // The rows stay unrated; a later mount can try again.
+        for (const id of ids) {
+          requestedLinks.current.delete(id)
+        }
+      },
+    )
+  }
+
   const value = useMemo<DraftRatingsContextValue>(
     () => ({
       createCatalogTracks,
@@ -80,28 +98,7 @@ export function DraftRatingsProvider({
         }
 
         // Rows mount together, so gather their tracks into one request.
-        queueMicrotask(() => {
-          const ids = [...pendingLinks.current]
-          pendingLinks.current.clear()
-          loadTargetRatings('track', ids).then(
-            (items) =>
-              setLinkedRatings((current) => {
-                const next = { ...current }
-                for (const id of ids) {
-                  next[id] = draftRatingSetFrom(
-                    items.filter((item) => item.targetId === id),
-                  )
-                }
-                return next
-              }),
-            () => {
-              // The rows stay unrated; a later mount can try again.
-              for (const id of ids) {
-                requestedLinks.current.delete(id)
-              }
-            },
-          )
-        })
+        queueMicrotask(flushLinkedRatings)
       },
       ratings,
       releaseCriteria: criteriaFor(criteria, 'release'),
@@ -421,6 +418,18 @@ function RatingField({
         </button>
       )}
     </div>
+  )
+}
+
+function linkedRatingSets(
+  ids: string[],
+  items: EntityRating[],
+): Record<string, DraftRatingSet> {
+  return Object.fromEntries(
+    ids.map((id) => [
+      id,
+      draftRatingSetFrom(items.filter((item) => item.targetId === id)),
+    ]),
   )
 }
 
