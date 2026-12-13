@@ -54,6 +54,11 @@ const {
   createPlaylistSuggestionCatalog,
 } = require('./playlist-suggestion-catalog.cjs')
 const { readBoundedJson } = require('./discover-json.cjs')
+const {
+  createUpdateCheck,
+  createUpdatePreferences,
+  registerUpdateCheckIpc,
+} = require('./update-check.cjs')
 let discoverOrigin = null
 let discoverBroker = null
 
@@ -155,6 +160,21 @@ app.whenReady().then(async () => {
         fetchTrustedLocalAudioFile(event.sender, fileId),
       isTrustedFile: (file) => currentLocalFileTrust().isTrustedFile(file),
     }),
+  })
+  registerUpdateCheckIpc({
+    ipcMain,
+    updateCheck: createUpdateCheck({
+      currentVersion: app.getVersion(),
+      isPackaged: app.isPackaged,
+      preferences: createUpdatePreferences({
+        fs: fsp,
+        filePath: path.join(app.getPath('userData'), 'update-check.json'),
+      }),
+    }),
+    isOwnedSender: (sender) =>
+      BrowserWindow.getAllWindows().some(
+        (window) => window.webContents === sender,
+      ),
   })
   await currentFolderWatch().start()
   createWindow(appUrl)

@@ -3,7 +3,7 @@ type: Product Direction
 title: Local-First Desktop Direction
 description: DiscWeave v2 is a local-first macOS desktop product with an Electron app and ASP.NET Core sidecar.
 tags: [product, desktop, local-first, macos]
-timestamp: 2026-12-06T00:00:00Z
+timestamp: 2026-12-12T00:00:00Z
 ---
 
 # Local-First Desktop Direction
@@ -36,6 +36,21 @@ and does not require an LLM or a remote semantic-search service.
 
 Cloud service, SaaS, sync, donations, App Store distribution, mobile, and public
 accounts are deferred unless a future roadmap item explicitly scopes them.
+
+## New Version Notice
+
+The packaged desktop app checks the latest published GitHub Release of
+`Fredoq/discweave` once per launch, from the Electron main process. When that
+release has a higher SemVer than the running app, a dismissible banner above
+the workspace names both versions and links to the release page, where the
+user downloads the DMG. Nothing is downloaded or installed automatically.
+
+Drafts, prereleases, malformed tags, network failures, and unpackaged
+development builds show no banner. Dismissing hides the banner for that version
+only, per device, in a preference file under the app's userData folder rather
+than browser storage, because the renderer origin changes every launch; a later
+release shows it again. The web app has no update
+check.
 
 ## Local File Edits
 

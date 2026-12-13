@@ -13,6 +13,9 @@
   pre-operation backup refuses the operation. See
   [SQLite Storage](architecture/sqlite-storage.md) and
   [Destructive Operations](workflows/destructive-operations.md).
+- The packaged desktop app shows a dismissible banner when a newer GitHub
+  Release exists, linking to its release page without auto-updating. See
+  [Local-First Desktop](product/local-first-desktop.md).
 
 ## 2026-12-06
 

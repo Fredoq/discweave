@@ -53,5 +53,9 @@ retried after an infrastructure failure. Existing version tags matching
 Run the local desktop smoke checklist on the published artifact before treating
 the release as fully accepted.
 
+The packaged app checks the latest published release once per launch and shows
+a banner that links to its release page when a newer version exists. It does
+not download or install updates.
+
 App Store distribution, auto-update, donations, sync, and cloud services are out
 of scope for the local-first release path.
