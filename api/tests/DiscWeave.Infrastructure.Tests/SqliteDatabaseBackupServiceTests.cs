@@ -177,22 +177,22 @@ public sealed class SqliteDatabaseBackupServiceTests : IDisposable
     private async Task CreateSourceDatabaseAsync(string title)
     {
         await using var connection = new SqliteConnection($"Data Source={DatabasePath};Pooling=False");
-        await connection.OpenAsync();
+        await connection.OpenAsync(_deadline.Token);
         await using SqliteCommand command = connection.CreateCommand();
         command.CommandText = "CREATE TABLE releases (title TEXT NOT NULL); INSERT INTO releases (title) VALUES ($title);";
         _ = command.Parameters.AddWithValue("$title", title);
-        _ = await command.ExecuteNonQueryAsync();
+        _ = await command.ExecuteNonQueryAsync(_deadline.Token);
     }
 
-    private static async Task<string[]> ReadTitlesAsync(string databasePath)
+    private async Task<string[]> ReadTitlesAsync(string databasePath)
     {
         await using var connection = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly;Pooling=False");
-        await connection.OpenAsync();
+        await connection.OpenAsync(_deadline.Token);
         await using SqliteCommand command = connection.CreateCommand();
         command.CommandText = "SELECT title FROM releases";
-        await using SqliteDataReader reader = await command.ExecuteReaderAsync();
+        await using SqliteDataReader reader = await command.ExecuteReaderAsync(_deadline.Token);
         List<string> titles = [];
-        while (await reader.ReadAsync())
+        while (await reader.ReadAsync(_deadline.Token))
         {
             titles.Add(reader.GetString(0));
         }
