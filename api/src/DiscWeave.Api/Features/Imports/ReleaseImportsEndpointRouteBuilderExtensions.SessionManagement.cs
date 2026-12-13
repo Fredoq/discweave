@@ -1,3 +1,4 @@
+using DiscWeave.Infrastructure.Backups;
 using DiscWeave.Api.Http;
 using DiscWeave.Application.Security;
 using DiscWeave.Domain.Imports;
@@ -93,6 +94,7 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
         ImportCoverArtifactStore coverStore,
         DiscWeaveDbContext context,
         ICurrentCollection currentCollection,
+        IDatabaseBackupService backups,
         CancellationToken cancellationToken)
     {
         ReleaseImportSession? session = await FindSessionAsync(context, currentCollection.CollectionId, sessionId, cancellationToken);
@@ -120,6 +122,12 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
             return EndpointErrors.BadRequest(
                 "release_import.confirmed_cannot_delete",
                 "Confirmed import sessions cannot be deleted because catalog data must remain safe");
+        }
+
+        IResult? backupFailure = await PreOperationBackup.EnsureAsync(backups, DatabaseBackupReason.BeforeImportSessionDelete, cancellationToken);
+        if (backupFailure is not null)
+        {
+            return backupFailure;
         }
 
         _ = context.ReleaseImportSessions.Remove(session);

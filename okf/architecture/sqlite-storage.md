@@ -3,7 +3,7 @@ type: Architecture Decision
 title: SQLite Storage
 description: DiscWeave uses local SQLite storage and local artifact directories for v2 baseline data.
 tags: [architecture, sqlite, local-first, storage]
-timestamp: 2026-09-26T00:00:00Z
+timestamp: 2026-12-12T00:00:00Z
 ---
 
 # SQLite Storage
@@ -32,6 +32,14 @@ preserves the recovery boundary: portable JSON does not restore import sessions
 or drafts, raw cover bytes, audio bytes, or account data. Once user-owned
 archives exist, schema changes need a durable upgrade path or an approved
 archive-preserving backup and restore procedure.
+
+## Automatic Backups
+
+The API copies the SQLite database to `backups/` in the data directory once a
+day and before bulk or cascading changes (JSON restore, import session delete,
+artist delete, release delete), keeping a bounded number of each kind. A failed
+pre-operation backup refuses the operation. Details and restore steps are in
+[local backup and restore](../../api/docs/backup/local-backup-restore.md#automatic-database-backups).
 
 ## Related Knowledge
 
