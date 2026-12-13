@@ -137,10 +137,9 @@ describe('import draft ratings', () => {
     )
 
     expect(await screen.findByText('5 / 5 · linked track')).toBeVisible()
-    expect(catalogApi.loadTargetRatings).toHaveBeenCalledWith(
-      'track',
+    expect(catalogApi.loadTargetRatings).toHaveBeenCalledWith('track', [
       'catalog-1',
-    )
+    ])
     expect(
       screen.getByRole('button', { name: 'Nespole Overall standout' }),
     ).toHaveAttribute('aria-pressed', 'true')
@@ -164,6 +163,35 @@ describe('import draft ratings', () => {
       screen.getByRole('button', { name: 'Clear Nespole Overall rating' }),
     )
     expect(screen.getByText('5 / 5 · linked track')).toBeVisible()
+  })
+
+  it('loads the ratings of all linked rows in one request', async () => {
+    catalogApi.loadTargetRatings.mockReset()
+    catalogApi.loadTargetRatings.mockResolvedValue([])
+    const rows = ['catalog-1', 'catalog-2'].map((selectedTrackId, index) => ({
+      ...draft.tracks[0],
+      id: `linked-${index}`,
+      trackMode: 'link' as const,
+      selectedTrackId,
+    }))
+    render(
+      <DraftRatingsProvider
+        createCatalogTracks
+        criteria={[overall]}
+        draftId={draft.id}
+      >
+        {rows.map((row) => (
+          <TrackRowRating key={row.id} track={row} />
+        ))}
+      </DraftRatingsProvider>,
+    )
+
+    await act(async () => {})
+    expect(catalogApi.loadTargetRatings).toHaveBeenCalledTimes(1)
+    expect(catalogApi.loadTargetRatings).toHaveBeenCalledWith('track', [
+      'catalog-1',
+      'catalog-2',
+    ])
   })
 
   it('does not rate release-only rows', () => {

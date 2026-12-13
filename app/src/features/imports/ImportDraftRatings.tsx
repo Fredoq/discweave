@@ -63,6 +63,7 @@ export function DraftRatingsProvider({
     Record<string, DraftRatingSet>
   >({})
   const requestedLinks = useRef(new Set<string>())
+  const pendingLinks = useRef(new Set<string>())
   const value = useMemo<DraftRatingsContextValue>(
     () => ({
       createCatalogTracks,
@@ -73,17 +74,34 @@ export function DraftRatingsProvider({
         }
 
         requestedLinks.current.add(catalogTrackId)
-        loadTargetRatings('track', catalogTrackId).then(
-          (items) =>
-            setLinkedRatings((current) => ({
-              ...current,
-              [catalogTrackId]: draftRatingSetFrom(items),
-            })),
-          () => {
-            // The row stays unrated; a later mount can try again.
-            requestedLinks.current.delete(catalogTrackId)
-          },
-        )
+        pendingLinks.current.add(catalogTrackId)
+        if (pendingLinks.current.size > 1) {
+          return
+        }
+
+        // Rows mount together, so gather their tracks into one request.
+        queueMicrotask(() => {
+          const ids = [...pendingLinks.current]
+          pendingLinks.current.clear()
+          loadTargetRatings('track', ids).then(
+            (items) =>
+              setLinkedRatings((current) => {
+                const next = { ...current }
+                for (const id of ids) {
+                  next[id] = draftRatingSetFrom(
+                    items.filter((item) => item.targetId === id),
+                  )
+                }
+                return next
+              }),
+            () => {
+              // The rows stay unrated; a later mount can try again.
+              for (const id of ids) {
+                requestedLinks.current.delete(id)
+              }
+            },
+          )
+        })
       },
       ratings,
       releaseCriteria: criteriaFor(criteria, 'release'),
