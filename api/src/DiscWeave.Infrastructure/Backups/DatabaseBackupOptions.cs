@@ -16,8 +16,6 @@ public sealed class DatabaseBackupOptions
     // A burst of destructive operations shares the backup taken before the first one.
     public int OperationBackupMinimumSpacingMinutes { get; set; } = 5;
 
-    public bool IsEnabled => !string.IsNullOrWhiteSpace(Directory);
-
     internal static bool IsValid(DatabaseBackupOptions options)
     {
         return options.ScheduledIntervalHours is >= 1 and <= 24 * 30 &&

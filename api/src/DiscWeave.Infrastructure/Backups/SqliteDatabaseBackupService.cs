@@ -34,20 +34,22 @@ internal sealed partial class SqliteDatabaseBackupService : IDatabaseBackupServi
         }
 
         DatabaseBackupOptions settings = _options.Value;
-        if (!settings.IsEnabled)
+        if (string.IsNullOrWhiteSpace(settings.Directory))
         {
             return new DatabaseBackupResult(DatabaseBackupStatus.Disabled);
         }
 
+        string directory = settings.Directory;
+
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            DatabaseBackupFile? recent = NewestNotAfterNow(ListBackups(settings), scheduledOnly: false);
+            DatabaseBackupFile? recent = NewestNotAfterNow(ListBackups(directory), scheduledOnly: false);
             var spacing = TimeSpan.FromMinutes(settings.OperationBackupMinimumSpacingMinutes);
 
             return recent is not null && _timeProvider.GetUtcNow() - recent.CreatedAt < spacing
                 ? new DatabaseBackupResult(DatabaseBackupStatus.RecentBackupReused, recent.FilePath)
-                : CreateBackup(settings, reason, cancellationToken);
+                : await CreateBackupAsync(directory, settings, reason, cancellationToken);
         }
         finally
         {
@@ -58,20 +60,22 @@ internal sealed partial class SqliteDatabaseBackupService : IDatabaseBackupServi
     public async Task<DatabaseBackupResult> BackupIfScheduledBackupIsDueAsync(CancellationToken cancellationToken)
     {
         DatabaseBackupOptions settings = _options.Value;
-        if (!settings.IsEnabled)
+        if (string.IsNullOrWhiteSpace(settings.Directory))
         {
             return new DatabaseBackupResult(DatabaseBackupStatus.Disabled);
         }
 
+        string directory = settings.Directory;
+
         await _gate.WaitAsync(cancellationToken);
         try
         {
-            DatabaseBackupFile? newestScheduled = NewestNotAfterNow(ListBackups(settings), scheduledOnly: true);
+            DatabaseBackupFile? newestScheduled = NewestNotAfterNow(ListBackups(directory), scheduledOnly: true);
             var interval = TimeSpan.FromHours(settings.ScheduledIntervalHours);
 
             return newestScheduled is not null && _timeProvider.GetUtcNow() - newestScheduled.CreatedAt < interval
                 ? new DatabaseBackupResult(DatabaseBackupStatus.NotDue, newestScheduled.FilePath)
-                : CreateBackup(settings, DatabaseBackupReason.Scheduled, cancellationToken);
+                : await CreateBackupAsync(directory, settings, DatabaseBackupReason.Scheduled, cancellationToken);
         }
         finally
         {
@@ -92,12 +96,12 @@ internal sealed partial class SqliteDatabaseBackupService : IDatabaseBackupServi
         return files.FirstOrDefault(file => file.CreatedAt <= now && (!scheduledOnly || file.IsScheduled));
     }
 
-    private DatabaseBackupResult CreateBackup(
+    private async Task<DatabaseBackupResult> CreateBackupAsync(
+        string directory,
         DatabaseBackupOptions settings,
         DatabaseBackupReason reason,
         CancellationToken cancellationToken)
     {
-        string directory = settings.Directory!;
         string filePath = Path.Combine(directory, DatabaseBackupFile.FileNameFor(_timeProvider.GetUtcNow(), reason));
         string partialPath = filePath + ".partial";
 
@@ -105,9 +109,7 @@ internal sealed partial class SqliteDatabaseBackupService : IDatabaseBackupServi
         {
             cancellationToken.ThrowIfCancellationRequested();
             _ = Directory.CreateDirectory(directory);
-            CopyDatabase(partialPath);
-
-            // The SQLite copy itself cannot be interrupted; a request cancelled during it publishes nothing.
+            await CopyDatabaseAsync(partialPath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(partialPath, filePath, overwrite: false);
         }
@@ -115,6 +117,12 @@ internal sealed partial class SqliteDatabaseBackupService : IDatabaseBackupServi
         {
             _ = TryDelete(partialPath);
             throw;
+        }
+        catch (SqliteException exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // An interrupted VACUUM INTO reports SQLITE_INTERRUPT rather than a cancellation.
+            _ = TryDelete(partialPath);
+            throw new OperationCanceledException("The database backup was cancelled", exception, cancellationToken);
         }
         catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
         {
@@ -126,7 +134,7 @@ internal sealed partial class SqliteDatabaseBackupService : IDatabaseBackupServi
         LogBackupWritten(_logger, reason, filePath);
         try
         {
-            Prune(settings);
+            Prune(directory, settings);
         }
         catch (DatabaseBackupFailedException)
         {
@@ -136,46 +144,42 @@ internal sealed partial class SqliteDatabaseBackupService : IDatabaseBackupServi
         return new DatabaseBackupResult(DatabaseBackupStatus.Created, filePath);
     }
 
-    private void CopyDatabase(string destinationPath)
+    private async Task CopyDatabaseAsync(string destinationPath, CancellationToken cancellationToken)
     {
-        // The SQLite online backup API takes a consistent snapshot while the app keeps its own connections open.
-        using var sourceConnection = new SqliteConnection(_source.ReadOnlyConnectionString);
-        using var destinationConnection = new SqliteConnection(new SqliteConnectionStringBuilder
-        {
-            DataSource = destinationPath,
-            Mode = SqliteOpenMode.ReadWriteCreate,
-            Pooling = false,
-        }.ToString());
-        sourceConnection.Open();
-        destinationConnection.Open();
-        sourceConnection.BackupDatabase(destinationConnection);
+        // VACUUM INTO writes a consistent snapshot while the app keeps its own connections open, and
+        // cancellation interrupts it through sqlite3_interrupt.
+        await using var connection = new SqliteConnection(_source.ReadOnlyConnectionString);
+        await connection.OpenAsync(cancellationToken);
+        await using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "VACUUM INTO $destination";
+        _ = command.Parameters.AddWithValue("$destination", destinationPath);
+        await using CancellationTokenRegistration interrupt = cancellationToken.Register(
+            () => SQLitePCL.raw.sqlite3_interrupt(connection.Handle));
+        _ = await command.ExecuteNonQueryAsync(cancellationToken);
     }
 
-    private IReadOnlyList<DatabaseBackupFile> ListBackups(DatabaseBackupOptions settings)
+    private IReadOnlyList<DatabaseBackupFile> ListBackups(string directory)
     {
         try
         {
-            return DatabaseBackupFile.List(settings.Directory!);
+            return DatabaseBackupFile.List(directory);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            LogBackupDirectoryUnreadable(_logger, exception, settings.Directory!);
+            LogBackupDirectoryUnreadable(_logger, exception, directory);
             throw new DatabaseBackupFailedException("The database backup directory could not be read", exception);
         }
     }
 
-    private void Prune(DatabaseBackupOptions settings)
+    private void Prune(string directory, DatabaseBackupOptions settings)
     {
-        IReadOnlyList<DatabaseBackupFile> files = ListBackups(settings);
+        IReadOnlyList<DatabaseBackupFile> files = ListBackups(directory);
         IEnumerable<DatabaseBackupFile> expired = files.Where(file => file.IsScheduled)
             .Skip(settings.ScheduledRetentionCount)
             .Concat(files.Where(file => !file.IsScheduled).Skip(settings.OperationRetentionCount));
-        foreach (DatabaseBackupFile file in expired)
+        foreach (string undeletedPath in expired.Select(file => file.FilePath).Where(path => !TryDelete(path)))
         {
-            if (!TryDelete(file.FilePath))
-            {
-                LogExpiredBackupNotRemoved(_logger, file.FilePath);
-            }
+            LogExpiredBackupNotRemoved(_logger, undeletedPath);
         }
     }
 
