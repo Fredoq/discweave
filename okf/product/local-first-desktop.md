@@ -90,6 +90,11 @@ tracks are not rated, and their ratings are dropped on confirm. Only ratings
 that cannot be saved stay pending; they are reported after confirmation and
 can be retried or discarded from the confirmed draft.
 
+A row linked to an existing catalog track shows that track's saved ratings
+until a rating is set in the draft. Only ratings set in the draft are written,
+so confirming a linked row without changes keeps the track's ratings, and a
+row switched back to a new track no longer shows them.
+
 ## Local File Trust
 
 Operating-system file opens are provenance-gated. A file is eligible when its

@@ -1,4 +1,5 @@
 import {
+  type EntityRating,
   loadRatingCriteria,
   loadRelease,
   upsertRating,
@@ -106,6 +107,32 @@ export function canRateDraftTrack(
   const mode =
     track.trackMode ?? (createCatalogTracks ? 'create' : 'releaseOnly')
   return !track.isSkipped && mode !== 'releaseOnly'
+}
+
+/**
+ * The catalog track a row links to, whose saved ratings the row starts from.
+ * Confirm treats a row with a picked track and no mode as a link too.
+ */
+export function linkedCatalogTrackId(track: ReleaseImportDraftTrack) {
+  if (track.isSkipped || !track.selectedTrackId) {
+    return null
+  }
+
+  return track.trackMode === 'link' || !track.trackMode
+    ? track.selectedTrackId
+    : null
+}
+
+export function draftRatingSetFrom(ratings: EntityRating[]): DraftRatingSet {
+  return Object.fromEntries(
+    ratings.map((rating) => [
+      rating.criterionId,
+      {
+        value: rating.value,
+        standout: rating.value === 5 && rating.standout === true,
+      },
+    ]),
+  )
 }
 
 type RatingWrite = {

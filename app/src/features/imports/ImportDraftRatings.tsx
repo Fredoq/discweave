@@ -4,32 +4,40 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
-import type {
-  RatingCriterion,
-  RatingTargetType,
-  ReleaseImportDraft,
-  ReleaseImportDraftTrack,
+import {
+  loadTargetRatings,
+  type RatingCriterion,
+  type RatingTargetType,
+  type ReleaseImportDraft,
+  type ReleaseImportDraftTrack,
 } from '../catalog/catalogApi'
 import { RatingMeterInput } from '../ratings/RatingMeter'
 import {
   applyPendingDraftRatings,
   canRateDraftTrack,
   countDraftRatings,
+  draftRatingSetFrom,
   draftRatingsChangedEvent,
   emptyDraftRatings,
+  linkedCatalogTrackId,
   loadDraftRatings,
   saveDraftRatings,
   withDraftRating,
   type DraftRatings,
+  type DraftRatingSet,
   type DraftRatingValue,
 } from './importRatings'
 import './import-ratings.css'
 
 type DraftRatingsContextValue = {
   createCatalogTracks: boolean
+  /** Saved ratings of linked catalog tracks, keyed by catalog track id. */
+  linkedRatings: Record<string, DraftRatingSet>
+  loadLinkedRatings: (catalogTrackId: string) => void
   ratings: DraftRatings
   releaseCriteria: RatingCriterion[]
   trackCriteria: RatingCriterion[]
@@ -51,9 +59,32 @@ export function DraftRatingsProvider({
   draftId: string
 }>) {
   const [ratings, setRatings] = useState(() => loadDraftRatings(draftId))
+  const [linkedRatings, setLinkedRatings] = useState<
+    Record<string, DraftRatingSet>
+  >({})
+  const requestedLinks = useRef(new Set<string>())
   const value = useMemo<DraftRatingsContextValue>(
     () => ({
       createCatalogTracks,
+      linkedRatings,
+      loadLinkedRatings(catalogTrackId) {
+        if (requestedLinks.current.has(catalogTrackId)) {
+          return
+        }
+
+        requestedLinks.current.add(catalogTrackId)
+        loadTargetRatings('track', catalogTrackId).then(
+          (items) =>
+            setLinkedRatings((current) => ({
+              ...current,
+              [catalogTrackId]: draftRatingSetFrom(items),
+            })),
+          () => {
+            // The row stays unrated; a later mount can try again.
+            requestedLinks.current.delete(catalogTrackId)
+          },
+        )
+      },
       ratings,
       releaseCriteria: criteriaFor(criteria, 'release'),
       trackCriteria: criteriaFor(criteria, 'track'),
@@ -62,7 +93,7 @@ export function DraftRatingsProvider({
         setRatings(next)
       },
     }),
-    [createCatalogTracks, criteria, draftId, ratings],
+    [createCatalogTracks, criteria, draftId, linkedRatings, ratings],
   )
 
   return (
@@ -191,15 +222,28 @@ function TrackCriterionField({
   showName?: boolean
   track: ReleaseImportDraftTrack
 }>) {
-  const { ratings, update } = context
+  const { linkedRatings, loadLinkedRatings, ratings, update } = context
   const title = track.title || 'Track'
+  const linkedTrackId = linkedCatalogTrackId(track)
+  useEffect(() => {
+    if (linkedTrackId) {
+      loadLinkedRatings(linkedTrackId)
+    }
+  }, [linkedTrackId, loadLinkedRatings])
+  // A linked row starts from the existing track's rating. Only a rating set
+  // here is written on confirm, so leaving it as is keeps the track's rating.
+  const draftRating = ratings.tracks[track.id]?.[criterion.id]
+  const linkedRating = linkedTrackId
+    ? linkedRatings[linkedTrackId]?.[criterion.id]
+    : undefined
 
   return (
     <RatingField
       compact={compact}
+      isFromLinkedTrack={!draftRating && Boolean(linkedRating)}
       label={`${title} ${criterion.name}`}
       name={showName ? criterion.name : undefined}
-      rating={ratings.tracks[track.id]?.[criterion.id]}
+      rating={draftRating ?? linkedRating}
       onChange={(rating) =>
         update({
           ...ratings,
@@ -296,12 +340,14 @@ export function ImportRatingsRetry({
 
 function RatingField({
   compact = false,
+  isFromLinkedTrack = false,
   label,
   name,
   rating,
   onChange,
 }: Readonly<{
   compact?: boolean
+  isFromLinkedTrack?: boolean
   label: string
   name?: string
   rating?: DraftRatingValue
@@ -318,7 +364,7 @@ function RatingField({
       {name ? (
         <span className="import-rating-name">
           <strong>{name}</strong>
-          <span>{rating ? `${rating.value} / 5` : 'Unrated'}</span>
+          <span>{ratingCaption(rating, isFromLinkedTrack)}</span>
         </span>
       ) : null}
       <RatingMeterInput
@@ -346,7 +392,10 @@ function RatingField({
         <button
           aria-label={`Clear ${label} rating`}
           className="icon-button import-rating-clear"
-          disabled={!rating}
+          disabled={!rating || isFromLinkedTrack}
+          title={
+            isFromLinkedTrack ? 'The linked track keeps this rating' : undefined
+          }
           type="button"
           onClick={() => onChange(null)}
         >
@@ -370,6 +419,19 @@ function criteriaFor(
       (left, right) =>
         left.sortOrder - right.sortOrder || left.name.localeCompare(right.name),
     )
+}
+
+function ratingCaption(
+  rating: DraftRatingValue | undefined,
+  isFromLinkedTrack: boolean,
+) {
+  if (!rating) {
+    return 'Unrated'
+  }
+
+  return isFromLinkedTrack
+    ? `${rating.value} / 5 · linked track`
+    : `${rating.value} / 5`
 }
 
 function ratingsSummary(count: number) {
