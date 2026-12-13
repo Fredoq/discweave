@@ -56,6 +56,7 @@ const {
 const { readBoundedJson } = require('./discover-json.cjs')
 const {
   createUpdateCheck,
+  createUpdatePreferences,
   registerUpdateCheckIpc,
 } = require('./update-check.cjs')
 let discoverOrigin = null
@@ -165,6 +166,10 @@ app.whenReady().then(async () => {
     updateCheck: createUpdateCheck({
       currentVersion: app.getVersion(),
       isPackaged: app.isPackaged,
+      preferences: createUpdatePreferences({
+        fs: fsp,
+        filePath: path.join(app.getPath('userData'), 'update-check.json'),
+      }),
     }),
     isOwnedSender: (sender) =>
       BrowserWindow.getAllWindows().some(

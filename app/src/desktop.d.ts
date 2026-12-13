@@ -200,6 +200,7 @@ declare global {
       discover?: DiscoverBridge
       updates?: {
         check: () => Promise<UpdateCheckResult>
+        dismiss: (version: string) => Promise<void>
       }
       exports: {
         download: (

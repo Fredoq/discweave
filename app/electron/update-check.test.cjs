@@ -1,6 +1,10 @@
 // @vitest-environment node
+const fsp = require('node:fs/promises')
+const os = require('node:os')
+const path = require('node:path')
 const {
   createUpdateCheck,
+  createUpdatePreferences,
   latestReleaseUrl,
   registerUpdateCheckIpc,
 } = require('./update-check.cjs')
@@ -118,12 +122,71 @@ describe('desktop update check', () => {
     ).resolves.toEqual({ status: 'unavailable' })
   })
 
+  it('keeps a dismissed release hidden across launches until a later one ships', async () => {
+    const dir = await fsp.mkdtemp(path.join(os.tmpdir(), 'discweave-update-'))
+    const preferences = () =>
+      createUpdatePreferences({
+        fs: fsp,
+        filePath: path.join(dir, 'update-check.json'),
+      })
+    const respondWith = (tag) =>
+      vi.fn().mockImplementation(async () => releaseResponse({ tag_name: tag }))
+
+    try {
+      await updateCheck(respondWith('v1.25.0'), {
+        preferences: preferences(),
+      }).dismiss('1.25.0')
+
+      await expect(
+        updateCheck(respondWith('v1.25.0'), {
+          preferences: preferences(),
+        }).check(),
+      ).resolves.toEqual({ status: 'dismissed', currentVersion: '1.24.10' })
+      await expect(
+        updateCheck(respondWith('v1.26.0'), {
+          preferences: preferences(),
+        }).check(),
+      ).resolves.toMatchObject({
+        status: 'update-available',
+        latestVersion: '1.26.0',
+      })
+    } finally {
+      await fsp.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('still reports the update when the saved preference cannot be read', async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(releaseResponse({ tag_name: 'v1.25.0' }))
+    const preferences = {
+      read: vi.fn().mockRejectedValue(new Error('unreadable')),
+      write: vi.fn(),
+    }
+
+    await expect(
+      updateCheck(fetchImpl, { preferences }).check(),
+    ).resolves.toMatchObject({ status: 'update-available' })
+  })
+
+  it('rejects a dismissal without a release version', async () => {
+    const preferences = { read: vi.fn(), write: vi.fn() }
+
+    await expect(
+      updateCheck(vi.fn(), { preferences }).dismiss('../etc'),
+    ).rejects.toThrow('A release version is required.')
+    expect(preferences.write).not.toHaveBeenCalled()
+  })
+
   it('answers only windows owned by the app', async () => {
     const handlers = new Map()
     const ownedSender = {}
     registerUpdateCheckIpc({
       ipcMain: { handle: (channel, handler) => handlers.set(channel, handler) },
-      updateCheck: { check: async () => ({ status: 'unavailable' }) },
+      updateCheck: {
+        check: async () => ({ status: 'unavailable' }),
+        dismiss: async () => {},
+      },
       isOwnedSender: (sender) => sender === ownedSender,
     })
     const handler = handlers.get('discweave:updates:check')
@@ -132,6 +195,13 @@ describe('desktop update check', () => {
       status: 'unavailable',
     })
     await expect(handler({ sender: {} })).rejects.toThrow(
+      'Update checks are available only in the application window',
+    )
+    const dismiss = handlers.get('discweave:updates:dismiss')
+    await expect(
+      dismiss({ sender: ownedSender }, '1.25.0'),
+    ).resolves.toBeUndefined()
+    await expect(dismiss({ sender: {} }, '1.25.0')).rejects.toThrow(
       'Update checks are available only in the application window',
     )
   })

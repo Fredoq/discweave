@@ -89,7 +89,7 @@ describe('desktop preload contract', () => {
       'apply',
     ])
     expect(Object.keys(bridge.localFiles)).toEqual(['open'])
-    expect(Object.keys(bridge.updates)).toEqual(['check'])
+    expect(Object.keys(bridge.updates)).toEqual(['check', 'dismiss'])
 
     await expect(bridge.backend.status()).resolves.toEqual({ health: 'ready' })
     await expect(
@@ -165,6 +165,8 @@ describe('desktop preload contract', () => {
     })
     await bridge.updates.check()
     expect(invoke).toHaveBeenCalledWith('discweave:updates:check')
+    await bridge.updates.dismiss('1.25.0')
+    expect(invoke).toHaveBeenCalledWith('discweave:updates:dismiss', '1.25.0')
     expect(invoke).toHaveBeenNthCalledWith(1, 'discweave:backend:status')
     expect(invoke).toHaveBeenNthCalledWith(
       2,

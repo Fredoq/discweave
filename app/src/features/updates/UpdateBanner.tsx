@@ -1,11 +1,29 @@
 import { X } from 'lucide-react'
+import type { AvailableUpdate } from './updateCheckTypes'
 import { useAvailableUpdate } from './useAvailableUpdate'
 import './update-banner.css'
 
 export function UpdateBanner() {
-  const { update, dismiss } = useAvailableUpdate()
-  if (!update) return null
+  const { supported, update, dismiss } = useAvailableUpdate()
+  if (!supported) return null
 
+  return (
+    <>
+      {/* Mounted before the check resolves so screen readers announce it. */}
+      <p className="visually-hidden" role="status">
+        {update
+          ? `DiscWeave ${update.latestVersion} is available. You are using ${update.currentVersion}.`
+          : ''}
+      </p>
+      {update ? <UpdateNotice update={update} onDismiss={dismiss} /> : null}
+    </>
+  )
+}
+
+function UpdateNotice({
+  update,
+  onDismiss,
+}: Readonly<{ update: AvailableUpdate; onDismiss: () => void }>) {
   return (
     <aside className="update-banner" aria-label="App update">
       <p>
@@ -25,7 +43,7 @@ export function UpdateBanner() {
           aria-label={`Dismiss DiscWeave ${update.latestVersion} update`}
           className="update-banner-dismiss"
           type="button"
-          onClick={dismiss}
+          onClick={onDismiss}
         >
           <X size={16} strokeWidth={2.2} aria-hidden="true" />
         </button>

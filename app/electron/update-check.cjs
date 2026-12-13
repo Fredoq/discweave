@@ -42,6 +42,7 @@ function createUpdateCheck({
   isPackaged,
   fetchImpl = globalThis.fetch,
   timeoutMs = requestTimeoutMs,
+  preferences = null,
 }) {
   let pending = null
 
@@ -91,29 +92,77 @@ function createUpdateCheck({
     }
   }
 
+  async function dismissedVersion() {
+    try {
+      return (await preferences?.read())?.dismissedVersion ?? null
+    } catch {
+      return null
+    }
+  }
+
   return {
-    // One check per app launch is enough; later calls reuse the result.
-    check() {
+    // One network check per app launch is enough; later calls reuse it.
+    async check() {
       pending ??= runCheck()
-      return pending
+      const result = await pending
+      if (
+        result.status === 'update-available' &&
+        result.latestVersion === (await dismissedVersion())
+      ) {
+        return { status: 'dismissed', currentVersion: result.currentVersion }
+      }
+      return result
+    },
+    async dismiss(version) {
+      const parsed = parseVersion(version)
+      if (!parsed) throw new Error('A release version is required.')
+      await preferences?.write({ dismissedVersion: formatVersion(parsed) })
+    },
+  }
+}
+
+// Stored under userData because the renderer origin changes every launch
+// (the desktop server binds a random port), so localStorage would not persist.
+function createUpdatePreferences({ fs, filePath }) {
+  return {
+    async read() {
+      try {
+        const value = JSON.parse(await fs.readFile(filePath, 'utf8'))
+        return typeof value?.dismissedVersion === 'string'
+          ? { dismissedVersion: value.dismissedVersion }
+          : {}
+      } catch {
+        return {}
+      }
+    },
+    async write(value) {
+      await fs.writeFile(filePath, JSON.stringify(value), 'utf8')
     },
   }
 }
 
 function registerUpdateCheckIpc({ ipcMain, updateCheck, isOwnedSender }) {
-  ipcMain.handle('discweave:updates:check', async (event) => {
+  function validate(event) {
     if (!isOwnedSender(event.sender)) {
       throw new Error(
         'Update checks are available only in the application window',
       )
     }
+  }
+  ipcMain.handle('discweave:updates:check', async (event) => {
+    validate(event)
     return await updateCheck.check()
+  })
+  ipcMain.handle('discweave:updates:dismiss', async (event, version) => {
+    validate(event)
+    await updateCheck.dismiss(version)
   })
 }
 
 module.exports = {
   compareVersions,
   createUpdateCheck,
+  createUpdatePreferences,
   latestReleaseUrl,
   parseVersion,
   registerUpdateCheckIpc,

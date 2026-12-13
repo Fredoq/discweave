@@ -47,7 +47,9 @@ user downloads the DMG. Nothing is downloaded or installed automatically.
 
 Drafts, prereleases, malformed tags, network failures, and unpackaged
 development builds show no banner. Dismissing hides the banner for that version
-only, per device; a later release shows it again. The web app has no update
+only, per device, in a preference file under the app's userData folder rather
+than browser storage, because the renderer origin changes every launch; a later
+release shows it again. The web app has no update
 check.
 
 ## Local File Edits
