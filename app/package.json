@@ -107,7 +107,10 @@
       "minimatch": "11.0.13"
     },
     "temp": {
-      "rimraf": "4.1.4"
+      "rimraf": "4.4.1"
+    },
+    "rimraf": {
+      "glob": "14.0.9"
     }
   }
 }
