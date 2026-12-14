@@ -87,6 +87,33 @@ public sealed class DiscogsReleaseDetailMappingTests
         Assert.DoesNotContain(result.Value.Credits, credit => credit.Name == "Heading Credit");
     }
 
+    [Fact(DisplayName = "Release detail treats the Discogs none catalog number as no number")]
+    public async Task Release_detail_treats_the_Discogs_none_catalog_number_as_no_number()
+    {
+        RecordingHttpMessageHandler handler = JsonHandler(
+            // lang=json
+            """
+            {
+              "id": 1,
+              "title": "Oil of Every Pearl's Un-Insides",
+              "artists": [ { "name": "Sophie" } ],
+              "labels": [
+                { "id": 1, "name": "Transgressive Records", "catno": "none" },
+                { "id": 2, "name": "Future Classic", "catno": "None" }
+              ],
+              "tracklist": []
+            }
+            """);
+        DiscogsExternalMetadataProvider provider = CreateProvider(handler);
+
+        ExternalMetadataResult<ExternalMetadataReleaseDetail> result =
+            await provider.GetReleaseAsync(new ExternalMetadataLookupQuery("1"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Null(result.Value.CatalogNumber);
+        Assert.All(result.Value.LabelDetails, label => Assert.Null(label.CatalogNumber));
+    }
+
     private static DiscogsExternalMetadataProvider CreateProvider(RecordingHttpMessageHandler handler)
     {
         HttpClient httpClient = new(handler)

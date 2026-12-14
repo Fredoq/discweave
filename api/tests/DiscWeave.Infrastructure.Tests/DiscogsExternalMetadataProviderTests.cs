@@ -202,14 +202,14 @@ public sealed partial class DiscogsExternalMetadataProviderTests
         });
     }
 
-    private static RecordingHttpMessageHandler ReleaseSearchWithDetailHandler()
+    private static RecordingHttpMessageHandler ReleaseSearchWithDetailHandler(string catalogNumber = "FAC 73")
     {
         return new RecordingHttpMessageHandler(request => request.RequestUri?.AbsolutePath == "/database/search"
             ? new HttpResponseMessage(HttpStatusCode.OK)
             {
                 Content = new StringContent(
                     // lang=json
-                    """
+                    $$"""
                         {
                           "pagination": { "items": 1 },
                           "results": [
@@ -220,7 +220,7 @@ public sealed partial class DiscogsExternalMetadataProviderTests
                               "year": 1983,
                               "label": [ "Factory" ],
                               "format": [ "Vinyl", "12\"" ],
-                              "catno": "FAC 73",
+                              "catno": "{{catalogNumber}}",
                               "barcode": [ "5016839200371" ],
                               "uri": "/release/249504-New-Order-Blue-Monday"
                             }

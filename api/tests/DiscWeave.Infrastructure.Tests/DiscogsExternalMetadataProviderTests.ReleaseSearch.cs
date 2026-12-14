@@ -53,4 +53,20 @@ public sealed partial class DiscogsExternalMetadataProviderTests
         Assert.Contains("5016839200371", candidate.Barcodes);
         Assert.Equal(1, candidate.TrackCount);
     }
+
+    [Fact(DisplayName = "Release search treats the Discogs none catalog number as no number")]
+    public async Task Release_search_treats_the_Discogs_none_catalog_number_as_no_number()
+    {
+        RecordingHttpMessageHandler handler = ReleaseSearchWithDetailHandler("none");
+        DiscogsExternalMetadataProvider provider = CreateProvider(handler);
+
+        ExternalMetadataResult<ExternalMetadataSearchResult<ExternalMetadataReleaseCandidate>> result =
+            await provider.SearchReleasesAsync(
+                new ExternalMetadataReleaseSearchQuery(Artist: "New Order", Title: "Blue Monday"),
+                CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        ExternalMetadataReleaseCandidate candidate = Assert.Single(result.Value.Items);
+        Assert.Null(candidate.CatalogNumber);
+    }
 }
