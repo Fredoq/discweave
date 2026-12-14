@@ -15,7 +15,7 @@ public sealed partial class DiscogsExternalMetadataProvider
             result.Year,
             result.Label ?? [],
             result.Format ?? [],
-            EmptyToNull(result.Catno),
+            CatalogNumberOrNull(result.Catno),
             null,
             result.Barcode ?? []);
     }
