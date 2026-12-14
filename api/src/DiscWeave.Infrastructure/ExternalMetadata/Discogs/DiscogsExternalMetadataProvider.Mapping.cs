@@ -45,7 +45,7 @@ public sealed partial class DiscogsExternalMetadataProvider
             GenreCodes(response),
             MapReleaseTracklist(response.Tracklist),
             response.Identifiers?.Select(ToIdentifier).ToArray() ?? [],
-            response.Labels?.Select(label => label.CatalogNumber).FirstOrDefault(value => !string.IsNullOrWhiteSpace(value)),
+            response.Labels?.Select(label => CatalogNumberOrNull(label.CatalogNumber)).FirstOrDefault(value => value is not null),
             response.Labels?.Select(ToReleaseLabel).Where(label => !string.IsNullOrWhiteSpace(label.Name)).ToArray() ?? [],
             ReleaseCredits(response),
             ArtistReferences(response.Artists),
@@ -98,7 +98,7 @@ public sealed partial class DiscogsExternalMetadataProvider
     {
         return new ExternalMetadataReleaseLabel(
             label.Name?.Trim() ?? string.Empty,
-            EmptyToNull(label.CatalogNumber),
+            CatalogNumberOrNull(label.CatalogNumber),
             label.Id is > 0 ? label.Id.Value.ToString(CultureInfo.InvariantCulture) : null);
     }
 
@@ -277,6 +277,13 @@ public sealed partial class DiscogsExternalMetadataProvider
             releaseYear is >= 1 and <= 9999
                 ? ExternalMetadataPartialDate.ForYear(releaseYear)
                 : null;
+    }
+
+    // Discogs stores "none" as the catalog number of releases that carry no number.
+    private static string? CatalogNumberOrNull(string? value)
+    {
+        string? catalogNumber = EmptyToNull(value);
+        return string.Equals(catalogNumber, "none", StringComparison.OrdinalIgnoreCase) ? null : catalogNumber;
     }
 
     private static string? EmptyToNull(string? value)
