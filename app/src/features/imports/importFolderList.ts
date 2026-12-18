@@ -120,7 +120,11 @@ export function folderNameParts(path: string | null) {
     return { name: 'External metadata import', parent: '', shortParent: '' }
   }
 
-  const trimmed = path.replace(/\/+$/, '')
+  let end = path.length
+  while (end > 1 && path[end - 1] === '/') {
+    end -= 1
+  }
+  const trimmed = path.slice(0, end)
   const index = trimmed.lastIndexOf('/')
   if (index <= 0) {
     return { name: trimmed || path, parent: '', shortParent: '' }
