@@ -331,12 +331,6 @@
     text-transform: uppercase;
   }
 
-  .imports-session-table td:first-child,
-  .imports-session-table td:not(:first-child) {
-    width: 100%;
-    text-align: left;
-  }
-
   .row-title strong {
     font-size: 15px;
   }

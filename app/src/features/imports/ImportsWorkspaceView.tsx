@@ -6,19 +6,14 @@ import type {
 } from '../catalog/catalogApi'
 import { ImportConfirmationDialog } from './ImportConfirmationDialog'
 import { DraftEditor } from './ImportDraftEditor'
-import {
-  DraftDiskChangesPanel,
-  WatchedFoldersPanel,
-} from './ImportFolderWatchPanels'
+import { draftMatchesStatusFilter } from './importDraftStatusFilter'
+import { DraftDiskChangesPanel } from './ImportFolderWatchPanels'
+import { ImportFoldersPanel } from './ImportFoldersPanel'
 import { LocalEditFailureNotice } from './ImportLocalEditsSection'
 import { LooseAttachmentPanel } from './ImportLooseAttachmentPanel'
 import { LooseFilesPanel } from './ImportLooseFilesPanel'
 import { LooseFileReviewPanel } from './LooseFileReviewPanel'
-import {
-  DraftsTable,
-  ScanReportPanel,
-  SessionsTable,
-} from './ImportReviewPanels'
+import { DraftsTable, ScanReportPanel } from './ImportReviewPanels'
 import { ImportRelationSuggestionsPanel } from './ImportRelationSuggestionsPanel'
 import { ImportRelationSuggestionsSummary } from './ImportRelationSuggestionsSummary'
 import { ImportReleaseTrashDialog } from './ImportReleaseTrashDialog'
@@ -154,44 +149,28 @@ function ImportsMainColumn({
     <div className="catalog-main">
       <ImportsToolbar controller={controller} />
 
-      {isDesktop ? (
-        <WatchedFoldersPanel
-          pendingAction={pendingAction}
-          watch={folderWatch.watch}
-          onApply={(sourceRoot, releaseId) => {
-            void folderWatch.applyCatalogChanges(sourceRoot, releaseId)
-          }}
-          onCheckNow={(sourceRoot) => {
-            void folderWatch.checkNow(sourceRoot)
-          }}
-          onDismiss={(sourceRoot, key) => {
-            void folderWatch.dismissChanges(sourceRoot, key)
-          }}
-          onOpenImport={(sessionId) => {
-            void actions.openSession(sessionId)
-          }}
-          onRemoveFolder={(sourceRoot) => {
-            void folderWatch.removeFolder(sourceRoot)
-          }}
-        />
-      ) : null}
-
-      <SessionsTable
+      <ImportFoldersPanel
         includeArchived={includeArchivedSessions}
         isDesktop={isDesktop}
         pendingAction={pendingAction}
-        selectedSessionId={selectedSession?.id ?? ''}
+        selectedSession={selectedSession}
         sessions={sessions}
         sessionFilter={sessionFilter}
         watch={folderWatch.watch}
+        onApply={(sourceRoot, releaseId) => {
+          void folderWatch.applyCatalogChanges(sourceRoot, releaseId)
+        }}
         onArchive={(session) => {
           void actions.archiveSession(session)
         }}
-        onWatchSession={(session) => {
-          void folderWatch.addFolder(session)
+        onCheckNow={(sourceRoot) => {
+          void folderWatch.checkNow(sourceRoot)
         }}
         onDelete={(session) => {
           void actions.deleteSession(session)
+        }}
+        onDismiss={(sourceRoot, key) => {
+          void folderWatch.dismissChanges(sourceRoot, key)
         }}
         onFilterChange={actions.setSessionFilter}
         onIncludeArchivedChange={actions.setIncludeArchivedSessions}
@@ -200,6 +179,12 @@ function ImportsMainColumn({
         }}
         onSelect={(sessionId) => {
           void actions.openSession(sessionId)
+        }}
+        onStopWatching={(sourceRoot) => {
+          void folderWatch.removeFolder(sourceRoot)
+        }}
+        onWatchSession={(session) => {
+          void folderWatch.addFolder(session)
         }}
       />
 
@@ -420,6 +405,9 @@ function ImportsDetailColumn({
   const coverKey = `${selectedSession?.id}:${draft?.id}`
   const coverPending = coverPendingKey === coverKey
   const hasSelectedSessionDrafts = (selectedSession?.drafts?.length ?? 0) > 0
+  const selectedSessionHasDraftsToReview = (selectedSession?.drafts ?? []).some(
+    (item) => draftMatchesStatusFilter(item, 'toDo'),
+  )
   const selectedSessionHasLooseFiles = selectedSessionLooseCandidates.length > 0
 
   if (shouldShowLooseReview && selectedSession) {
@@ -538,6 +526,7 @@ function ImportsDetailColumn({
       <div className="detail-header">
         <ImportsEmptyDetail
           hasSelectedSessionDrafts={hasSelectedSessionDrafts}
+          hasDraftsToReview={selectedSessionHasDraftsToReview}
           selectedSessionHasLooseFiles={selectedSessionHasLooseFiles}
           sessionSelected={Boolean(selectedSession)}
         />
@@ -547,10 +536,12 @@ function ImportsDetailColumn({
 }
 
 function ImportsEmptyDetail({
+  hasDraftsToReview,
   hasSelectedSessionDrafts,
   selectedSessionHasLooseFiles,
   sessionSelected,
 }: Readonly<{
+  hasDraftsToReview: boolean
   hasSelectedSessionDrafts: boolean
   selectedSessionHasLooseFiles: boolean
   sessionSelected: boolean
@@ -560,6 +551,27 @@ function ImportsEmptyDetail({
       <>
         <h2>Import review</h2>
         <p>Select a scan session.</p>
+      </>
+    )
+  }
+
+  if (!hasSelectedSessionDrafts && !selectedSessionHasLooseFiles) {
+    return (
+      <>
+        <h2>Nothing to review</h2>
+        <p>This scan has no release drafts or loose files.</p>
+      </>
+    )
+  }
+
+  if (hasSelectedSessionDrafts && !hasDraftsToReview) {
+    return (
+      <>
+        <h2>All releases reviewed</h2>
+        <p>
+          Every release in this scan is confirmed or skipped. Change the status
+          filter to open one again.
+        </p>
       </>
     )
   }

@@ -20,6 +20,16 @@ one is created, and when that import is archived or deleted the next check
 moves the folder to another open import or a new empty one. Archiving an import
 therefore never stops a watch.
 
+## Where watched folders appear
+
+The Imports page lists import sessions and watched folders together as import
+folders, so a watched folder appears once, joined to its import. A watched
+folder whose import is not listed still gets its own row. Folders with releases
+or loose files to review, new drafts, disk changes, or a failed check stay on
+top; folders with nothing left to do are folded into one "Nothing to review"
+group. Selecting a folder opens the first release still to review, and opens no
+release when every release is confirmed or skipped.
+
 ## When a folder is checked
 
 A watched folder is checked when the app starts, when the user asks for a check,
@@ -58,7 +68,7 @@ A missing file whose size and modification time match exactly one unknown file
 is a rename or move; other differences are reported as modified, new, or
 missing files. Nothing is applied automatically.
 
-- **Release already in the catalog:** the watched folder lists the release
+- **Release already in the catalog:** the selected folder lists the release
   with its differences. Applying them points the linked local files at their renamed,
   moved, or modified versions and refreshes their size, timestamp, and content
   hash. Catalog titles, credits, and other reviewed metadata are not rewritten

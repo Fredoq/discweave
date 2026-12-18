@@ -193,7 +193,7 @@ describe('App imports and exports', () => {
     h.render(<h.App />)
 
     expect(
-      await h.screen.findByText('/Users/example/Music'),
+      await h.screen.findByRole('button', { name: '/Users/example/Music' }),
     ).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/imports?limit=100&offset=0', {
       credentials: 'include',

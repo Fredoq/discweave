@@ -30,12 +30,22 @@ describe('App import file actions', () => {
     }
   }
 
-  async function openImportDraft() {
+  async function openImportDraft(draftStatus: 'toDo' | 'confirmed' = 'toDo') {
     const user = h.userEvent.setup()
     h.render(<h.App />)
     await user.click(
       await h.screen.findByRole('button', { name: '/Users/example/Music' }),
     )
+    if (draftStatus === 'confirmed') {
+      await h.screen.findByRole('heading', { name: 'All releases reviewed' })
+      await user.selectOptions(
+        h.screen.getByLabelText('Draft status'),
+        'confirmed',
+      )
+      await user.click(
+        h.screen.getByRole('button', { name: /Imported Release/ }),
+      )
+    }
     await h.screen.findByLabelText('Track year')
     return user
   }
@@ -272,7 +282,7 @@ describe('App import file actions', () => {
     await withDesktopImports(
       { planReleaseTrash, trashRelease: vi.fn() },
       async () => {
-        await openImportDraft()
+        await openImportDraft('confirmed')
 
         expect(
           h.screen.getByRole('button', { name: /^move to trash$/i }),

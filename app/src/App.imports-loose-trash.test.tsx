@@ -139,7 +139,7 @@ async function withDesktopImports(
 async function openSession() {
   const user = h.userEvent.setup()
   h.render(<h.App />)
-  await user.click(await h.screen.findByText(sourceRoot))
+  await user.click(await h.screen.findByRole('button', { name: sourceRoot }))
   await h.screen.findByRole('heading', { name: 'Loose file review' })
   return user
 }

@@ -33,26 +33,6 @@
   overflow: visible;
 }
 
-.imports-session-table td:first-child {
-  width: 52%;
-}
-
-.imports-session-table td:not(:first-child) {
-  width: 8%;
-  color: var(--color-text);
-  text-align: center;
-}
-
-.imports-session-table .row-title strong {
-  display: block;
-  overflow-wrap: anywhere;
-  line-height: 1.25;
-}
-
-.imports-session-table .row-title .badge {
-  margin-top: 6px;
-}
-
 .imports-session-filters {
   display: flex;
   flex-wrap: wrap;

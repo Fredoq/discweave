@@ -141,7 +141,9 @@ describe('App import scan diagnostics', () => {
     h.render(<h.App />)
 
     await user.click(
-      await h.screen.findByText(diagnosticSessionListItem.sourceRoot),
+      await h.screen.findByRole('button', {
+        name: diagnosticSessionListItem.sourceRoot,
+      }),
     )
 
     expect(await h.screen.findByText('Scan report')).toBeInTheDocument()
@@ -168,7 +170,9 @@ describe('App import scan diagnostics', () => {
     h.render(<h.App />)
 
     await user.click(
-      await h.screen.findByText(diagnosticSessionListItem.sourceRoot),
+      await h.screen.findByRole('button', {
+        name: diagnosticSessionListItem.sourceRoot,
+      }),
     )
 
     expect(await h.screen.findByText('Release issues')).toBeInTheDocument()
@@ -191,7 +195,9 @@ describe('App import scan diagnostics', () => {
     h.render(<h.App />)
 
     await user.click(
-      await h.screen.findByText(diagnosticSessionListItem.sourceRoot),
+      await h.screen.findByRole('button', {
+        name: diagnosticSessionListItem.sourceRoot,
+      }),
     )
 
     expect(
