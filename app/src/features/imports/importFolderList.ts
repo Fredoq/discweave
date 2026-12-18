@@ -30,22 +30,30 @@ export function importFolderEntries(
   includeWatchOnly: boolean,
 ): ImportFolderEntry[] {
   const folders = Object.values(watch)
-  const claimed = new Set<string>()
-  const entries: ImportFolderEntry[] = sessions.map((session) => {
-    const watched =
-      folders.find((folder) => folder.sessionId === session.id) ??
-      (session.sourceRoot ? watch[session.sourceRoot] : undefined) ??
-      null
-    if (watched) {
-      claimed.add(watched.sourceRoot)
+  const watchBySession = new Map<string, WatchedFolderState>()
+  for (const folder of folders) {
+    // A folder can have several retained scans; only its receiving import,
+    // or else the first listed import of the same path, carries the watch.
+    const target =
+      sessions.find((session) => session.id === folder.sessionId) ??
+      sessions.find(
+        (session) =>
+          session.sourceRoot === folder.sourceRoot &&
+          !watchBySession.has(session.id),
+      )
+    if (target) {
+      watchBySession.set(target.id, folder)
     }
-    return {
-      key: session.id,
-      session,
-      watched,
-      path: session.sourceRoot,
-    }
-  })
+  }
+  const claimed = new Set(
+    [...watchBySession.values()].map((folder) => folder.sourceRoot),
+  )
+  const entries: ImportFolderEntry[] = sessions.map((session) => ({
+    key: session.id,
+    session,
+    watched: watchBySession.get(session.id) ?? null,
+    path: session.sourceRoot,
+  }))
 
   if (!includeWatchOnly) {
     return entries
@@ -79,9 +87,11 @@ export function entryHasWorkToReview(entry: ImportFolderEntry) {
     return false
   }
 
+  // A session completes when its last draft is decided, even while loose
+  // files remain, so loose files keep a folder on top on their own.
   return (
-    session.status === 'readyForReview' &&
-    (session.draftCount > 0 || session.looseFileCandidateCount > 0)
+    session.looseFileCandidateCount > 0 ||
+    (session.status === 'readyForReview' && session.draftCount > 0)
   )
 }
 

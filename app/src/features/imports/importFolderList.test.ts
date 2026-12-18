@@ -51,6 +51,34 @@ describe('import folder list', () => {
     expect(entries[0].watched?.sourceRoot).toBe('/music/2022')
   })
 
+  it('attaches a watch to one import when a folder has several scans', () => {
+    const entries = importFolderEntries(
+      [session('old', '/music/2022'), session('new', '/music/2022')],
+      { '/music/2022': watched('/music/2022', { sessionId: 'new' }) },
+      true,
+    )
+
+    expect(entries.map((entry) => Boolean(entry.watched))).toEqual([
+      false,
+      true,
+    ])
+  })
+
+  it('keeps a completed import with loose files on top', () => {
+    const entries = importFolderEntries(
+      [
+        session('a', '/music/2022', {
+          status: 'completed',
+          looseFileCandidateCount: 2,
+        }),
+      ],
+      {},
+      true,
+    )
+
+    expect(groupImportFolders(entries, '').active).toHaveLength(1)
+  })
+
   it('adds watched folders without a listed import only when unfiltered', () => {
     const watch = { '/music/new': watched('/music/new') }
 
