@@ -13,6 +13,7 @@ import {
   type DraftStatusFilter,
 } from './importDraftStatusFilter'
 import type { FolderWatchState, WatchedFolderState } from './folderWatchStore'
+import { SessionMetrics } from './ImportSessionMetrics'
 import {
   diagnosticSeverityCounts,
   entryHasWorkToReview,
@@ -56,6 +57,7 @@ type ImportFolderMenuProps = ImportFolderActions &
   Readonly<{
     isDesktop?: boolean
     pendingAction?: string | null
+    watch?: FolderWatchState
   }>
 
 type ImportFoldersPanelProps = ImportFolderActions &
@@ -286,6 +288,7 @@ function FolderActions({
   entry,
   isDesktop = false,
   pendingAction = null,
+  watch = {},
   onArchive,
   onCheckNow,
   onDelete,
@@ -302,7 +305,8 @@ function FolderActions({
     onWatchSession &&
     session?.sourceKind === 'localFiles' &&
     !session.archivedAt &&
-    !watched
+    !watched &&
+    !watch[session.sourceRoot]
   const run = (action: () => void) => () => {
     action()
     onDone()
@@ -562,39 +566,4 @@ function CatalogReleaseChanges({
         />
       </details>
     ))
-}
-
-function SessionMetrics({
-  errors,
-  session,
-  warnings,
-}: Readonly<{
-  errors: number
-  session: ReleaseImportSession
-  warnings: number
-}>) {
-  const loose = session.looseFileCandidateCount ?? 0
-  return (
-    <dl className="imports-session-metrics">
-      <SessionMetric label="drafts" value={session.draftCount} />
-      <SessionMetric label="tracks" value={session.trackCount} />
-      <SessionMetric label="loose" tone="amber" value={loose} />
-      <SessionMetric label="ignored" value={session.ignoredFileCount} />
-      <SessionMetric label="warnings" tone="amber" value={warnings} />
-      <SessionMetric label="errors" tone="red" value={errors} />
-    </dl>
-  )
-}
-
-function SessionMetric({
-  label,
-  tone,
-  value,
-}: Readonly<{ label: string; tone?: 'amber' | 'red'; value: number }>) {
-  return (
-    <div className={tone && value > 0 ? `is-${tone}` : undefined}>
-      <dt>{label}</dt>
-      <dd>{value}</dd>
-    </div>
-  )
 }

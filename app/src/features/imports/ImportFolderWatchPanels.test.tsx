@@ -123,6 +123,23 @@ describe('import folder watch panels', () => {
     expect(handlers.onStopWatching).toHaveBeenCalledWith(root)
   })
 
+  it('does not offer Watch on another scan of a watched path', async () => {
+    const user = userEvent.setup()
+    renderFolders(watchedFolder({ sessionId: 'session-2' }), [
+      session(),
+      session({ id: 'session-2' }),
+    ])
+
+    const menus = screen.getAllByRole('button', { name: 'Actions for /music' })
+    for (const menu of menus) {
+      await user.click(menu)
+      expect(
+        screen.queryByRole('button', { name: 'Watch folder' }),
+      ).not.toBeInTheDocument()
+      await user.click(menu)
+    }
+  })
+
   it('folds folders with nothing to review', async () => {
     const user = userEvent.setup()
     const handlers = renderFolders(

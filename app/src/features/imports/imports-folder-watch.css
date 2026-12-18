@@ -216,6 +216,7 @@
 
 .imports-folder-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   min-height: 24px;
@@ -223,7 +224,7 @@
 
 .imports-folder-name {
   display: flex;
-  flex: 1;
+  flex: 1 1 180px;
   align-items: baseline;
   gap: 8px;
   min-width: 0;
@@ -254,7 +255,11 @@
 
 .imports-folder-badges {
   display: flex;
-  flex: none;
+  flex: 0 1 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  min-width: 0;
+  margin-left: auto;
   align-items: center;
   gap: 6px;
 }
