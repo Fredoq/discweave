@@ -54,3 +54,21 @@ export function emptyDraftFilterMessage(filter: DraftStatusFilter) {
       return 'No release drafts in this session.'
   }
 }
+
+/**
+ * The draft to open when a session is selected: the requested draft when it
+ * exists, otherwise the first draft still to review. A session with nothing
+ * left to review opens without a draft, so a finished release does not linger
+ * in the editor.
+ */
+export function initialSessionDraft(
+  drafts: ReleaseImportDraft[] | null | undefined,
+  requestedDraftId = '',
+): ReleaseImportDraft | null {
+  const items = drafts ?? []
+  return (
+    items.find((item) => requestedDraftId && item.id === requestedDraftId) ??
+    items.find((item) => draftMatchesStatusFilter(item, 'toDo')) ??
+    null
+  )
+}

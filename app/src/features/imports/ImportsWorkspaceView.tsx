@@ -6,6 +6,7 @@ import type {
 } from '../catalog/catalogApi'
 import { ImportConfirmationDialog } from './ImportConfirmationDialog'
 import { DraftEditor } from './ImportDraftEditor'
+import { draftMatchesStatusFilter } from './importDraftStatusFilter'
 import {
   DraftDiskChangesPanel,
   WatchedFoldersPanel,
@@ -420,6 +421,9 @@ function ImportsDetailColumn({
   const coverKey = `${selectedSession?.id}:${draft?.id}`
   const coverPending = coverPendingKey === coverKey
   const hasSelectedSessionDrafts = (selectedSession?.drafts?.length ?? 0) > 0
+  const selectedSessionHasDraftsToReview = (selectedSession?.drafts ?? []).some(
+    (item) => draftMatchesStatusFilter(item, 'toDo'),
+  )
   const selectedSessionHasLooseFiles = selectedSessionLooseCandidates.length > 0
 
   if (shouldShowLooseReview && selectedSession) {
@@ -538,6 +542,7 @@ function ImportsDetailColumn({
       <div className="detail-header">
         <ImportsEmptyDetail
           hasSelectedSessionDrafts={hasSelectedSessionDrafts}
+          hasDraftsToReview={selectedSessionHasDraftsToReview}
           selectedSessionHasLooseFiles={selectedSessionHasLooseFiles}
           sessionSelected={Boolean(selectedSession)}
         />
@@ -547,10 +552,12 @@ function ImportsDetailColumn({
 }
 
 function ImportsEmptyDetail({
+  hasDraftsToReview,
   hasSelectedSessionDrafts,
   selectedSessionHasLooseFiles,
   sessionSelected,
 }: Readonly<{
+  hasDraftsToReview: boolean
   hasSelectedSessionDrafts: boolean
   selectedSessionHasLooseFiles: boolean
   sessionSelected: boolean
@@ -560,6 +567,27 @@ function ImportsEmptyDetail({
       <>
         <h2>Import review</h2>
         <p>Select a scan session.</p>
+      </>
+    )
+  }
+
+  if (!hasSelectedSessionDrafts && !selectedSessionHasLooseFiles) {
+    return (
+      <>
+        <h2>Nothing to review</h2>
+        <p>This scan has no release drafts or loose files.</p>
+      </>
+    )
+  }
+
+  if (hasSelectedSessionDrafts && !hasDraftsToReview) {
+    return (
+      <>
+        <h2>All releases reviewed</h2>
+        <p>
+          Every release in this scan is confirmed or skipped. Change the status
+          filter to open one again.
+        </p>
       </>
     )
   }

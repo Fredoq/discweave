@@ -27,6 +27,7 @@ import {
   isDiscWeaveDesktop,
   skipServerImportRequests,
 } from './importHelpers'
+import { initialSessionDraft } from './importDraftStatusFilter'
 import {
   enrichRelationSuggestionTitles,
   pendingRelationSuggestionId,
@@ -236,7 +237,7 @@ export function useImportsWorkspaceController({
     successStatus: string,
   ) {
     const session = await createDesktopFolderScan(scan)
-    const firstDraft = session.drafts?.[0] ?? null
+    const firstDraft = initialSessionDraft(session.drafts)
     setSelectedSession(session)
     setSelectedDraftId(firstDraft?.id ?? '')
     setDraft(firstDraft ? cloneDraft(firstDraft) : null)
@@ -334,10 +335,7 @@ export function useImportsWorkspaceController({
           return
         }
 
-        const firstDraft =
-          session.drafts?.find((item) => item.id === requestedDraftId) ??
-          session.drafts?.[0] ??
-          null
+        const firstDraft = initialSessionDraft(session.drafts, requestedDraftId)
         setSelectedSession(session)
         setSelectedDraftId(firstDraft?.id ?? '')
         setDraft(firstDraft ? cloneDraft(firstDraft) : null)
