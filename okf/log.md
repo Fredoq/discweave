@@ -1,5 +1,12 @@
 # OKF Maintenance Log
 
+## 2026-12-18
+
+- Imports lists import sessions and watched folders as one folder list, folds
+  folders with nothing to review, and no longer opens a finished release when a
+  folder is selected. See
+  [Watched Import Folders](workflows/watched-import-folders.md).
+
 ## 2026-12-13
 
 - Import rows linked to an existing track start from that track's saved

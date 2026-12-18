@@ -171,7 +171,11 @@ describe('App import loose file review', () => {
 
     h.render(<h.App />)
 
-    await user.click(await h.screen.findByText(looseSessionListItem.sourceRoot))
+    await user.click(
+      await h.screen.findByRole('button', {
+        name: looseSessionListItem.sourceRoot,
+      }),
+    )
 
     expect(
       await h.screen.findByRole('heading', { name: 'Loose file review' }),
@@ -196,7 +200,11 @@ describe('App import loose file review', () => {
 
     h.render(<h.App />)
 
-    await user.click(await h.screen.findByText(looseSessionListItem.sourceRoot))
+    await user.click(
+      await h.screen.findByRole('button', {
+        name: looseSessionListItem.sourceRoot,
+      }),
+    )
     await user.click(
       await h.screen.findByRole('button', { name: /select all pending/i }),
     )
@@ -236,7 +244,11 @@ describe('App import loose file review', () => {
 
     h.render(<h.App />)
 
-    await user.click(await h.screen.findByText(mixedSessionListItem.sourceRoot))
+    await user.click(
+      await h.screen.findByRole('button', {
+        name: mixedSessionListItem.sourceRoot,
+      }),
+    )
 
     expect(
       await h.screen.findByRole('heading', { name: 'Existing Album' }),

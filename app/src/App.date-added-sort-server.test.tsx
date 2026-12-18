@@ -4,7 +4,7 @@ import { expect, it } from 'vitest'
 import * as h from './test/appTestHarness'
 import { ServerCatalogWorkspace } from './features/catalog/ServerCatalogWorkspace'
 import { ReviewWorkbenchWorkspace } from './features/reviewWorkbench/ReviewWorkbenchWorkspace'
-import { SessionsTable } from './features/imports/ImportReviewPanels'
+import { ImportFoldersPanel } from './features/imports/ImportFoldersPanel'
 import { TracksWorkspace } from './features/tracks/TracksWorkspace'
 import type {
   ReleaseImportSession,
@@ -101,16 +101,20 @@ it('sorts import sessions by the recorded creation date', async () => {
     },
   ]
   h.render(
-    <SessionsTable
+    <ImportFoldersPanel
       sessions={sessions}
-      selectedSessionId="old"
+      selectedSession={null}
       sessionFilter="all"
       includeArchived={false}
+      onApply={() => {}}
       onArchive={() => {}}
+      onCheckNow={() => {}}
       onDelete={() => {}}
+      onDismiss={() => {}}
       onFilterChange={() => {}}
       onIncludeArchivedChange={() => {}}
       onSelect={() => {}}
+      onStopWatching={() => {}}
     />,
   )
   const user = h.userEvent.setup()
@@ -118,12 +122,16 @@ it('sorts import sessions by the recorded creation date', async () => {
     h.screen.getByRole('combobox', { name: 'Sort by' }),
     'addedNewest',
   )
-  expect(h.screen.getAllByRole('row')[0]).toHaveTextContent('/Newer scan')
+  expect(
+    h.screen.getAllByRole('button', { name: / scan$/ })[0],
+  ).toHaveAccessibleName('/Newer scan')
   await user.selectOptions(
     h.screen.getByRole('combobox', { name: 'Sort by' }),
     'addedOldest',
   )
-  expect(h.screen.getAllByRole('row')[0]).toHaveTextContent('/Older scan')
+  expect(
+    h.screen.getAllByRole('button', { name: / scan$/ })[0],
+  ).toHaveAccessibleName('/Older scan')
 })
 
 it('sorts track stack roots by the original track creation time', async () => {

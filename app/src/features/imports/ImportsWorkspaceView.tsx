@@ -7,19 +7,13 @@ import type {
 import { ImportConfirmationDialog } from './ImportConfirmationDialog'
 import { DraftEditor } from './ImportDraftEditor'
 import { draftMatchesStatusFilter } from './importDraftStatusFilter'
-import {
-  DraftDiskChangesPanel,
-  WatchedFoldersPanel,
-} from './ImportFolderWatchPanels'
+import { DraftDiskChangesPanel } from './ImportFolderWatchPanels'
+import { ImportFoldersPanel } from './ImportFoldersPanel'
 import { LocalEditFailureNotice } from './ImportLocalEditsSection'
 import { LooseAttachmentPanel } from './ImportLooseAttachmentPanel'
 import { LooseFilesPanel } from './ImportLooseFilesPanel'
 import { LooseFileReviewPanel } from './LooseFileReviewPanel'
-import {
-  DraftsTable,
-  ScanReportPanel,
-  SessionsTable,
-} from './ImportReviewPanels'
+import { DraftsTable, ScanReportPanel } from './ImportReviewPanels'
 import { ImportRelationSuggestionsPanel } from './ImportRelationSuggestionsPanel'
 import { ImportRelationSuggestionsSummary } from './ImportRelationSuggestionsSummary'
 import { ImportReleaseTrashDialog } from './ImportReleaseTrashDialog'
@@ -155,44 +149,28 @@ function ImportsMainColumn({
     <div className="catalog-main">
       <ImportsToolbar controller={controller} />
 
-      {isDesktop ? (
-        <WatchedFoldersPanel
-          pendingAction={pendingAction}
-          watch={folderWatch.watch}
-          onApply={(sourceRoot, releaseId) => {
-            void folderWatch.applyCatalogChanges(sourceRoot, releaseId)
-          }}
-          onCheckNow={(sourceRoot) => {
-            void folderWatch.checkNow(sourceRoot)
-          }}
-          onDismiss={(sourceRoot, key) => {
-            void folderWatch.dismissChanges(sourceRoot, key)
-          }}
-          onOpenImport={(sessionId) => {
-            void actions.openSession(sessionId)
-          }}
-          onRemoveFolder={(sourceRoot) => {
-            void folderWatch.removeFolder(sourceRoot)
-          }}
-        />
-      ) : null}
-
-      <SessionsTable
+      <ImportFoldersPanel
         includeArchived={includeArchivedSessions}
         isDesktop={isDesktop}
         pendingAction={pendingAction}
-        selectedSessionId={selectedSession?.id ?? ''}
+        selectedSession={selectedSession}
         sessions={sessions}
         sessionFilter={sessionFilter}
         watch={folderWatch.watch}
+        onApply={(sourceRoot, releaseId) => {
+          void folderWatch.applyCatalogChanges(sourceRoot, releaseId)
+        }}
         onArchive={(session) => {
           void actions.archiveSession(session)
         }}
-        onWatchSession={(session) => {
-          void folderWatch.addFolder(session)
+        onCheckNow={(sourceRoot) => {
+          void folderWatch.checkNow(sourceRoot)
         }}
         onDelete={(session) => {
           void actions.deleteSession(session)
+        }}
+        onDismiss={(sourceRoot, key) => {
+          void folderWatch.dismissChanges(sourceRoot, key)
         }}
         onFilterChange={actions.setSessionFilter}
         onIncludeArchivedChange={actions.setIncludeArchivedSessions}
@@ -201,6 +179,12 @@ function ImportsMainColumn({
         }}
         onSelect={(sessionId) => {
           void actions.openSession(sessionId)
+        }}
+        onStopWatching={(sourceRoot) => {
+          void folderWatch.removeFolder(sourceRoot)
+        }}
+        onWatchSession={(session) => {
+          void folderWatch.addFolder(session)
         }}
       />
 

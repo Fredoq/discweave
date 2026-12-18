@@ -318,7 +318,9 @@ describe('App partial Discogs mapping', () => {
     h.vi.stubGlobal('fetch', fetchMock)
     const user = h.userEvent.setup()
     h.render(<h.App />)
-    await user.click(await h.screen.findByRole('button', { name: /\/Music/i }))
+    await user.click(
+      await h.screen.findByRole('button', { name: /^\/.*Music/i }),
+    )
     const lookup = await h.screen.findByRole('region', {
       name: /discogs release lookup/i,
     })

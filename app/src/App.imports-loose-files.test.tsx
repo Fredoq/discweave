@@ -290,7 +290,11 @@ describe('App import loose files view', () => {
 
     h.render(<h.App />)
 
-    await user.click(await h.screen.findByText(looseSessionListItem.sourceRoot))
+    await user.click(
+      await h.screen.findByRole('button', {
+        name: looseSessionListItem.sourceRoot,
+      }),
+    )
 
     expect(await h.screen.findByText('Loose files')).toBeInTheDocument()
     expect(h.screen.getByText('4 staged files')).toBeInTheDocument()
@@ -327,7 +331,11 @@ describe('App import loose files view', () => {
 
     h.render(<h.App />)
 
-    await user.click(await h.screen.findByText(looseSessionListItem.sourceRoot))
+    await user.click(
+      await h.screen.findByRole('button', {
+        name: looseSessionListItem.sourceRoot,
+      }),
+    )
     const createButton = await h.screen.findByRole('button', {
       name: /create release draft/i,
     })
@@ -387,7 +395,11 @@ describe('App import loose files view', () => {
 
     h.render(<h.App />)
 
-    await user.click(await h.screen.findByText(looseSessionListItem.sourceRoot))
+    await user.click(
+      await h.screen.findByRole('button', {
+        name: looseSessionListItem.sourceRoot,
+      }),
+    )
     await user.click(
       h.screen.getByRole('checkbox', { name: /select 01 root track\.flac/i }),
     )
@@ -482,7 +494,11 @@ describe('App import loose files view', () => {
 
     h.render(<h.App />)
 
-    await user.click(await h.screen.findByText(looseSessionListItem.sourceRoot))
+    await user.click(
+      await h.screen.findByRole('button', {
+        name: looseSessionListItem.sourceRoot,
+      }),
+    )
     await user.click(
       h.screen.getByRole('checkbox', { name: /select 01 root track\.flac/i }),
     )
@@ -540,7 +556,11 @@ describe('App import loose files view', () => {
 
     h.render(<h.App />)
 
-    await user.click(await h.screen.findByText(looseSessionListItem.sourceRoot))
+    await user.click(
+      await h.screen.findByRole('button', {
+        name: looseSessionListItem.sourceRoot,
+      }),
+    )
 
     expect(await h.screen.findByText('Loose files')).toBeInTheDocument()
     expect(
@@ -559,7 +579,11 @@ describe('App import loose files view', () => {
 
     h.render(<h.App />)
 
-    await user.click(await h.screen.findByText(looseSessionListItem.sourceRoot))
+    await user.click(
+      await h.screen.findByRole('button', {
+        name: looseSessionListItem.sourceRoot,
+      }),
+    )
 
     const filters = h.within(h.screen.getByLabelText('Loose file filters'))
 

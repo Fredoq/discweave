@@ -1,11 +1,12 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
+import type { ReleaseImportSession } from '../catalog/catalogApi'
 import {
   DraftDiskChangesPanel,
   DraftWatchBadges,
-  WatchedFoldersPanel,
 } from './ImportFolderWatchPanels'
+import { ImportFoldersPanel } from './ImportFoldersPanel'
 import type { DraftDiskChanges } from './folderWatchDiff'
 import type { WatchedFolderState } from './folderWatchStore'
 
@@ -49,17 +50,30 @@ function watchedFolder(
   }
 }
 
-function renderFolders(folder: WatchedFolderState | null) {
+function renderFolders(
+  folder: WatchedFolderState | null,
+  sessions: ReleaseImportSession[] = [],
+  selectedSession: ReleaseImportSession | null = null,
+) {
   const handlers = {
     onApply: vi.fn(),
+    onArchive: vi.fn(),
     onCheckNow: vi.fn(),
+    onDelete: vi.fn(),
     onDismiss: vi.fn(),
-    onOpenImport: vi.fn(),
-    onRemoveFolder: vi.fn(),
+    onFilterChange: vi.fn(),
+    onIncludeArchivedChange: vi.fn(),
+    onSelect: vi.fn(),
+    onStopWatching: vi.fn(),
   }
   render(
-    <WatchedFoldersPanel
+    <ImportFoldersPanel
+      includeArchived={false}
+      isDesktop
       pendingAction={null}
+      selectedSession={selectedSession}
+      sessionFilter="all"
+      sessions={sessions}
       watch={folder ? { [root]: folder } : {}}
       {...handlers}
     />,
@@ -67,31 +81,79 @@ function renderFolders(folder: WatchedFolderState | null) {
   return handlers
 }
 
+function session(
+  overrides: Partial<ReleaseImportSession> = {},
+): ReleaseImportSession {
+  return {
+    id: 'session-1',
+    sourceKind: 'localFiles',
+    sourceRoot: root,
+    scanMode: 'full',
+    status: 'readyForReview',
+    draftCount: 2,
+    trackCount: 10,
+    ignoredFileCount: 0,
+    looseFileCandidateCount: 0,
+    createdAt: '2026-01-01T00:00:00Z',
+    updatedAt: '2026-01-01T00:00:00Z',
+    diagnostics: [],
+    diagnosticSummaries: [],
+    ...overrides,
+  } as ReleaseImportSession
+}
+
 describe('import folder watch panels', () => {
-  it('stays hidden while no folder is watched', () => {
-    renderFolders(null)
-
-    expect(screen.queryByText('Watched folders')).not.toBeInTheDocument()
-  })
-
-  it('shows a watched folder with its counters and folder actions', async () => {
+  it('shows a watched folder once, merged into its import row', async () => {
     const user = userEvent.setup()
-    const handlers = renderFolders(watchedFolder())
+    const imported = session()
+    const handlers = renderFolders(watchedFolder(), [imported], imported)
 
-    expect(screen.getByText(root)).toBeInTheDocument()
+    expect(screen.getAllByRole('button', { name: root })).toHaveLength(1)
     expect(screen.getByText('1 new')).toBeInTheDocument()
     expect(screen.getByText('2 changed')).toBeInTheDocument()
+    const menu = screen.getByRole('button', { name: 'Actions for /music' })
+    await user.click(menu)
+    expect(
+      screen.queryByRole('button', { name: 'Watch folder' }),
+    ).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Check now' }))
-    await user.click(screen.getByRole('button', { name: 'Open import' }))
+    await user.click(menu)
     await user.click(screen.getByRole('button', { name: 'Stop watching' }))
     expect(handlers.onCheckNow).toHaveBeenCalledWith(root)
-    expect(handlers.onOpenImport).toHaveBeenCalledWith('session-1')
-    expect(handlers.onRemoveFolder).toHaveBeenCalledWith(root)
+    expect(handlers.onStopWatching).toHaveBeenCalledWith(root)
+  })
+
+  it('folds folders with nothing to review', async () => {
+    const user = userEvent.setup()
+    const handlers = renderFolders(
+      watchedFolder({ newDraftIds: [], changes: [] }),
+      [session({ draftCount: 0 })],
+    )
+
+    const settled = screen.getByText('Nothing to review').closest('details')
+    expect(settled).not.toBeNull()
+    expect(settled).toHaveTextContent('1 folder')
+    await user.click(screen.getByRole('button', { name: root }))
+    expect(handlers.onSelect).toHaveBeenCalledWith('session-1')
+  })
+
+  it('keeps a watched folder without an import in the list', async () => {
+    const user = userEvent.setup()
+    const handlers = renderFolders(watchedFolder({ sessionId: null }))
+
+    expect(screen.getByText(/no import yet/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Actions for /music' }))
+    expect(
+      screen.queryByRole('button', { name: 'Archive' }),
+    ).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Stop watching' }))
+    expect(handlers.onStopWatching).toHaveBeenCalledWith(root)
   })
 
   it('lists catalog release changes and applies or dismisses them only on request', async () => {
     const user = userEvent.setup()
-    const handlers = renderFolders(watchedFolder())
+    const imported = session()
+    const handlers = renderFolders(watchedFolder(), [imported], imported)
 
     await user.click(screen.getByText('Album A'))
     expect(screen.getByText('A/01.flac → A/01 New.flac')).toBeInTheDocument()
@@ -110,7 +172,7 @@ describe('import folder watch panels', () => {
     )
 
     expect(
-      screen.getByText('Check failed: Folder is offline'),
+      screen.getByText(/Check failed: Folder is offline/),
     ).toBeInTheDocument()
   })
 
