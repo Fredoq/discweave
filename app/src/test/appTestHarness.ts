@@ -555,3 +555,21 @@ export async function selectVisibleOption(
 ) {
   await user.selectOptions(select, within(select).getByRole('option', { name }))
 }
+
+/** Selects an import folder row by its full path. */
+export async function openImportFolder(
+  user: ReturnType<typeof userEvent.setup>,
+  path: string,
+) {
+  await user.click(await screen.findByRole('button', { name: path }))
+}
+
+/** Opens the actions menu of an import folder row by its folder name. */
+export async function openImportFolderActions(
+  user: ReturnType<typeof userEvent.setup>,
+  name: string,
+) {
+  await user.click(
+    await screen.findByRole('button', { name: `Actions for ${name}` }),
+  )
+}

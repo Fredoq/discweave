@@ -395,11 +395,7 @@ describe('App desktop imports', () => {
       const user = h.userEvent.setup()
       h.render(<h.App />)
 
-      await user.click(
-        await h.screen.findByRole('button', {
-          name: 'Actions for Music',
-        }),
-      )
+      await h.openImportFolderActions(user, 'Music')
       await user.click(
         await h.screen.findByRole('button', { name: /rescan full/i }),
       )
@@ -457,11 +453,7 @@ describe('App desktop imports', () => {
       const user = h.userEvent.setup()
       h.render(<h.App />)
 
-      await user.click(
-        await h.screen.findByRole('button', {
-          name: 'Actions for Music',
-        }),
-      )
+      await h.openImportFolderActions(user, 'Music')
       await user.click(
         await h.screen.findByRole('button', { name: /rescan names only/i }),
       )
@@ -553,11 +545,7 @@ describe('App desktop imports', () => {
       const user = h.userEvent.setup()
       h.render(<h.App />)
 
-      await user.click(
-        await h.screen.findByRole('button', {
-          name: 'Actions for Archive Me',
-        }),
-      )
+      await h.openImportFolderActions(user, 'Archive Me')
       await user.click(await h.screen.findByRole('button', { name: 'Archive' }))
       expect(await h.screen.findByText('Session archived')).toBeInTheDocument()
       expect(fetchMock.mock.calls[1]).toMatchObject([
@@ -565,11 +553,7 @@ describe('App desktop imports', () => {
         expect.objectContaining({ method: 'POST' }),
       ])
 
-      await user.click(
-        await h.screen.findByRole('button', {
-          name: 'Actions for Delete Me',
-        }),
-      )
+      await h.openImportFolderActions(user, 'Delete Me')
       await user.click(
         await h.screen.findByRole('button', { name: /delete abandoned/i }),
       )
