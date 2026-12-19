@@ -1,5 +1,5 @@
 import { Search } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   CatalogApiError,
   getDiscogsRelease,
@@ -9,6 +9,13 @@ import {
   type ExternalMetadataReleaseDetailDto,
 } from '../catalog/catalogApi'
 import { DiscogsCandidateReview } from './DiscogsCandidateReview'
+import { DiscogsCandidateSortSelect } from './DiscogsCandidateSortSelect'
+import {
+  defaultDiscogsReleaseCandidateSort,
+  discogsCandidateReleaseDateLabel,
+  sortDiscogsReleaseCandidates,
+  type DiscogsReleaseCandidateSort,
+} from './discogsReleaseCandidateSort'
 import type {
   DiscogsCurrentTrackForMapping,
   DiscogsTrackMappingRow,
@@ -92,6 +99,8 @@ export function DiscogsReleaseLookupPanel({
   const [candidates, setCandidates] = useState<
     ExternalMetadataReleaseCandidateDto[]
   >([])
+  const [candidateSort, setCandidateSort] =
+    useState<DiscogsReleaseCandidateSort>(defaultDiscogsReleaseCandidateSort)
   const [selectedDetail, setSelectedDetail] =
     useState<ExternalMetadataReleaseDetailDto | null>(null)
   const [applyGroups, setApplyGroups] = useState<DiscogsApplyGroups>(() =>
@@ -215,6 +224,10 @@ export function DiscogsReleaseLookupPanel({
   }
 
   const hasSelectedGroup = Object.values(applyGroups).some(Boolean)
+  const sortedCandidates = useMemo(
+    () => sortDiscogsReleaseCandidates(candidates, candidateSort),
+    [candidates, candidateSort],
+  )
   const selectedExternalId = selectedDetail?.source.externalId ?? ''
   const closedLookupContent = appliedStatus ? (
     <output className="discogs-apply-status">{appliedStatus}</output>
@@ -314,13 +327,23 @@ export function DiscogsReleaseLookupPanel({
             </button>
           </div>
 
-          {status ? (
-            <output className="discogs-lookup-status">{status}</output>
+          {status || candidates.length > 1 ? (
+            <div className="discogs-lookup-status-row">
+              {status ? (
+                <output className="discogs-lookup-status">{status}</output>
+              ) : null}
+              {candidates.length > 1 ? (
+                <DiscogsCandidateSortSelect
+                  value={candidateSort}
+                  onChange={setCandidateSort}
+                />
+              ) : null}
+            </div>
           ) : null}
 
           {candidates.length > 0 ? (
             <div className="discogs-candidate-list">
-              {candidates.map((candidate) => (
+              {sortedCandidates.map((candidate) => (
                 <article
                   className={
                     candidate.source.externalId === selectedExternalId
@@ -334,8 +357,9 @@ export function DiscogsReleaseLookupPanel({
                       <strong>{candidate.title}</strong>
                       <p>
                         {candidate.artists.join(', ') || 'Unknown artist'} ·{' '}
-                        {candidate.year ?? 'Unknown year'} ·{' '}
-                        {trackCountLabel(candidate.trackCount)}
+                        {discogsCandidateReleaseDateLabel(candidate) ??
+                          'Unknown year'}{' '}
+                        · {trackCountLabel(candidate.trackCount)}
                       </p>
                       <p>
                         {[...candidate.formats, candidate.catalogNumber]
