@@ -1,5 +1,12 @@
 # OKF Maintenance Log
 
+## 2026-12-19
+
+- Discogs release lookup sorts candidates by release date, oldest first, with
+  year-only dates after full dates, and offers title, artist, catalog number,
+  and Discogs match orders. See
+  [Import Deduplication](workflows/import-deduplication.md).
+
 ## 2026-12-18
 
 - Imports lists import sessions and watched folders as one folder list, folds

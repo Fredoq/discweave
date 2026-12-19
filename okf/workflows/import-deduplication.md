@@ -131,6 +131,14 @@ and deduplicating. When a track-count filter is supplied, enrich and filter the
 whole bounded union before applying the requested output limit; the reported
 filtered total counts matches in that union, not the entire Discogs catalog.
 
+The release lookup lists the returned candidates by release date, oldest first,
+using the most precise date Discogs gives. Within one year, full dates come
+first in date order, then year-and-month dates, then year-only dates;
+candidates with no date come last. The user can switch the order to newest
+first, title, artist, catalog number, or the Discogs match order. Every order
+is client-side over the returned page and falls back to the Discogs match
+order for ties.
+
 Match imported local-file rows independently of their source order before
 applying a Discogs tracklist. Discogs supplies final track metadata and order,
 while each matched draft row retains its local-file identity and file-specific
