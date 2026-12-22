@@ -1,3 +1,4 @@
+import { TrackTitle } from '../tracks/TrackTitle'
 import { ExternalLink, LoaderCircle } from 'lucide-react'
 import type { RatingCriterion, RatingTargetType } from '../catalog/catalogApi'
 import { openableFilesFromReleaseTracks } from '../localFiles/localFileOpenModel'
@@ -110,7 +111,7 @@ function ReleaseDetailTrackCard({
         }`}
       >
         <a className="detail-link" href={trackHref(track.id)}>
-          {track.title}
+          <TrackTitle title={track.title} hasNoTitle={track.hasNoTitle} />
         </a>
         <p>
           {positionLabel} · {track.artist} · {track.duration}

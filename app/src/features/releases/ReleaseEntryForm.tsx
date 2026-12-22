@@ -1,3 +1,4 @@
+import { isUntitledPlaceholder } from '../tracks/untitledTrack'
 import { useState } from 'react'
 import './releases.css'
 import { ManualEntryPanel } from '../manualEntry/ManualEntryPanel'
@@ -127,6 +128,7 @@ export function ReleaseEntryForm({
     draftTracks,
     duplicateExistingTrackIds,
     handleDraftTrackChange,
+    handleDraftTrackTitleChange,
     handleDraftTrackDurationChange,
     handleTrackArtistChange,
     handleTrackDraftArtistChange,
@@ -416,6 +418,7 @@ export function ReleaseEntryForm({
             disc: track.disc ?? '',
             side: track.side ?? '',
             title: track.title,
+            hasNoTitle: isUntitledPlaceholder(track.title),
             durationParts: track.durationSeconds
               ? durationSecondsToParts(track.durationSeconds)
               : {
@@ -545,6 +548,7 @@ export function ReleaseEntryForm({
         draftTrackMetaSummary={draftTrackMetaSummary}
         draftTracks={draftTracks}
         handleDraftTrackChange={handleDraftTrackChange}
+        handleDraftTrackTitleChange={handleDraftTrackTitleChange}
         handleDraftTrackDurationChange={handleDraftTrackDurationChange}
         handleTrackArtistChange={handleTrackArtistChange}
         handleTrackDraftArtistChange={handleTrackDraftArtistChange}

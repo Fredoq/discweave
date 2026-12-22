@@ -1,0 +1,170 @@
+.import-track-target {
+  min-width: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.import-track-target-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.import-track-target-heading > span {
+  color: var(--color-soft);
+  font-size: 10px;
+  font-weight: 780;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.import-track-target-heading > small {
+  color: var(--color-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.import-track-target-options {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.import-track-target-option {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  border-top: 1px solid var(--color-border);
+  cursor: pointer;
+  padding: 10px 12px;
+}
+
+.import-track-target-option:first-child {
+  border-top: 0;
+}
+
+.import-track-target-option:hover,
+.import-track-target-option:has(input:checked) {
+  background: var(--color-selected);
+}
+
+.import-track-target-option:has(input:focus-visible) {
+  outline: 3px solid rgba(81, 111, 82, 0.18);
+  outline-offset: -3px;
+}
+
+.import-track-target-option:has(input:disabled) {
+  background: var(--color-surface);
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.import-track-target-option > input {
+  width: 15px;
+  height: 15px;
+  margin: 2px 0 0;
+  accent-color: #2f6f43;
+}
+
+.import-track-target-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  color: var(--color-text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.import-track-target-copy strong {
+  color: var(--color-heading);
+  font-size: 13px;
+  font-weight: 740;
+}
+
+.import-track-target-copy small {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.import-track-match-badge {
+  display: inline-block;
+  margin-inline-start: 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 0 6px;
+}
+
+.import-track-match-badge.is-exact {
+  border-color: #b9cfbf;
+  background: var(--color-selected);
+  color: #2f6f43;
+}
+
+.import-track-target-search {
+  position: relative;
+  border-top: 1px solid var(--color-border);
+  padding: 10px 12px;
+}
+
+.import-track-target-search svg {
+  position: absolute;
+  inset-block-start: 20px;
+  inset-inline-start: 22px;
+  color: var(--color-soft);
+}
+
+.import-track-target-search input {
+  width: 100%;
+  height: 34px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-heading);
+  font: inherit;
+  font-size: 13px;
+  padding: 0 9px 0 32px;
+}
+
+.import-track-target-message {
+  display: block;
+  color: var(--color-muted);
+  font-size: 12px;
+  padding: 0 12px 10px;
+}
+
+.imports-tracklist-master .release-tracklist-master-row {
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+
+/* The row also holds the rating and play controls, so its text wraps. */
+.imports-tracklist-master .release-tracklist-master-copy strong {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.imports-tracklist-master .imports-track-master-status {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 8px;
+  min-width: 0;
+  white-space: normal;
+}
+
+.imports-tracklist-master .imports-track-master-status > strong {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.imports-tracklist-master .imports-track-master-status > strong.is-strong {
+  color: #2f6f43;
+}

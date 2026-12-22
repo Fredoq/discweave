@@ -47,6 +47,11 @@ public sealed class ReleaseTrack
 
     public IOptionalValue<string> TitleOverride { get; private set; }
 
+    /// <summary>
+    /// Marks a release-only row without a real title. Linked rows use the marker of their track.
+    /// </summary>
+    public bool HasNoTitle { get; private set; }
+
     public IReadOnlyList<ReleaseTrackArtistCredit> ArtistCredits => DeserializeArtistCredits(_artistCreditsJson);
 
     public static ReleaseTrack Create(TrackId trackId, TrackPosition position)
@@ -107,7 +112,16 @@ public sealed class ReleaseTrack
         ArgumentNullException.ThrowIfNull(details);
 
         string normalizedTitle = Guard.RequiredText(title, nameof(title), "release_track.title_required");
-        return new ReleaseTrack(id, null, position, details, Optional.From(normalizedTitle));
+        return new ReleaseTrack(id, null, position, details, Optional.From(normalizedTitle))
+        {
+            HasNoTitle = UntitledTrackTitle.IsPlaceholder(normalizedTitle)
+        };
+    }
+
+    public ReleaseTrack MarkNoTitle(bool hasNoTitle)
+    {
+        HasNoTitle = hasNoTitle;
+        return this;
     }
 
     public ReleaseTrack UpdatePlacement(TrackPosition position, IOptionalValue<string> titleOverride)

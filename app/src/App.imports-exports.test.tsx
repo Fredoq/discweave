@@ -243,12 +243,12 @@ describe('App imports and exports', () => {
     )
 
     expect(
-      await h.screen.findByText('Existing track selected: Polynomial-C'),
-    ).toBeInTheDocument()
+      await h.screen.findByRole('radio', { name: /^Polynomial-C/ }),
+    ).toBeChecked()
     expect(
       h.screen.getByText('Duplicate file matched an existing track.'),
     ).toBeInTheDocument()
-    expect(h.screen.getByText('Matched')).toBeInTheDocument()
+    expect(h.screen.getByText('Linked')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/imports/import-session-1', {
       credentials: 'include',
       method: 'GET',
@@ -265,20 +265,15 @@ describe('App imports and exports', () => {
         items: [
           {
             id: 'track-existing',
-            type: 'track',
-            title: 'Track (Original Mix)',
-            identityHint: null,
-            subtitle: 'Aphex Twin',
-            matchedFields: ['title'],
-            snippets: [],
-            facets: {
-              roles: [],
-              media: [],
-              statuses: [],
-              tags: [],
-              collectorSignals: [],
-            },
-            rank: 1,
+            name: 'Track (Original Mix)',
+            hasNoTitle: false,
+            match: 'search',
+            sharedArtists: [],
+            viaAlias: false,
+            artists: ['Aphex Twin'],
+            versionYear: 1992,
+            durationSeconds: 284,
+            release: null,
           },
         ],
         limit: 5,
@@ -294,27 +289,31 @@ describe('App imports and exports', () => {
       await h.screen.findByRole('button', { name: /\/Users\/example\/Music/i }),
     )
     await user.click(
-      await h.screen.findByRole('textbox', { name: 'Find existing track' }),
-    )
-    await user.paste('Track')
-    await user.click(
-      await h.screen.findByRole('button', {
-        name: 'Track (Original Mix) Aphex Twin',
+      await h.screen.findByRole('textbox', {
+        name: 'Find another track in the collection',
       }),
     )
+    await user.paste('Track')
+    const match = await h.screen.findByRole('radio', {
+      name: 'Track (Original Mix), Aphex Twin · 1992 · 4:44, Not on any release',
+    })
+    await user.click(match)
 
     expect(
-      h.screen.getByText('Existing track selected: Track (Original Mix)'),
-    ).toBeInTheDocument()
+      h.screen.getByRole('radio', { name: /^Track \(Original Mix\)/ }),
+    ).toBeChecked()
     expect(
       h.screen.getByDisplayValue('Track (Original Mix)'),
     ).toBeInTheDocument()
-    expect(h.screen.getByRole('combobox', { name: 'Track mode' })).toHaveValue(
-      'link',
+    expect(fetchMock.mock.calls.at(-1)?.[0]).toBe(
+      '/api/imports/track-candidates?query=Track',
     )
+
+    await user.click(h.screen.getByRole('radio', { name: /^New track/ }))
     expect(
-      h.searchRequestUrls(fetchMock).at(-1)?.searchParams.get('entityType'),
-    ).toBe('track')
+      h.screen.queryByDisplayValue('Track (Original Mix)'),
+    ).not.toBeInTheDocument()
+    expect(h.screen.getByDisplayValue('Track')).toBeInTheDocument()
   })
 
   it('returns to sign in when import sessions expire the session', async () => {

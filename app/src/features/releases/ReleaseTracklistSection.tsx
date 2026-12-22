@@ -1,3 +1,5 @@
+import { TrackTitle } from '../tracks/TrackTitle'
+import type { TrackTitleValue } from '../tracks/untitledTrack'
 import type { RefObject } from 'react'
 import { textOrFallback } from '../manualEntry/manualEntryUtils'
 import type { ArtistRecord } from '../artists/artistsData'
@@ -19,9 +21,10 @@ type ReleaseTracklistSectionProps = {
   creditRoleOptions: string[]
   draftTrackMetaSummary: (track: DraftTrackRow) => string
   draftTracks: DraftTrackRow[]
+  handleDraftTrackTitleChange: (trackId: string, value: TrackTitleValue) => void
   handleDraftTrackChange: (
     trackId: string,
-    field: 'title' | 'existingTrackQuery' | 'disc' | 'side' | 'versionYear',
+    field: 'existingTrackQuery' | 'disc' | 'side' | 'versionYear',
     value: string,
   ) => void
   handleDraftTrackDurationChange: (
@@ -65,6 +68,7 @@ export function ReleaseTracklistSection({
   draftTrackMetaSummary,
   draftTracks,
   handleDraftTrackChange,
+  handleDraftTrackTitleChange,
   handleDraftTrackDurationChange,
   handleTrackArtistChange,
   handleTrackDraftArtistChange,
@@ -133,6 +137,7 @@ export function ReleaseTracklistSection({
               clearExistingTrack={clearExistingTrack}
               creditRoleOptions={creditRoleOptions}
               handleDraftTrackChange={handleDraftTrackChange}
+              handleDraftTrackTitleChange={handleDraftTrackTitleChange}
               handleDraftTrackDurationChange={handleDraftTrackDurationChange}
               handleTrackArtistChange={handleTrackArtistChange}
               handleTrackDraftArtistChange={handleTrackDraftArtistChange}
@@ -208,7 +213,12 @@ function DraftTrackMasterList({
                 {rowNumber}
               </span>
               <span className="release-tracklist-master-copy">
-                <strong>{trackTitle}</strong>
+                <strong>
+                  <TrackTitle
+                    title={trackTitle}
+                    hasNoTitle={track.hasNoTitle}
+                  />
+                </strong>
                 <span>{trackMeta || 'No details recorded'}</span>
               </span>
               <span className="release-tracklist-master-action">Edit</span>

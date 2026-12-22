@@ -10,7 +10,9 @@ public sealed partial class ReleaseImportDraftTrack
             Id,
             ReleaseImportSourceKind.ExternalMetadata,
             null);
-        _ = candidate.ApplyEditableFields(fields);
+        _ = candidate.ApplyEditableFields(fields.HasNoTitle is null && fields.Title.Trim() == Title
+            ? fields with { HasNoTitle = HasNoTitle }
+            : fields);
         return !HasSameEditableValues(candidate);
     }
 
@@ -21,6 +23,7 @@ public sealed partial class ReleaseImportDraftTrack
             Disc == other.Disc &&
             Side == other.Side &&
             Title == other.Title &&
+            HasNoTitle == other.HasNoTitle &&
             VersionYear == other.VersionYear &&
             HasExplicitVersionYear == other.HasExplicitVersionYear &&
             InheritReleaseArtistCredits == other.InheritReleaseArtistCredits &&

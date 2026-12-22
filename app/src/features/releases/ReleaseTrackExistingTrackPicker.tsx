@@ -1,3 +1,4 @@
+import { TrackTitle } from '../tracks/TrackTitle'
 import type { TrackRecord } from '../tracks/tracksData'
 
 export function ReleaseTrackExistingTrackPicker({
@@ -17,7 +18,12 @@ export function ReleaseTrackExistingTrackPicker({
     return (
       <div className="existing-track-summary">
         <span className="badge badge-tag">Linked to existing track</span>
-        <strong>{selectedExistingTrack.title}</strong>
+        <strong>
+          <TrackTitle
+            title={selectedExistingTrack.title}
+            hasNoTitle={selectedExistingTrack.hasNoTitle}
+          />
+        </strong>
         <span>
           {trackCreditsSummary(selectedExistingTrack.credits) ||
             selectedExistingTrack.artist}{' '}
@@ -47,7 +53,9 @@ export function ReleaseTrackExistingTrackPicker({
             aria-label={`Use existing track ${track.title}`}
             onClick={() => selectExistingTrack(selectedDraftTrackId, track)}
           >
-            <strong>{track.title}</strong>
+            <strong>
+              <TrackTitle title={track.title} hasNoTitle={track.hasNoTitle} />
+            </strong>
             <span>
               {track.artist} · {track.release.title}
             </span>

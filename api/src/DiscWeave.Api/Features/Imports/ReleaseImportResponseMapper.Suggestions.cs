@@ -42,11 +42,6 @@ internal static partial class ReleaseImportResponseMapper
                 .DistinctBy(suggestion => suggestion.Id)];
         }
 
-        public IReadOnlyList<EntitySuggestionResponse> ForTracks(string title)
-        {
-            return [.. Match(_tracks, title, track => track.Id.Value, track => track.Title).Take(5)];
-        }
-
         private static IEnumerable<EntitySuggestionResponse> Match<T>(
             IEnumerable<T> entities,
             string value,

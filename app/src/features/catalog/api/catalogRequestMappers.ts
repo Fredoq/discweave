@@ -75,6 +75,7 @@ export function toReleaseTracklistRequest(
     return {
       trackId: track.id,
       title: track.title,
+      hasNoTitle: track.hasNoTitle,
       position,
       disc,
       side,
@@ -99,6 +100,7 @@ export function toReleaseTracklistRequest(
 
   return {
     title: track.title,
+    hasNoTitle: track.hasNoTitle,
     position,
     disc,
     side,
@@ -124,6 +126,7 @@ export function toReleaseTracklistSubmissionRequest(
     trackMode: track.trackMode,
     trackId: track.trackId,
     title: track.title,
+    hasNoTitle: track.hasNoTitle,
     position: parseTrackPosition(track.position, index + 1),
     disc: textOrNull(track.disc),
     side: textOrNull(track.side),

@@ -50,6 +50,7 @@ internal static partial class ReleaseImportResponseMapper
         ReleaseImportSourceKind draftSourceKind,
         ReleaseImportDraftTrack track,
         SuggestionLookup suggestions,
+        TrackMatchLookup trackMatches,
         FileMoveHintLookup moveHints)
     {
         EnsureSourceKindsAgree(draftSourceKind, track.SourceKind, "release import draft and track");
@@ -74,7 +75,7 @@ internal static partial class ReleaseImportResponseMapper
             [.. EffectiveTrackArtistCredits(track).Select(ToArtistCreditResponse)],
             track.InheritReleaseArtistCredits,
             suggestions.ForArtists([.. EffectiveTrackArtistCredits(track).Select(credit => credit.Name)]),
-            suggestions.ForTracks(track.Title),
+            trackMatches.ForTrack(track),
             TrackModeCode(track.TrackMode),
             track.IsSkipped,
             track.SelectedTrackId?.Value,
@@ -83,7 +84,8 @@ internal static partial class ReleaseImportResponseMapper
             localFile is null ? null : moveHints.ForPath(localFile.FilePath),
             ReleaseImportProviderReferenceMapper.ToResponses(track.ExternalSources),
             track.IsOriginal,
-            track.SourceKind == ReleaseImportSourceKind.LocalFiles && track.HasExplicitVersionYear);
+            track.SourceKind == ReleaseImportSourceKind.LocalFiles && track.HasExplicitVersionYear,
+            track.HasNoTitle);
     }
 
     private static ReleaseImportLocalFileResponse ToLocalFileResponse(ReleaseImportLocalFileDescriptor localFile)

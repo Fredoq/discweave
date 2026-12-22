@@ -1,3 +1,4 @@
+using DiscWeave.Api.Features.Tracks;
 using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.Collection;
 using DiscWeave.Domain.SharedKernel.Errors;
@@ -98,11 +99,12 @@ public static partial class ReleasesEndpointRouteBuilderExtensions
             replacementContext.CollectionId,
             replacementContext.CancellationToken);
 
-        return ReleaseTrack.CreateReleaseOnly(
-                ReleaseTrackId.New(),
-                position,
-                RequiredTrackTitle(trackRequest),
-                TrackDetailsFromRequest(trackRequest))
+        var releaseTrack = ReleaseTrack.CreateReleaseOnly(
+            ReleaseTrackId.New(),
+            position,
+            RequiredTrackTitle(trackRequest),
+            TrackDetailsFromRequest(trackRequest));
+        return TrackTitleMarker.Apply(releaseTrack, trackRequest.HasNoTitle)
             .WithArtistCredits(ToReleaseTrackArtistCredits(releaseTrackCredits));
     }
 

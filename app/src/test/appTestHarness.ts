@@ -209,7 +209,12 @@ export function importSessionDetailWithDuplicateTrack() {
               {
                 id: 'track-existing',
                 name: 'Polynomial-C',
-                match: 'content hash',
+                hasNoTitle: false,
+                match: 'linked',
+                sharedArtists: [],
+                viaAlias: false,
+                artists: ['Aphex Twin'],
+                release: null,
               },
             ],
             isSkipped: false,

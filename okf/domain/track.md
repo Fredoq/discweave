@@ -3,7 +3,7 @@ type: Domain Entity
 title: Track
 description: A musical work or recording entry as it appears within release media and tracklists.
 tags: [domain, entity, track]
-timestamp: 2026-10-04T00:00:00Z
+timestamp: 2026-12-22T00:00:00Z
 ---
 
 # Track
@@ -37,6 +37,22 @@ and credits where available.
   Other relations until custom stack grouping is modeled explicitly.
 - Release-only tracklist rows are not Tracks and should not appear in the Tracks
   workspace.
+
+## Tracks Without a Title
+
+- A Track or release-only row can carry a "No title" marker. It is separate from
+  the title text, which always keeps what was written, such as
+  `Untitled (Siriusmo Remix)`.
+- The marker is set automatically for text that is only `Untitled` or
+  `[untitled]`, optionally followed by bracketed version text. `Untitled 1` and
+  `Untitled Love` are real titles. The user can set or remove the marker.
+- The version of an untitled Track is the trailing bracketed part of its title
+  text; it is not stored separately.
+- The interface shows a muted "Untitled" followed by the version. Searching for
+  "untitled" finds every marked Track.
+- File names, tags, playlists, and file plans use only the title text, so
+  setting or removing the marker never changes a file. JSON exports carry the
+  marker next to the unchanged title.
 
 ## Contextual Relationship Editing
 

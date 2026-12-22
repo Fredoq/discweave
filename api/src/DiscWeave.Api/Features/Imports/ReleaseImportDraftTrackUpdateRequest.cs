@@ -17,4 +17,5 @@ public sealed record ReleaseImportDraftTrackUpdateRequest(
     bool IsSkipped,
     IReadOnlyList<ReleaseImportProviderReferenceRequest>? ExternalSources = null,
     bool IsOriginal = false,
-    bool HasExplicitVersionYear = false);
+    bool HasExplicitVersionYear = false,
+    bool? HasNoTitle = null);

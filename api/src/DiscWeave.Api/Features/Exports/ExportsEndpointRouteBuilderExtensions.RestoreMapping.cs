@@ -2,6 +2,7 @@ using System.Globalization;
 using DiscWeave.Api.Features.OwnedItems;
 using DiscWeave.Api.Features.Playlists;
 using DiscWeave.Api.Features.Releases;
+using DiscWeave.Api.Features.Tracks;
 using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.Collection;
 using DiscWeave.Domain.Credits;
@@ -73,11 +74,13 @@ public static partial class ExportsEndpointRouteBuilderExtensions
         ReleaseTrackId releaseTrackId = track.ReleaseTrackId.HasValue ? new ReleaseTrackId(track.ReleaseTrackId.Value) : ReleaseTrackId.New();
         var position = TrackPosition.FromNumber(track.Position, track.Disc ?? string.Empty, track.Side ?? string.Empty);
         return track.IsReleaseOnly || track.TrackId is null
-            ? ReleaseTrack.CreateReleaseOnly(
-                    releaseTrackId,
-                    position,
-                    track.Title,
-                    TrackDetailsFromDuration(track.DurationSeconds))
+            ? TrackTitleMarker.Apply(
+                    ReleaseTrack.CreateReleaseOnly(
+                        releaseTrackId,
+                        position,
+                        track.Title,
+                        TrackDetailsFromDuration(track.DurationSeconds)),
+                    track.HasNoTitle)
                 .WithArtistCredits(ToReleaseTrackArtistCredits(track.ArtistCredits))
             : ReleaseTrack.Create(
                 releaseTrackId,

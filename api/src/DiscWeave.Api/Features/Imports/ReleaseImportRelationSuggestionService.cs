@@ -41,15 +41,15 @@ internal static class ReleaseImportRelationSuggestionService
             return;
         }
 
-        ReleaseImportDraftId[] draftIds = await context.ReleaseImportDrafts.AsNoTracking()
+        ReleaseImportDraft[] drafts = await context.ReleaseImportDrafts.AsNoTracking()
             .Where(draft => draft.CollectionId == collectionId && draft.SessionId == sessionId)
-            .Select(draft => draft.Id)
             .ToArrayAsync(cancellationToken);
-        if (draftIds.Length == 0)
+        if (drafts.Length == 0)
         {
             return;
         }
 
+        ReleaseImportDraftId[] draftIds = [.. drafts.Select(draft => draft.Id)];
         ReleaseImportDraftTrack[] draftTracks = await context.ReleaseImportDraftTracks.AsNoTracking()
             .Where(track => track.CollectionId == collectionId && draftIds.Contains(track.DraftId))
             .ToArrayAsync(cancellationToken);
@@ -62,18 +62,14 @@ internal static class ReleaseImportRelationSuggestionService
         Track[] existingTracks = await context.Tracks.AsNoTracking()
             .Where(track => track.CollectionId == collectionId)
             .ToArrayAsync(cancellationToken);
-        var draftTracksByNormalizedTitle = candidateDraftTracks
-            .GroupBy(track => RelationSuggestionAnalyzer.NormalizeTitle(track.Title), StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
-        var draftTracksByConservativeTitle = candidateDraftTracks
-            .GroupBy(track => RelationSuggestionAnalyzer.NormalizeTitleConservative(track.Title), StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
-        var existingTracksByNormalizedTitle = existingTracks
-            .GroupBy(track => RelationSuggestionAnalyzer.NormalizeTitle(track.Title), StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
-        var existingTracksByConservativeTitle = existingTracks
-            .GroupBy(track => RelationSuggestionAnalyzer.NormalizeTitleConservative(track.Title), StringComparer.Ordinal)
-            .ToDictionary(group => group.Key, group => group.ToArray(), StringComparer.Ordinal);
+        ImportRelationTargetLookup targets = await ImportRelationTargetLookup.LoadAsync(
+            context,
+            collectionId,
+            drafts,
+            candidateDraftTracks,
+            existingTracks,
+            await ImportMainArtistLookup.LoadAsync(context, collectionId, cancellationToken),
+            cancellationToken);
 
         HashSet<ExistingSuggestionKey> existingSuggestionKeys = [.. (await context.ReleaseImportRelationSuggestions.AsNoTracking()
             .Where(suggestion => suggestion.CollectionId == collectionId && suggestion.SessionId == sessionId)
@@ -86,10 +82,7 @@ internal static class ReleaseImportRelationSuggestionService
             CollectionId = collectionId,
             SessionId = sessionId,
             Rules = rules,
-            DraftTracksByNormalizedTitle = draftTracksByNormalizedTitle,
-            DraftTracksByConservativeTitle = draftTracksByConservativeTitle,
-            ExistingTracksByNormalizedTitle = existingTracksByNormalizedTitle,
-            ExistingTracksByConservativeTitle = existingTracksByConservativeTitle,
+            Targets = targets,
             ExistingSuggestionKeys = existingSuggestionKeys
         };
 
@@ -125,17 +118,8 @@ internal static class ReleaseImportRelationSuggestionService
             return null;
         }
 
-        string normalizedBaseTitle = RelationSuggestionAnalyzer.NormalizeTitle(titleToken.BaseTitle);
-        string conservativeBaseTitle = RelationSuggestionAnalyzer.NormalizeTitleConservative(titleToken.BaseTitle);
-        RelationSuggestionTarget[] targets = FindTargets(
-            sourceTrack,
-            normalizedBaseTitle,
-            conservativeBaseTitle,
-            generationContext.DraftTracksByNormalizedTitle,
-            generationContext.DraftTracksByConservativeTitle,
-            generationContext.ExistingTracksByNormalizedTitle,
-            generationContext.ExistingTracksByConservativeTitle);
-        if (targets.Length == 0)
+        ImportRelationTargets targets = generationContext.Targets.Find(sourceTrack, titleToken.BaseTitle);
+        if (targets.IsEmpty)
         {
             return null;
         }
@@ -147,33 +131,28 @@ internal static class ReleaseImportRelationSuggestionService
         }
 
         var existingKey = new ExistingSuggestionKey(payload.Source.TrackId, RelationSuggestionAnalyzer.NormalizeTitle(titleToken.Token));
-        if (!generationContext.ExistingSuggestionKeys.Add(existingKey))
-        {
-            return null;
-        }
-
-        ReleaseImportDraftId suggestionDraftId = ResolveSuggestionDraftId(sourceTrack, payload.Source, targets);
-
-        return ReleaseImportRelationSuggestion.Create(
-            generationContext.CollectionId,
-            generationContext.SessionId,
-            suggestionDraftId,
-            ReleaseImportRelationSuggestionId.New(),
-            titleToken.Token,
-            rule.Confidence,
-            payload);
+        return generationContext.ExistingSuggestionKeys.Add(existingKey)
+            ? ReleaseImportRelationSuggestion.Create(
+                generationContext.CollectionId,
+                generationContext.SessionId,
+                sourceTrack.DraftId,
+                ReleaseImportRelationSuggestionId.New(),
+                titleToken.Token,
+                rule.Confidence,
+                payload)
+            : null;
     }
 
     private static ReleaseImportRelationSuggestionPayload? CreatePayload(
         TrackRelationParserRule rule,
         ReleaseImportDraftTrack sourceTrack,
-        IReadOnlyList<RelationSuggestionTarget> targets)
+        ImportRelationTargets targets)
     {
         return rule.Direction switch
         {
             TrackRelationParserRuleDirection.VariantToBase => new ReleaseImportRelationSuggestionPayload(
                 ReleaseImportRelationSuggestionEndpoint.ForDraftTrack(sourceTrack.Id),
-                targets.Count == 1 ? targets[0].Endpoint : null,
+                targets.Preselected(sourceTrack.HasNoTitle),
                 rule.RelationTypeCode),
             TrackRelationParserRuleDirection.BaseToVariant => CreateBaseToVariantPayload(rule, sourceTrack, targets),
             _ => null
@@ -183,79 +162,14 @@ internal static class ReleaseImportRelationSuggestionService
     private static ReleaseImportRelationSuggestionPayload? CreateBaseToVariantPayload(
         TrackRelationParserRule rule,
         ReleaseImportDraftTrack sourceTrack,
-        IReadOnlyList<RelationSuggestionTarget> targets)
+        ImportRelationTargets targets)
     {
-        RelationSuggestionTarget[] draftTargets =
-        [
-            .. targets.Where(target => target.Endpoint.Kind == ReleaseImportRelationSuggestionEndpointKind.DraftTrack)
-        ];
-        return draftTargets.Length == 1
+        return targets.DraftTracks.Count == 1
             ? new ReleaseImportRelationSuggestionPayload(
-                draftTargets[0].Endpoint,
+                ReleaseImportRelationSuggestionEndpoint.ForDraftTrack(targets.DraftTracks[0].Id),
                 ReleaseImportRelationSuggestionEndpoint.ForDraftTrack(sourceTrack.Id),
                 rule.RelationTypeCode)
             : null;
-    }
-
-    private static ReleaseImportDraftId ResolveSuggestionDraftId(
-        ReleaseImportDraftTrack sourceTrack,
-        ReleaseImportRelationSuggestionEndpoint sourceEndpoint,
-        IReadOnlyList<RelationSuggestionTarget> targets)
-    {
-        return sourceEndpoint.TrackId == sourceTrack.Id.Value
-            ? sourceTrack.DraftId
-            : targets.Single(target => target.Endpoint == sourceEndpoint).DraftId
-            ?? throw new InvalidOperationException("Draft source relation suggestion target must include a draft id");
-    }
-
-    private static RelationSuggestionTarget[] FindTargets(
-        ReleaseImportDraftTrack sourceTrack,
-        string normalizedBaseTitle,
-        string conservativeBaseTitle,
-        IReadOnlyDictionary<string, ReleaseImportDraftTrack[]> draftTracksByNormalizedTitle,
-        IReadOnlyDictionary<string, ReleaseImportDraftTrack[]> draftTracksByConservativeTitle,
-        IReadOnlyDictionary<string, Track[]> existingTracksByNormalizedTitle,
-        IReadOnlyDictionary<string, Track[]> existingTracksByConservativeTitle)
-    {
-        RelationSuggestionTarget[] exactTargets = BuildTargets(
-            sourceTrack,
-            normalizedBaseTitle,
-            draftTracksByNormalizedTitle.GetValueOrDefault(normalizedBaseTitle) ?? [],
-            existingTracksByNormalizedTitle.GetValueOrDefault(normalizedBaseTitle) ?? [],
-            RelationSuggestionAnalyzer.NormalizeTitle);
-
-        return exactTargets.Length > 0
-            ? exactTargets
-            : BuildTargets(
-                sourceTrack,
-                conservativeBaseTitle,
-                draftTracksByConservativeTitle.GetValueOrDefault(conservativeBaseTitle) ?? [],
-                existingTracksByConservativeTitle.GetValueOrDefault(conservativeBaseTitle) ?? [],
-                RelationSuggestionAnalyzer.NormalizeTitleConservative);
-    }
-
-    private static RelationSuggestionTarget[] BuildTargets(
-        ReleaseImportDraftTrack sourceTrack,
-        string normalizedBaseTitle,
-        IReadOnlyList<ReleaseImportDraftTrack> draftTracks,
-        IReadOnlyList<Track> existingTracks,
-        Func<string, string> normalize)
-    {
-        return
-        [
-            .. draftTracks
-                .Where(track => track.Id != sourceTrack.Id &&
-                    track.DraftId == sourceTrack.DraftId &&
-                    normalize(track.Title) == normalizedBaseTitle)
-                .Select(track => new RelationSuggestionTarget(
-                    ReleaseImportRelationSuggestionEndpoint.ForDraftTrack(track.Id),
-                    track.DraftId)),
-            .. existingTracks
-                .Where(track => normalize(track.Title) == normalizedBaseTitle)
-                .Select(track => new RelationSuggestionTarget(
-                    ReleaseImportRelationSuggestionEndpoint.ForExistingTrack(track.Id),
-                    null))
-        ];
     }
 
     private sealed record ExistingSuggestionKey(Guid SourceTrackId, string NormalizedToken);
@@ -265,14 +179,7 @@ internal static class ReleaseImportRelationSuggestionService
         public required CollectionId CollectionId { get; init; }
         public required ReleaseImportSessionId SessionId { get; init; }
         public required IReadOnlyList<TrackRelationParserRule> Rules { get; init; }
-        public required IReadOnlyDictionary<string, ReleaseImportDraftTrack[]> DraftTracksByNormalizedTitle { get; init; }
-        public required IReadOnlyDictionary<string, ReleaseImportDraftTrack[]> DraftTracksByConservativeTitle { get; init; }
-        public required IReadOnlyDictionary<string, Track[]> ExistingTracksByNormalizedTitle { get; init; }
-        public required IReadOnlyDictionary<string, Track[]> ExistingTracksByConservativeTitle { get; init; }
+        public required ImportRelationTargetLookup Targets { get; init; }
         public required HashSet<ExistingSuggestionKey> ExistingSuggestionKeys { get; init; }
     }
-
-    private sealed record RelationSuggestionTarget(
-        ReleaseImportRelationSuggestionEndpoint Endpoint,
-        ReleaseImportDraftId? DraftId);
 }

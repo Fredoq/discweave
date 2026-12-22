@@ -141,7 +141,7 @@ internal static partial class SearchDocumentBuilder
                 Subtitle = releases.FirstOrDefault()?.Summary.Title,
                 Summary = string.Join(", ", tags),
                 MatchedFields = ["title", "genre", "tag", "credit.role", "credit.contributor", "relation.type", MediumMatchedField, OwnershipStatusMatchedField],
-                SearchParts = [track.Title, .. tags, .. releases.Select(release => release.Summary.Title), .. credits.SelectMany(credit => credit.Roles.SelectMany(role => new[] { credit.Contributor.Name, Label(data, DictionaryKind.CreditRole, role), role })), .. relations.Select(relation => Label(data, DictionaryKind.TrackRelationType, relation.RelationType)), .. ownedItems.SelectMany(item => OwnedItemSearchParts(item, data))],
+                SearchParts = [track.Title, .. track.HasNoTitle ? ["Untitled"] : Array.Empty<string>(), .. tags, .. releases.Select(release => release.Summary.Title), .. credits.SelectMany(credit => credit.Roles.SelectMany(role => new[] { credit.Contributor.Name, Label(data, DictionaryKind.CreditRole, role), role })), .. relations.Select(relation => Label(data, DictionaryKind.TrackRelationType, relation.RelationType)), .. ownedItems.SelectMany(item => OwnedItemSearchParts(item, data))],
                 Roles = roles,
                 Media = [.. ownedItems.Select(item => item.Holding.Medium.Code).Distinct(StringComparer.OrdinalIgnoreCase)],
                 Statuses = [.. ownedItems.Select(item => StatusCode(item.Holding.Status)).Distinct(StringComparer.OrdinalIgnoreCase)],

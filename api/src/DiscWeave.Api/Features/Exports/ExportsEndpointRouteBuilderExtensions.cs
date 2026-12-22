@@ -208,7 +208,8 @@ public static partial class ExportsEndpointRouteBuilderExtensions
                     labelsById))
                 .OrderBy(appearance => appearance.ReleaseTitle)
                 .ThenBy(appearance => appearance.Position)],
-            []);
+            [],
+            track.HasNoTitle);
     }
 
     private static ReleaseArtistCreditResponse ToReleaseArtistCreditResponse(Credit credit, IReadOnlyDictionary<ArtistId, Artist> artistsById)

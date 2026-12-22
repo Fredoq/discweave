@@ -1,3 +1,4 @@
+using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.SharedKernel.Errors;
 using DiscWeave.Domain.SharedKernel.Ids;
 using DiscWeave.Domain.SharedKernel.Interfaces;
@@ -51,6 +52,7 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
     public string? Disc { get; private set; }
     public string? Side { get; private set; }
     public string Title { get; private set; }
+    public bool HasNoTitle { get; private set; }
     public int? VersionYear { get; private set; }
     public bool HasExplicitVersionYear { get; private set; }
     public bool InheritReleaseArtistCredits { get; private set; }
@@ -147,6 +149,8 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
         string? disc = TrimMarkerOrNull(fields.Disc, nameof(fields.Disc), "release_import.track_disc_too_long");
         string? side = TrimMarkerOrNull(fields.Side, nameof(fields.Side), "release_import.track_side_too_long");
         string title = Guard.RequiredText(fields.Title, nameof(fields.Title), "release_import.track_title_required");
+        bool hasNoTitle = fields.HasNoTitle ??
+            (title == Title ? HasNoTitle : UntitledTrackTitle.IsPlaceholder(title));
         TimeSpan? duration = fields.Duration;
         int? versionYear = NormalizeVersionYear(fields.VersionYear);
         bool hasExplicitVersionYear = SourceKind == ReleaseImportSourceKind.LocalFiles && fields.HasExplicitVersionYear;
@@ -168,6 +172,7 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
             Disc != disc ||
             Side != side ||
             Title != title ||
+            HasNoTitle != hasNoTitle ||
             Duration != duration ||
             VersionYear != versionYear ||
             HasExplicitVersionYear != hasExplicitVersionYear ||
@@ -185,6 +190,7 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
         Disc = disc;
         Side = side;
         Title = title;
+        HasNoTitle = hasNoTitle;
         Duration = duration;
         VersionYear = versionYear;
         HasExplicitVersionYear = hasExplicitVersionYear;

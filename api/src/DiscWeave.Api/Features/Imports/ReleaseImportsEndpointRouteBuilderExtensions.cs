@@ -21,6 +21,7 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
             .RequireAuthorization(DiscWeaveAuthorizationPolicies.CollectionMember);
 
         _ = group.MapGet("", ListImportsAsync).WithName("ListReleaseImports");
+        _ = group.MapGet("/track-candidates", SearchTrackCandidatesAsync).WithName("SearchImportTrackCandidates");
         _ = group.MapGet("/{sessionId:guid}", GetImportAsync).WithName("GetReleaseImport");
         _ = group.MapGet("/desktop-downloads/macos", DownloadMacOsDesktopAsync).WithName("DownloadMacOsDesktop");
         _ = group.MapPost("/desktop-folder-scans", AcceptDesktopFolderScanAsync)

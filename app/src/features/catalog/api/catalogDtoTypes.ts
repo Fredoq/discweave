@@ -111,6 +111,7 @@ export type ReleaseTracklistItemDto = {
   trackId?: string | null
   isReleaseOnly: boolean
   title: string
+  hasNoTitle?: boolean | null
   position: number
   disc?: string | null
   side?: string | null
@@ -122,6 +123,7 @@ export type ReleaseTracklistItemDto = {
 export type TrackDto = {
   id: string
   title: string
+  hasNoTitle?: boolean | null
   durationSeconds?: number | null
   versionYear?: number | null
   isOriginal?: boolean

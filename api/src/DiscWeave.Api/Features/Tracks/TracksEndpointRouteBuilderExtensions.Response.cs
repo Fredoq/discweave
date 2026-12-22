@@ -188,7 +188,8 @@ public static partial class TracksEndpointRouteBuilderExtensions
                     .Select(releaseTrack => ToReleaseAppearanceResponse(release, releaseTrack, track, releaseCredits, artistsById, labelsById)))
                 .OrderBy(appearance => appearance.ReleaseTitle)
                 .ThenBy(appearance => appearance.Position)],
-            digitalFilesByTrackId.TryGetValue(track.Id, out TrackDigitalFileResponse[]? digitalFiles) ? digitalFiles : []);
+            digitalFilesByTrackId.TryGetValue(track.Id, out TrackDigitalFileResponse[]? digitalFiles) ? digitalFiles : [],
+            track.HasNoTitle);
     }
 
     private static Expression<Func<Credit, bool>> HasAnyTargetReleaseId(IReadOnlyCollection<ReleaseId> releaseIds)

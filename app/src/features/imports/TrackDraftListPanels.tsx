@@ -1,19 +1,18 @@
-import { useState, type ChangeEvent } from 'react'
+import type { ChangeEvent } from 'react'
 import type { ArtistRecord } from '../artists/artistsData'
 import type {
   DictionaryEntry,
-  EntitySuggestion,
   ReleaseImportArtistCredit,
   ReleaseImportDraftTrack,
   ReleaseImportDraftTrackPatch,
   ReleaseImportSourceKind,
   ReleaseImportTrackMode,
+  TrackMatch,
 } from '../catalog/catalogApi'
 import {
   effectiveTrackArtistCredits,
   importArtistCreditName,
 } from './importHelpers'
-import { ImportEntitySuggestionRow } from './ImportEntitySuggestions'
 import { FileMoveHintNote } from './FileMoveHintNote'
 import { TrackRatingDetails, TrackRowRating } from './ImportDraftRatings'
 import { ImportTrackArtistEditor } from './ImportTrackArtistEditor'
@@ -22,8 +21,12 @@ import {
   ImportTrackPlaybackError,
 } from './ImportTrackPlayback'
 import type { ImportTrackPlayback } from './useImportTrackPlayback'
-import { SuggestionRow } from './ImportSuggestionRow'
-import { useImportEntitySuggestions } from './importEntitySuggestionHooks'
+import { ImportTrackTargetPicker } from './ImportTrackTargetPicker'
+import { trackRowStatus } from './importTrackMatches'
+import { TrackTitle } from '../tracks/TrackTitle'
+import { TrackTitleFields } from '../tracks/TrackTitleFields'
+import { trackTitleText } from '../tracks/untitledTrack'
+import './import-track-target.css'
 
 type TrackYearDraft = {
   trackId: string
@@ -88,7 +91,8 @@ function TrackDraftMasterRow({
     onSelectTrack(track.id)
   }
 
-  const title = track.title || `Untitled track ${index + 1}`
+  const title = trackTitleText(track) || `Track ${index + 1}`
+  const status = trackRowStatus(track)
   const canPlay = playback.canPlay(track)
 
   return (
@@ -102,11 +106,19 @@ function TrackDraftMasterRow({
           {track.position ?? index + 1}
         </span>
         <span className="release-tracklist-master-copy">
-          <strong>{title}</strong>
-          <span>{trackMasterSummary(track, artists, sourceKind)}</span>
-        </span>
-        <span className="release-tracklist-master-action">
-          {trackReviewState(track)}
+          <strong>
+            {track.title ? (
+              <TrackTitle title={track.title} hasNoTitle={track.hasNoTitle} />
+            ) : (
+              title
+            )}
+          </strong>
+          <span className="imports-track-master-status">
+            <span>{trackMasterSummary(track, artists, sourceKind)}</span>
+            <strong className={status.isStrong ? 'is-strong' : undefined}>
+              {status.label}
+            </strong>
+          </span>
         </span>
       </button>
       <TrackRowRating track={track} />
@@ -124,7 +136,6 @@ type TrackDraftDetailPanelProps = Readonly<{
   artists: ArtistRecord[]
   canInheritReleaseMainArtists: boolean
   creditRoleOptions: DictionaryEntry[]
-  defaultTrackMode: () => ReleaseImportTrackMode
   draftArtist: string
   isVariousArtists: boolean
   releaseMainArtistCredits: ReleaseImportArtistCredit[]
@@ -140,6 +151,7 @@ type TrackDraftDetailPanelProps = Readonly<{
   onAddTrackArtist: (trackId: string, name?: string, artistId?: string) => void
   onDraftArtistChange: (name: string) => void
   onDraftArtistIdChange: (artistId: string) => void
+  onLinkTrack: (trackId: string, match: TrackMatch) => void
   onTrackArtistCreditsChange: (
     trackId: string,
     credits: ReleaseImportArtistCredit[],
@@ -157,7 +169,6 @@ export function TrackDraftDetailPanel({
   artists,
   canInheritReleaseMainArtists,
   creditRoleOptions,
-  defaultTrackMode,
   draftArtist,
   isVariousArtists,
   releaseMainArtistCredits,
@@ -173,34 +184,14 @@ export function TrackDraftDetailPanel({
   onAddTrackArtist,
   onDraftArtistChange,
   onDraftArtistIdChange,
+  onLinkTrack,
   onTrackArtistCreditsChange,
   onTrackModeChange,
   onTrackPatch,
   onTrackYearDraftChange,
   playback,
 }: TrackDraftDetailPanelProps) {
-  const selectedTrackMatch = selectedTrack.selectedTrackId
-    ? selectedTrack.trackSuggestions.find(
-        (suggestion) => suggestion.id === selectedTrack.selectedTrackId,
-      )
-    : null
   const usesCatalogTrack = selectedTrackMode !== 'releaseOnly'
-
-  // Linking applies the row title to the existing Track on confirmation, so
-  // start from the linked Track's title instead of silently renaming it.
-  function linkExistingTrack(suggestion: EntitySuggestion) {
-    onTrackPatch(selectedTrack.id, {
-      selectedTrackId: suggestion.id,
-      title: suggestion.name,
-      trackMode: 'link',
-      trackSuggestions: [
-        suggestion,
-        ...selectedTrack.trackSuggestions.filter(
-          (candidate) => candidate.id !== suggestion.id,
-        ),
-      ],
-    })
-  }
 
   return (
     <div className="release-tracklist-detail imports-tracklist-detail">
@@ -211,18 +202,16 @@ export function TrackDraftDetailPanel({
         selectedTrackIndex={selectedTrackIndex}
         onTrackPatch={onTrackPatch}
       />
-      <TrackModeControl
-        selectedTrack={selectedTrack}
-        isBound={isBound}
-        selectedTrackMode={selectedTrackMode}
-        onTrackModeChange={onTrackModeChange}
+      <ImportTrackTargetPicker
+        isReleaseOnlyDisabled={isBound}
+        key={selectedTrack.id}
+        track={selectedTrack}
+        trackMode={selectedTrackMode}
+        onLink={(match) => onLinkTrack(selectedTrack.id, match)}
+        onTrackModeChange={(trackMode) =>
+          onTrackModeChange(selectedTrack.id, trackMode)
+        }
       />
-      {selectedTrackMatch || selectedTrack.selectedTrackId ? (
-        <output className="imports-match-note">
-          Existing track selected:{' '}
-          {selectedTrackMatch?.name ?? selectedTrack.selectedTrackId}
-        </output>
-      ) : null}
       {sourceKind === 'localFiles' && selectedTrack.moveHint ? (
         <FileMoveHintNote hint={selectedTrack.moveHint} />
       ) : null}
@@ -236,28 +225,6 @@ export function TrackDraftDetailPanel({
         onTrackYearDraftChange={onTrackYearDraftChange}
       />
       <TrackRatingDetails track={selectedTrack} />
-      {usesCatalogTrack ? (
-        <SuggestionRow
-          label="Existing track matches"
-          suggestions={selectedTrack.trackSuggestions}
-          selectedIds={
-            selectedTrack.selectedTrackId ? [selectedTrack.selectedTrackId] : []
-          }
-          onSelect={linkExistingTrack}
-          onClear={() =>
-            onTrackPatch(selectedTrack.id, {
-              selectedTrackId: null,
-              trackMode: defaultTrackMode(),
-            })
-          }
-        />
-      ) : null}
-      {usesCatalogTrack ? (
-        <ExistingTrackSearch
-          key={selectedTrack.id}
-          onSelect={linkExistingTrack}
-        />
-      ) : null}
       {usesCatalogTrack ? (
         <ImportTrackArtistEditor
           artists={artists}
@@ -274,37 +241,6 @@ export function TrackDraftDetailPanel({
           onDraftArtistIdChange={onDraftArtistIdChange}
           onTrackArtistCreditsChange={onTrackArtistCreditsChange}
           onTrackPatch={onTrackPatch}
-        />
-      ) : null}
-    </div>
-  )
-}
-
-function ExistingTrackSearch({
-  onSelect,
-}: Readonly<{ onSelect: (suggestion: EntitySuggestion) => void }>) {
-  const [query, setQuery] = useState('')
-  const suggestions = useImportEntitySuggestions(query, 'track')
-
-  return (
-    <div className="imports-existing-track-search">
-      <label className="settings-control">
-        <span>Find existing track</span>
-        <input
-          aria-label="Find existing track"
-          placeholder="Search tracks in the collection"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-        />
-      </label>
-      {query.trim().length >= 2 ? (
-        <ImportEntitySuggestionRow
-          emptyLabel="No matching tracks in the collection."
-          suggestions={suggestions}
-          onSelect={(suggestion) => {
-            onSelect(suggestion)
-            setQuery('')
-          }}
         />
       ) : null}
     </div>
@@ -344,7 +280,7 @@ function TrackDraftDetailHeader({
         <ImportTrackPlayButton
           playback={playback}
           track={selectedTrack}
-          trackLabel={selectedTrack.title}
+          trackLabel={trackTitleText(selectedTrack)}
           variant="labelled"
         />
         <label className="compact-checkbox">
@@ -358,45 +294,6 @@ function TrackDraftDetailHeader({
       </div>
       <ImportTrackPlaybackError playback={playback} track={selectedTrack} />
     </div>
-  )
-}
-
-type TrackModeControlProps = Readonly<{
-  selectedTrack: ReleaseImportDraftTrack
-  selectedTrackMode: ReleaseImportTrackMode
-  isBound: boolean
-  onTrackModeChange: (
-    trackId: string,
-    trackMode: ReleaseImportTrackMode,
-  ) => void
-}>
-
-function TrackModeControl({
-  selectedTrack,
-  selectedTrackMode,
-  isBound,
-  onTrackModeChange,
-}: TrackModeControlProps) {
-  function updateTrackMode(event: ChangeEvent<HTMLSelectElement>) {
-    onTrackModeChange(
-      selectedTrack.id,
-      event.target.value as ReleaseImportTrackMode,
-    )
-  }
-
-  return (
-    <label className="settings-control imports-track-mode-control">
-      <span>Track mode</span>
-      <select value={selectedTrackMode} onChange={updateTrackMode}>
-        <option value="create">Create Track</option>
-        <option disabled={isBound} value="releaseOnly">
-          Release-only row
-        </option>
-        <option disabled={!selectedTrack.selectedTrackId} value="link">
-          Link existing Track
-        </option>
-      </select>
-    </label>
   )
 }
 
@@ -452,10 +349,6 @@ function TrackDraftMetadataFields({
 
   function updateSide(event: ChangeEvent<HTMLInputElement>) {
     onTrackPatch(selectedTrack.id, { side: event.target.value })
-  }
-
-  function updateTitle(event: ChangeEvent<HTMLInputElement>) {
-    onTrackPatch(selectedTrack.id, { title: event.target.value })
   }
 
   function focusYear() {
@@ -519,10 +412,10 @@ function TrackDraftMetadataFields({
           />
         </label>
       ) : null}
-      <label className="settings-control release-track-title-field">
-        <span>Track title</span>
-        <input value={selectedTrack.title} onChange={updateTitle} />
-      </label>
+      <TrackTitleFields
+        value={selectedTrack}
+        onChange={(value) => onTrackPatch(selectedTrack.id, value)}
+      />
     </div>
   )
 }
@@ -554,24 +447,4 @@ function trackMasterSummary(
       .join(', ') ||
     (sourceKind === 'externalMetadata' ? 'Metadata row' : track.relativePath)
   )
-}
-
-function trackReviewState(track: ReleaseImportDraftTrack) {
-  if (track.isSkipped) {
-    return 'Skipped'
-  }
-
-  if (track.selectedTrackId) {
-    return 'Matched'
-  }
-
-  if (track.trackMode === 'releaseOnly') {
-    return 'Release-only'
-  }
-
-  if ((track.trackMode ?? 'create') === 'create') {
-    return 'New Track'
-  }
-
-  return track.issues.length > 0 ? 'Review' : 'Edit'
 }

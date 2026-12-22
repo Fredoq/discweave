@@ -33,6 +33,7 @@ async function createTrackRecord(track: TrackRecord) {
 
   return sendJson<TrackDto>('/api/tracks', 'POST', {
     title: track.title,
+    hasNoTitle: track.hasNoTitle,
     durationSeconds: parseDuration(track.duration),
     versionYear: parseYear(track.versionYear ?? ''),
     isOriginal: Boolean(track.isOriginal),
@@ -82,6 +83,7 @@ export async function updateTrack(track: TrackRecord) {
 
   await sendJson(`/api/tracks/${track.id}`, 'PUT', {
     title: track.title,
+    hasNoTitle: track.hasNoTitle,
     durationSeconds: parseDuration(track.duration),
     versionYear: parseYear(track.versionYear ?? ''),
     isOriginal: Boolean(track.isOriginal),

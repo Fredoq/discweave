@@ -113,7 +113,11 @@ internal static partial class ReleaseImportResponseMapper
             tracks,
             looseFileCandidates,
             cancellationToken);
-        var relationTargetLookup = RelationTargetLookup.Create(tracks, suggestions.ExistingTracks);
+        ImportMainArtistLookup mainArtists = await ImportMainArtistLookup.LoadAsync(context, collectionId, cancellationToken);
+        TrackMatchLookup trackMatches = await TrackMatchLookup.LoadAsync(
+            context, collectionId, drafts, tracks, suggestions.ExistingTracks, mainArtists, cancellationToken);
+        RelationTargetLookup relationTargetLookup = await RelationTargetLookup.LoadAsync(
+            context, collectionId, drafts, tracks, suggestions.ExistingTracks, mainArtists, cancellationToken);
         Dictionary<Guid, ProvenanceCandidates> provenanceCandidates = [];
         foreach (ReleaseImportDraft draft in drafts.Where(item => item.SourceKind == ReleaseImportSourceKind.ExternalMetadata))
         {
@@ -131,6 +135,7 @@ internal static partial class ReleaseImportResponseMapper
                 draft,
                 tracks,
                 suggestions,
+                trackMatches,
                 moveHints,
                 provenanceCandidates.TryGetValue(draft.Id.Value, out ProvenanceCandidates? candidates)
                     ? candidates
@@ -149,6 +154,7 @@ internal static partial class ReleaseImportResponseMapper
         ReleaseImportDraft draft,
         ReleaseImportDraftTrack[] tracks,
         SuggestionLookup suggestions,
+        TrackMatchLookup trackMatches,
         FileMoveHintLookup moveHints,
         ProvenanceCandidates provenanceCandidates)
     {
@@ -181,7 +187,7 @@ internal static partial class ReleaseImportResponseMapper
             [.. draft.Issues.Select(ToIssueResponse)],
             [.. tracks
                 .Where(track => track.DraftId == draft.Id)
-                .Select(track => ToTrackResponse(draft.SourceKind, track, suggestions, moveHints))],
+                .Select(track => ToTrackResponse(draft.SourceKind, track, suggestions, trackMatches, moveHints))],
             ReleaseImportExternalReviewMapper.ToBindingDto(draft),
             ReleaseImportExternalReviewMapper.ToLocalSelectionDto(draft),
             draft.ExternalReviewRevision,

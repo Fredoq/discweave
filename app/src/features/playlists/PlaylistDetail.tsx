@@ -1,3 +1,4 @@
+import { TrackTitle } from '../tracks/TrackTitle'
 import { DeleteSessionRecordButton } from '../manualEntry/DeleteSessionRecordButton'
 import { playlistTouchesArtist } from '../catalog/catalogGraph'
 import type { ArtistRecord } from '../artists/artistsData'
@@ -215,7 +216,7 @@ function TrackCard({
   knownTracks,
   track,
 }: Readonly<TrackCardProps>) {
-  const linkedTrackExists = knownTracks.some((record) => record.id === track.id)
+  const linkedTrack = knownTracks.find((record) => record.id === track.id)
   const linkedReleaseExists = knownReleases.some(
     (record) => record.id === track.release.id,
   )
@@ -224,9 +225,12 @@ function TrackCard({
     <article>
       <span className="badge badge-media">{track.fileFormat}</span>
       <strong>
-        {linkedTrackExists ? (
+        {linkedTrack ? (
           <a className="detail-link" href={trackHref(track.id)}>
-            {track.title}
+            <TrackTitle
+              title={track.title}
+              hasNoTitle={linkedTrack.hasNoTitle}
+            />
           </a>
         ) : (
           track.title

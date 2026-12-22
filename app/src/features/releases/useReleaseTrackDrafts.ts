@@ -1,3 +1,4 @@
+import type { TrackTitleValue } from '../tracks/untitledTrack'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ArtistRecord } from '../artists/artistsData'
 import {
@@ -130,7 +131,7 @@ export function useReleaseTrackDrafts({
 
   function handleDraftTrackChange(
     trackId: string,
-    field: 'title' | 'existingTrackQuery' | 'disc' | 'side' | 'versionYear',
+    field: 'existingTrackQuery' | 'disc' | 'side' | 'versionYear',
     value: string,
   ) {
     setDraftTracks((currentTracks) =>
@@ -144,6 +145,17 @@ export function useReleaseTrackDrafts({
                 : {}),
             }
           : track,
+      ),
+    )
+  }
+
+  function handleDraftTrackTitleChange(
+    trackId: string,
+    value: TrackTitleValue,
+  ) {
+    setDraftTracks((currentTracks) =>
+      currentTracks.map((track) =>
+        track.id === trackId ? { ...track, ...value } : track,
       ),
     )
   }
@@ -162,6 +174,7 @@ export function useReleaseTrackDrafts({
               releaseOnly: false,
               existingTrackQuery: linkedTrack.title,
               title: linkedTrack.title,
+              hasNoTitle: linkedTrack.hasNoTitle,
               durationParts: durationTextToParts(linkedTrack.duration),
               versionYear: inheritedVersionYear,
               versionYearInheritedFromRelease:
@@ -454,6 +467,7 @@ export function useReleaseTrackDrafts({
     draftTracks,
     duplicateExistingTrackIds,
     handleDraftTrackChange,
+    handleDraftTrackTitleChange,
     handleDraftTrackDurationChange,
     handleTrackArtistChange,
     handleTrackDraftArtistChange,

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReleaseImportDraft } from '../catalog/catalogApi'
 import type { StagedLocalEdit } from '../localFiles/localFileEditTypes'
 import {
+  buildDefaultLocalEdits,
   finishConfirmedImport,
   importEditableFiles,
   loadAutoApplyLocalEdits,
@@ -134,6 +135,27 @@ describe('import local edits', () => {
       targetTags: { title: 'Song' },
       tags: { album: 'Album', albumArtists: ['Artist'], year: 1997 },
     })
+  })
+
+  it('plans the same files and tags with and without the no title marker', async () => {
+    const plan = (hasNoTitle: boolean) =>
+      buildDefaultLocalEdits({
+        ...draft,
+        tracks: draft.tracks.map((track) => ({
+          ...track,
+          title: 'Untitled (Siriusmo Remix)',
+          hasNoTitle,
+        })),
+      })
+
+    const marked = await plan(true)
+
+    expect(marked).toHaveLength(1)
+    expect(marked[0].targetPath).toContain('01 Untitled (Siriusmo Remix).flac')
+    expect(marked[0].targetTags).toMatchObject({
+      title: 'Untitled (Siriusmo Remix)',
+    })
+    expect(marked).toEqual(await plan(false))
   })
 
   it('names files after main artists only, like the Releases tab', () => {

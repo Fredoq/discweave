@@ -10,6 +10,8 @@ public sealed record ReleaseTrackRequest
 
     public string? Title { get; init; }
 
+    public bool? HasNoTitle { get; init; }
+
     public int Position { get; init; }
 
     public string? Disc { get; init; }

@@ -119,6 +119,7 @@ function withReleaseAppearance(
   return {
     ...track,
     title: sourceTrack.title,
+    hasNoTitle: sourceTrack.hasNoTitle,
     artist: sourceTrack.artist,
     artistId: sourceTrack.artistId,
     versionYear: sourceTrack.versionYear,

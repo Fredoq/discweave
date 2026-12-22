@@ -3,7 +3,7 @@ type: Workflow
 title: Import Deduplication
 description: Every import path needs an explicit strategy for matching, merging, and preserving music collection data.
 tags: [workflow, import, deduplication]
-timestamp: 2026-11-14T00:00:00Z
+timestamp: 2026-12-22T00:00:00Z
 ---
 
 # Import Deduplication
@@ -34,9 +34,8 @@ identifiers.
   confirmation. Selecting a Track to link therefore copies its title into the
   row, so linking never silently renames the existing Track.
 - Any import row may link to any Track in the collection through a catalog
-  search, not only to automatic suggestions. Automatic Track suggestions fold
-  typographic quotes and also match titles that differ only by bracketed
-  suffixes such as `(Original Mix)` or `(Feat. X)`.
+  search, not only to automatic matches. Search results are not filtered by
+  artist and show the same details as automatic matches.
 - Preserve user-entered data unless the user explicitly chooses an overwrite.
 - Saving or preflighting a reviewed draft clears a stale field-parse error when
   the current field value is valid or intentionally empty; unrelated issues
@@ -47,6 +46,39 @@ identifiers.
   resolves the corresponding warning without rewriting audio tags.
 - Track ambiguous matches so users can resolve them.
 - Write tests for import, deduplication, and collection isolation behavior.
+
+## Track matches
+
+An import row is offered existing Tracks only when they share at least one main
+artist with it. A row uses its own main artists plus the inherited release ones,
+or the release main artists when it has none. A Track or row without any main
+artist gets no matches.
+
+- **Exact**: the same title and the same set of main artists.
+- **Possible**: the same title with only some main artists shared; a title that
+  differs only by `(Original Mix)` or `(feat. X)`; or an artist shared only
+  through an alias relation.
+- Letter case, quotes, and punctuation are ignored. Part of a title is never a
+  match, and remixes and other versions are different Tracks.
+- A selected artist is compared by its collection record. A typed name is
+  compared with every collection artist of exactly that name.
+- Exact matches come first, then possible ones by closeness of length. At most
+  five are shown. Nothing is linked automatically except a file that is already
+  in the collection.
+- A row without a title matches only untitled Tracks with a shared main artist,
+  the same version, and a length within two seconds. Such a match is always
+  Possible, and a missing length means no match.
+
+Review offers one choice per row: a new Track, one of the matches, or a
+release-only row. Each match shows its title and version, main artists, year,
+length, one release with the track position, and the reason for the match. The
+track list shows the match state of every row. Leaving a link brings back the
+row's own title.
+
+A parser relation suggestion, such as remix to original, also requires a shared
+main artist. For a remix of an untitled Track, the original is preselected only
+when it is the single suitable row of the same release; other untitled Tracks of
+the artist are listed without a preselection.
 
 ## Relation suggestion review
 

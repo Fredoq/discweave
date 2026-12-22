@@ -206,6 +206,7 @@ public sealed partial class ReleaseImportConfirmationService
                 PositionForDraftTrack(existingTrackCount, draftTrack),
                 draftTrack.Title,
                 DetailsForDraftTrack(draftTrack))
+            .MarkNoTitle(draftTrack.HasNoTitle)
             .WithArtistCredits(ToReleaseTrackArtistCredits(await ResolveDraftTrackCreditsAsync(
                 scope.Context,
                 scope.CollectionId,

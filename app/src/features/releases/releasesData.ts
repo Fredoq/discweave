@@ -39,6 +39,7 @@ export type ReleaseTracklistRow = {
   trackId?: string
   isReleaseOnly: boolean
   title: string
+  hasNoTitle?: boolean
   position: string
   disc?: string
   side?: string
@@ -50,6 +51,7 @@ export type ReleaseTracklistSubmissionRow = {
   trackMode?: 'releaseOnly'
   trackId?: string
   title: string
+  hasNoTitle?: boolean
   position: string
   disc?: string
   side?: string

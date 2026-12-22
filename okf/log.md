@@ -1,5 +1,16 @@
 # OKF Maintenance Log
 
+## 2026-12-22
+
+- Import rows are matched with existing tracks by title and main artist, with
+  exact matches first and no matches without a shared main artist; review
+  offers one choice per row with full match details. See
+  [Import Deduplication](workflows/import-deduplication.md).
+- Tracks and release-only rows can be marked as having no title while the
+  written title keeps driving files, tags, and exports. Existing databases need
+  the one-time script `api/docs/backup/upgrade-untitled-tracks.sql`. See
+  [Track](domain/track.md).
+
 ## 2026-12-19
 
 - Discogs release lookup sorts candidates by release date, oldest first, with

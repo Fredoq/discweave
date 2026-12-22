@@ -35,6 +35,7 @@ internal sealed class ReleaseImportDraftTrackConfiguration : IEntityTypeConfigur
         _ = builder.Property(track => track.Disc).HasColumnName("disc").HasMaxLength(64);
         _ = builder.Property(track => track.Side).HasColumnName("side").HasMaxLength(64);
         _ = builder.Property(track => track.Title).HasColumnName("title").HasMaxLength(1024).IsRequired();
+        _ = builder.Property(track => track.HasNoTitle).HasColumnName("has_no_title");
         _ = builder.Property(track => track.VersionYear).HasColumnName("version_year");
         _ = builder.Property(track => track.HasExplicitVersionYear).HasColumnName("has_explicit_version_year");
         _ = builder.Property(track => track.InheritReleaseArtistCredits).HasColumnName("inherit_release_artist_credits");

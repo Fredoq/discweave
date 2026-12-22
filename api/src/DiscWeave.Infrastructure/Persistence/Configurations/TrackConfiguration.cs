@@ -40,6 +40,10 @@ internal sealed class TrackConfiguration : IEntityTypeConfiguration<Track>
             .HasMaxLength(1024)
             .IsRequired();
 
+        _ = builder.Property(track => track.HasNoTitle)
+            .HasColumnName("has_no_title")
+            .IsRequired();
+
         _ = builder.Ignore(track => track.DisplayName);
         _ = builder.Ignore(track => track.Cataloging);
         _ = builder.Ignore(track => track.ExternalSources);

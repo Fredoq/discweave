@@ -33,6 +33,7 @@ export type DraftTrackRow = {
   disc: string
   side: string
   title: string
+  hasNoTitle?: boolean
   durationParts: DurationParts
   versionYear: string
   versionYearInheritedFromRelease?: boolean

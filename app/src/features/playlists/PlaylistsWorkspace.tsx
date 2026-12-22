@@ -1,3 +1,4 @@
+import { TrackTitle } from '../tracks/TrackTitle'
 import { DateAddedSortSelect } from '../catalog/DateAddedSortSelect'
 import { useDateAddedSort } from '../catalog/dateAddedSort'
 import { useEffect, useRef, useState } from 'react'
@@ -224,7 +225,7 @@ export function PlaylistsWorkspace({
             <div>
               {row.trackId && !row.problem ? (
                 <a href={`/tracks?track=${encodeURIComponent(row.trackId)}`}>
-                  {row.title}
+                  <TrackTitle title={row.title} hasNoTitle={row.hasNoTitle} />
                 </a>
               ) : (
                 <strong>{row.title}</strong>
