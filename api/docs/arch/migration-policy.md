@@ -48,19 +48,25 @@ mapping to snapshots older than `formatVersion: 3`.
 
 The "No title" marker adds a `has_no_title` column to `tracks`,
 `release_tracks`, and `release_import_draft_tracks`. Under the baseline
-exception the application has no upgrade path for it. An existing database is
-upgraded once with
-[`upgrade-untitled-tracks.sql`](../backup/upgrade-untitled-tracks.sql):
+exception the application has no upgrade path for it. An import row also keeps
+its own title while it is linked, in `title_before_link` and
+`had_no_title_before_link` of `release_import_draft_tracks`. An existing
+database is upgraded once with
+[`upgrade-untitled-tracks.sql`](../backup/upgrade-untitled-tracks.sql) and
+[`upgrade-import-title-before-link.sql`](../backup/upgrade-import-title-before-link.sql):
 quit DiscWeave, copy the whole data directory, then from the repository root run
+both commands
 
 ```sh
 sqlite3 -bail "$HOME/Library/Application Support/DiscWeave/discweave.sqlite" < api/docs/backup/upgrade-untitled-tracks.sql
+sqlite3 -bail "$HOME/Library/Application Support/DiscWeave/discweave.sqlite" < api/docs/backup/upgrade-import-title-before-link.sql
 ```
 
-The script also marks existing `Untitled` titles by the same rule as the
-application. It writes only the new columns, so titles, files, ratings, and
-relations stay as they are. A second run stops at the first `ALTER TABLE` and
-changes nothing.
+The first script also marks existing `Untitled` titles by the same rule as the
+application. Both write only new columns, so titles, files, ratings, and
+relations stay as they are. The scripts are independent. A script that was
+already applied stops with `duplicate column name` and changes nothing, so the
+other one can still be run.
 
 ## Rules
 

@@ -10,6 +10,9 @@
   written title keeps driving files, tags, and exports. Existing databases need
   the one-time script `api/docs/backup/upgrade-untitled-tracks.sql`. See
   [Track](domain/track.md).
+- A linked import row keeps its own title in the saved draft. Existing databases
+  need the one-time script
+  `api/docs/backup/upgrade-import-title-before-link.sql`.
 
 ## 2026-12-19
 

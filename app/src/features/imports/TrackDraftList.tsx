@@ -14,7 +14,11 @@ import {
   effectiveTrackArtistCredits,
   withTrackArtistCredits,
 } from './importHelpers'
-import { countTracksWithMatches } from './importTrackMatches'
+import {
+  countTracksWithMatches,
+  titleBeforeLink,
+  unlinkPatch,
+} from './importTrackMatches'
 import { useImportTrackPlayback } from './useImportTrackPlayback'
 import { DraftRatingsProvider, ReleaseRatingBar } from './ImportDraftRatings'
 import {
@@ -36,11 +40,6 @@ type TrackDraftListProps = Readonly<{
   tracks: ReleaseImportDraftTrack[]
   onChange: (tracks: ReleaseImportDraftTrack[]) => void
 }>
-
-type LinkedTitle = {
-  linkedTitle: string
-  original: { title: string; hasNoTitle?: boolean }
-}
 
 type TrackYearDraft = {
   trackId: string
@@ -66,9 +65,6 @@ export function TrackDraftList({
   const [draftArtistId, setDraftArtistId] = useState('')
   const [trackYearDraft, setTrackYearDraft] = useState<TrackYearDraft | null>(
     null,
-  )
-  const [linkedTitles, setLinkedTitles] = useState<Record<string, LinkedTitle>>(
-    {},
   )
   const playback = useImportTrackPlayback()
   const selectedTrack =
@@ -114,13 +110,7 @@ export function TrackDraftList({
       return
     }
 
-    // Leaving a link brings back the row's own title unless it was edited since.
-    const linked = linkedTitles[trackId]
-    updateTrack(trackId, {
-      trackMode,
-      selectedTrackId: null,
-      ...(linked && track.title === linked.linkedTitle ? linked.original : {}),
-    })
+    updateTrack(trackId, { trackMode, ...unlinkPatch(track) })
   }
 
   // Confirmation applies the row title to the linked track, so start from the
@@ -131,19 +121,11 @@ export function TrackDraftList({
       return
     }
 
-    const previous = linkedTitles[trackId]
-    const original =
-      previous && track.title === previous.linkedTitle
-        ? previous.original
-        : { title: track.title, hasNoTitle: track.hasNoTitle }
-    setLinkedTitles({
-      ...linkedTitles,
-      [trackId]: { linkedTitle: match.name, original },
-    })
     updateTrack(trackId, {
       selectedTrackId: match.id,
       title: match.name,
       hasNoTitle: match.hasNoTitle,
+      ...titleBeforeLink(track),
       trackMode: 'link',
       trackSuggestions: track.trackSuggestions.some(({ id }) => id === match.id)
         ? track.trackSuggestions

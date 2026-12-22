@@ -53,6 +53,12 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
     public string? Side { get; private set; }
     public string Title { get; private set; }
     public bool HasNoTitle { get; private set; }
+
+    /// <summary>
+    /// The row's own title while it is linked, because linking copies the catalog title into the row.
+    /// </summary>
+    public string? TitleBeforeLink { get; private set; }
+    public bool HadNoTitleBeforeLink { get; private set; }
     public int? VersionYear { get; private set; }
     public bool HasExplicitVersionYear { get; private set; }
     public bool InheritReleaseArtistCredits { get; private set; }
@@ -159,6 +165,8 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
             nameof(fields.TrackMode),
             TrackModeInvalidCode);
         TrackId? selectedTrackId = NormalizeSelectedTrackId(trackMode, fields.SelectedTrackId);
+        string? titleBeforeLink = trackMode == ReleaseImportTrackMode.Link ? TrimOrNull(fields.TitleBeforeLink) : null;
+        bool hadNoTitleBeforeLink = titleBeforeLink is not null && fields.HadNoTitleBeforeLink;
         string artistCreditsJson = ImportJson.Serialize(NormalizeArtistCredits(
             fields.ArtistCredits,
             fields.ArtistNames,
@@ -173,6 +181,8 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
             Side != side ||
             Title != title ||
             HasNoTitle != hasNoTitle ||
+            TitleBeforeLink != titleBeforeLink ||
+            HadNoTitleBeforeLink != hadNoTitleBeforeLink ||
             Duration != duration ||
             VersionYear != versionYear ||
             HasExplicitVersionYear != hasExplicitVersionYear ||
@@ -191,6 +201,8 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
         Side = side;
         Title = title;
         HasNoTitle = hasNoTitle;
+        TitleBeforeLink = titleBeforeLink;
+        HadNoTitleBeforeLink = hadNoTitleBeforeLink;
         Duration = duration;
         VersionYear = versionYear;
         HasExplicitVersionYear = hasExplicitVersionYear;

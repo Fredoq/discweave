@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace DiscWeave.Api.Tests;
 
@@ -148,5 +149,35 @@ public sealed partial class DesktopImportTrackMatchTests(SqliteFixture sqlite) :
         JsonElement exported = Assert.Single(export.RootElement.GetProperty("tracks").EnumerateArray());
         Assert.False(exported.GetProperty("hasNoTitle").GetBoolean());
         Assert.Equal("Untitled (Siriusmo Remix)", exported.GetProperty("title").GetString());
+    }
+
+    [Fact(DisplayName = "A linked import row keeps its own title in the saved draft until the link is removed")]
+    public async Task A_linked_import_row_keeps_its_own_title_in_the_saved_draft_until_the_link_is_removed()
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        Guid artist = await CreateArtistAsync(client, "Modeselektor");
+        Guid trackId = await CreateTrackAsync(client, "Catalog Title", 240, artist);
+        using JsonDocument scan = await ScanAsync(client, "Modeselektor", ("Untitled (Dub)", 240));
+        string session = $"/api/imports/{scan.RootElement.GetProperty("id").GetGuid()}";
+        JsonNode draft = JsonNode.Parse(scan.RootElement.GetProperty("drafts")[0].GetRawText())!;
+        JsonNode row = draft["tracks"]![0]!;
+        row["trackMode"] = "link";
+        row["selectedTrackId"] = trackId;
+        row["title"] = "Catalog Title";
+        row["hasNoTitle"] = false;
+        row["titleBeforeLink"] = "Untitled (Dub)";
+        row["hadNoTitleBeforeLink"] = true;
+
+        JsonElement linked = await SaveAndReopenRowAsync(client, session, draft);
+        Assert.Equal("Catalog Title", linked.GetProperty("title").GetString());
+        Assert.Equal("Untitled (Dub)", linked.GetProperty("titleBeforeLink").GetString());
+        Assert.True(linked.GetProperty("hadNoTitleBeforeLink").GetBoolean());
+
+        row["trackMode"] = "create";
+        row["selectedTrackId"] = null;
+        JsonElement unlinked = await SaveAndReopenRowAsync(client, session, draft);
+        Assert.Equal(JsonValueKind.Null, unlinked.GetProperty("titleBeforeLink").ValueKind);
+        Assert.False(unlinked.GetProperty("hadNoTitleBeforeLink").GetBoolean());
     }
 }

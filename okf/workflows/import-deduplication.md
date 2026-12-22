@@ -72,8 +72,9 @@ artist gets no matches.
 Review offers one choice per row: a new Track, one of the matches, or a
 release-only row. Each match shows its title and version, main artists, year,
 length, one release with the track position, and the reason for the match. The
-track list shows the match state of every row. Leaving a link brings back the
-row's own title.
+track list shows the match state of every row. The row's own title is saved with
+the draft while the row is linked, so leaving the link brings it back even after
+the draft was closed and reopened.
 
 A parser relation suggestion, such as remix to original, also requires a shared
 main artist. For a remix of an untitled Track, the original is preselected only

@@ -110,6 +110,54 @@ describe('import track matches', () => {
     )
   })
 
+  it('restores the row title and marker of a link saved earlier', async () => {
+    const user = userEvent.setup()
+    const onChange = renderList(
+      draftTrack({
+        title: 'Rusty Nails',
+        titleBeforeLink: 'Untitled (Dub)',
+        hadNoTitleBeforeLink: true,
+        selectedTrackId: 'track-exact',
+        trackMode: 'link',
+      }),
+    )
+
+    await user.click(screen.getByRole('radio', { name: /^New track/ }))
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        selectedTrackId: null,
+        title: 'Untitled (Dub)',
+        hasNoTitle: true,
+        titleBeforeLink: null,
+      }),
+    )
+  })
+
+  it('keeps the first row title when switching links and an edited title when leaving', async () => {
+    const user = userEvent.setup()
+    const second = { ...exact, id: 'track-second', name: 'Rusty Nails (Live)' }
+    const onChange = renderList(
+      draftTrack({ trackSuggestions: [exact, second] }),
+    )
+
+    await user.click(screen.getByRole('radio', { name: /^Rusty Nails, Exact/ }))
+    await user.click(screen.getByRole('radio', { name: /^Rusty Nails.*Live/ }))
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        title: 'Rusty Nails (Live)',
+        titleBeforeLink: 'rusty nails',
+      }),
+    )
+
+    const title = screen.getByRole('textbox', { name: 'Track title' })
+    await user.clear(title)
+    await user.type(title, 'Edited')
+    await user.click(screen.getByRole('radio', { name: /^New track/ }))
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ title: 'Edited', titleBeforeLink: null }),
+    )
+  })
+
   it('does not offer a release-only row for the chosen original', () => {
     renderList(draftTrack(), 'row-1')
 

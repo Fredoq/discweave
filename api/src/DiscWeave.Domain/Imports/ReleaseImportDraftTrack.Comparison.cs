@@ -24,6 +24,8 @@ public sealed partial class ReleaseImportDraftTrack
             Side == other.Side &&
             Title == other.Title &&
             HasNoTitle == other.HasNoTitle &&
+            TitleBeforeLink == other.TitleBeforeLink &&
+            HadNoTitleBeforeLink == other.HadNoTitleBeforeLink &&
             VersionYear == other.VersionYear &&
             HasExplicitVersionYear == other.HasExplicitVersionYear &&
             InheritReleaseArtistCredits == other.InheritReleaseArtistCredits &&

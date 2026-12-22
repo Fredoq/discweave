@@ -149,6 +149,8 @@ type ReleaseImportDraftTrackBase = {
   side?: string | null
   title: string
   hasNoTitle?: boolean
+  titleBeforeLink?: string | null
+  hadNoTitleBeforeLink?: boolean
   versionYear?: number | null
   hasExplicitVersionYear?: boolean
   artistNames: string[]

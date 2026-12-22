@@ -85,7 +85,9 @@ internal static partial class ReleaseImportResponseMapper
             ReleaseImportProviderReferenceMapper.ToResponses(track.ExternalSources),
             track.IsOriginal,
             track.SourceKind == ReleaseImportSourceKind.LocalFiles && track.HasExplicitVersionYear,
-            track.HasNoTitle);
+            track.HasNoTitle,
+            track.TitleBeforeLink,
+            track.HadNoTitleBeforeLink);
     }
 
     private static ReleaseImportLocalFileResponse ToLocalFileResponse(ReleaseImportLocalFileDescriptor localFile)

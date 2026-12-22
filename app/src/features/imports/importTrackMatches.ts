@@ -1,4 +1,8 @@
-import type { ReleaseImportDraftTrack, TrackMatch } from '../catalog/catalogApi'
+import type {
+  ReleaseImportDraftTrack,
+  ReleaseImportDraftTrackPatch,
+  TrackMatch,
+} from '../catalog/catalogApi'
 
 export function formatDurationSeconds(seconds: number | null | undefined) {
   if (seconds == null) {
@@ -124,4 +128,48 @@ function lengthDifference(
   }
 
   return `length within ${difference} ${difference === 1 ? 'second' : 'seconds'}`
+}
+
+/**
+ * The row's own title to keep when it is linked. Switching from one link to
+ * another keeps the first one, unless the title was edited in between.
+ */
+export function titleBeforeLink(
+  track: ReleaseImportDraftTrack,
+): Pick<ReleaseImportDraftTrack, 'hadNoTitleBeforeLink' | 'titleBeforeLink'> {
+  return track.titleBeforeLink && showsLinkedTitle(track)
+    ? {
+        titleBeforeLink: track.titleBeforeLink,
+        hadNoTitleBeforeLink: track.hadNoTitleBeforeLink,
+      }
+    : {
+        titleBeforeLink: track.title,
+        hadNoTitleBeforeLink: Boolean(track.hasNoTitle),
+      }
+}
+
+/**
+ * Leaving a link brings back the row's own title unless it was edited since.
+ */
+export function unlinkPatch(
+  track: ReleaseImportDraftTrack,
+): ReleaseImportDraftTrackPatch {
+  return {
+    selectedTrackId: null,
+    titleBeforeLink: null,
+    hadNoTitleBeforeLink: false,
+    ...(track.titleBeforeLink && showsLinkedTitle(track)
+      ? {
+          title: track.titleBeforeLink,
+          hasNoTitle: Boolean(track.hadNoTitleBeforeLink),
+        }
+      : {}),
+  }
+}
+
+function showsLinkedTitle(track: ReleaseImportDraftTrack): boolean {
+  const linked = track.trackSuggestions.find(
+    ({ id }) => id === track.selectedTrackId,
+  )
+  return linked?.name === track.title
 }

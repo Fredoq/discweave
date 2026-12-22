@@ -265,6 +265,8 @@ function importDraftUpdatePayload(draft: ReleaseImportDraft) {
         trackMode: importDraftTrackMode(track, draft.createCatalogTracks),
         title: track.title,
         hasNoTitle: track.hasNoTitle,
+        titleBeforeLink: track.titleBeforeLink ?? null,
+        hadNoTitleBeforeLink: Boolean(track.hadNoTitleBeforeLink),
         durationSeconds: track.durationSeconds,
         versionYear: hasExplicitVersionYear
           ? (track.versionYear ?? null)

@@ -88,7 +88,9 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
                 track.Issues,
                 trackRequest.IsOriginal,
                 hasExplicitVersionYear,
-                trackRequest.HasNoTitle);
+                trackRequest.HasNoTitle,
+                trackRequest.TitleBeforeLink,
+                trackRequest.HadNoTitleBeforeLink);
             if (track.SourceKind == ReleaseImportSourceKind.ExternalMetadata)
             {
                 draft.ApplyExternalTrackReviewEdit(track, fields);

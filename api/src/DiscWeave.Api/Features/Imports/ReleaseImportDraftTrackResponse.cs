@@ -29,4 +29,6 @@ public sealed record ReleaseImportDraftTrackResponse(
     IReadOnlyList<ReleaseImportProviderReferenceResponse> ExternalSources,
     bool IsOriginal,
     bool HasExplicitVersionYear,
-    bool HasNoTitle);
+    bool HasNoTitle,
+    string? TitleBeforeLink,
+    bool HadNoTitleBeforeLink);

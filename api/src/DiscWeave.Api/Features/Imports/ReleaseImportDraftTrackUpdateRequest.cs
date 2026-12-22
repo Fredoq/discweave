@@ -18,4 +18,6 @@ public sealed record ReleaseImportDraftTrackUpdateRequest(
     IReadOnlyList<ReleaseImportProviderReferenceRequest>? ExternalSources = null,
     bool IsOriginal = false,
     bool HasExplicitVersionYear = false,
-    bool? HasNoTitle = null);
+    bool? HasNoTitle = null,
+    string? TitleBeforeLink = null,
+    bool HadNoTitleBeforeLink = false);

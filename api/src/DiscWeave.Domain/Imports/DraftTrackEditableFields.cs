@@ -19,4 +19,6 @@ public sealed record DraftTrackEditableFields(
     IReadOnlyList<ImportReviewIssue> Issues,
     bool IsOriginal = false,
     bool HasExplicitVersionYear = false,
-    bool? HasNoTitle = null);
+    bool? HasNoTitle = null,
+    string? TitleBeforeLink = null,
+    bool HadNoTitleBeforeLink = false);

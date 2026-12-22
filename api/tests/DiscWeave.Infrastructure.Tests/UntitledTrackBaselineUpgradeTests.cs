@@ -37,14 +37,20 @@ public sealed class UntitledTrackBaselineUpgradeTests(SqliteFixture sqlite) : IC
             _ = await legacy.Database.ExecuteSqlRawAsync("ALTER TABLE tracks DROP COLUMN has_no_title");
             _ = await legacy.Database.ExecuteSqlRawAsync("ALTER TABLE release_tracks DROP COLUMN has_no_title");
             _ = await legacy.Database.ExecuteSqlRawAsync("ALTER TABLE release_import_draft_tracks DROP COLUMN has_no_title");
+            _ = await legacy.Database.ExecuteSqlRawAsync("ALTER TABLE release_import_draft_tracks DROP COLUMN title_before_link");
+            _ = await legacy.Database.ExecuteSqlRawAsync("ALTER TABLE release_import_draft_tracks DROP COLUMN had_no_title_before_link");
         }
 
         SqliteConnection.ClearAllPools();
         await using DiscWeaveDbContext context = new(CreateOptions(connectionString));
-        string script = await File.ReadAllTextAsync(FindUpgradeScript());
+        string script = await File.ReadAllTextAsync(FindUpgradeScript("upgrade-untitled-tracks.sql"));
         _ = await context.Database.ExecuteSqlRawAsync(script);
         SqliteException secondRun = await Assert.ThrowsAsync<SqliteException>(() => context.Database.ExecuteSqlRawAsync(script));
         _ = await context.Database.ExecuteSqlRawAsync("ROLLBACK");
+        // The later script must also apply to a database that already had the first one.
+        _ = await context.Database.ExecuteSqlRawAsync(
+            await File.ReadAllTextAsync(FindUpgradeScript("upgrade-import-title-before-link.sql")));
+        Assert.Empty(await context.ReleaseImportDraftTracks.AsNoTracking().ToArrayAsync());
 
         Track[] upgraded = await context.Tracks.AsNoTracking().ToArrayAsync();
         Assert.Equal(Titles.Length, upgraded.Length);
@@ -54,12 +60,12 @@ public sealed class UntitledTrackBaselineUpgradeTests(SqliteFixture sqlite) : IC
         Assert.Contains("duplicate column", secondRun.Message, StringComparison.Ordinal);
     }
 
-    private static string FindUpgradeScript()
+    private static string FindUpgradeScript(string fileName)
     {
         DirectoryInfo? directory = new(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            string candidate = Path.Combine(directory.FullName, "docs", "backup", "upgrade-untitled-tracks.sql");
+            string candidate = Path.Combine(directory.FullName, "docs", "backup", fileName);
             if (File.Exists(candidate))
             {
                 return candidate;
@@ -68,7 +74,7 @@ public sealed class UntitledTrackBaselineUpgradeTests(SqliteFixture sqlite) : IC
             directory = directory.Parent;
         }
 
-        throw new FileNotFoundException("The one-time untitled track upgrade script was not found");
+        throw new FileNotFoundException("The one-time upgrade script was not found");
     }
 
     private static DbContextOptions<DiscWeaveDbContext> CreateOptions(string connectionString)

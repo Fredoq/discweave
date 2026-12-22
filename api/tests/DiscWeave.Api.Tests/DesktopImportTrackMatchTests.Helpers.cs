@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace DiscWeave.Api.Tests;
 
@@ -47,6 +48,14 @@ public sealed partial class DesktopImportTrackMatchTests
         JsonDocument document = await ReadJsonAsync(response);
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return document;
+    }
+
+    private static async Task<JsonElement> SaveAndReopenRowAsync(HttpClient client, string session, JsonNode draft)
+    {
+        using HttpResponseMessage saved = await client.PutAsJsonAsync($"{session}/drafts/{draft["id"]}", draft);
+        Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
+        using JsonDocument reopened = await GetJsonAsync(client, session);
+        return reopened.RootElement.GetProperty("drafts")[0].GetProperty("tracks")[0].Clone();
     }
 
     private static Task<Guid> CreateArtistAsync(HttpClient client, string name)
