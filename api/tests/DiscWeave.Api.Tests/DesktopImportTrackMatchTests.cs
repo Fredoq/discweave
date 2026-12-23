@@ -114,6 +114,8 @@ public sealed partial class DesktopImportTrackMatchTests(SqliteFixture sqlite) :
     [InlineData("Slammin (Acapella)", "Slammin (Accapella)", null, "possible")]
     [InlineData("The Weekend (12 Inch Mix)", "The Weekend (12\" Mix)", null, "possible")]
     [InlineData("Whole (Steve Angellos Dub)", "Whole (Steve Angello's Dub)", null, "exact")]
+    [InlineData("Knowing We 'll Be Here", "Knowing We'll Be Here", null, "exact")]
+    [InlineData("Rock ’n’ Roll", "Rock n Roll", null, "exact")]
     [InlineData("Звездочка", "Звёздочка", null, "possible")]
     [InlineData("Do You Dream (Steve Angello Mix)", "Do You Dream (Steve Angello Remix)", 242, "possible")]
     [InlineData("Replay The Night (Gabriel & Dresden Remix)", "Replay The Night (Gabriel & Dresden Mix)", 444, null)]

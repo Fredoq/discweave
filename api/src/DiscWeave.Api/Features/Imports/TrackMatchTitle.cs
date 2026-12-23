@@ -61,7 +61,10 @@ internal static partial class TrackMatchTitle
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex UnbracketedFeaturing();
 
-    [GeneratedRegex(@"['’‘ʼ`´]")]
+    // A stray space before a contraction, as in "We 'll", belongs to the apostrophe.
+    [GeneratedRegex(
+        @"\s*['’‘ʼ`´](?=(?:s|t|d|m|ll|re|ve)\b)|['’‘ʼ`´]",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Apostrophe();
 
     [GeneratedRegex(@"\brmx\b")]
