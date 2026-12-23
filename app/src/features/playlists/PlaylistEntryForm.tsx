@@ -1,3 +1,4 @@
+import { TrackTitle } from '../tracks/TrackTitle'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, X } from 'lucide-react'
 import { createManualRecordId } from '../manualEntry/manualEntryUtils'
@@ -325,7 +326,12 @@ export function PlaylistEntryForm({
                     key={track.id}
                   >
                     <div>
-                      <strong>{track.title}</strong>
+                      <strong>
+                        <TrackTitle
+                          title={track.title}
+                          hasNoTitle={track.hasNoTitle}
+                        />
+                      </strong>
                       <span>
                         {track.artist} · {track.release.title}
                       </span>

@@ -35,7 +35,8 @@ public static partial class ExportsEndpointRouteBuilderExtensions
             track is null ? ToDurationSeconds(releaseTrack) : ToDurationSeconds(track),
             artistCredits,
             [],
-            releaseTrack.Id.Value);
+            releaseTrack.Id.Value,
+            track?.HasNoTitle ?? releaseTrack.HasNoTitle);
     }
 
     private static ReleaseArtistCreditResponse ToReleaseTrackArtistCreditResponse(

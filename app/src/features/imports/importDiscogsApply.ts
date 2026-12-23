@@ -1,3 +1,4 @@
+import { isUntitledPlaceholder } from '../tracks/untitledTrack'
 import type { ArtistRecord } from '../artists/artistsData'
 import type {
   CatalogDictionaries,
@@ -222,6 +223,7 @@ function applyDiscogsTracklist(
             disc: partialTracklist ? track.disc : (discogsTrack.disc ?? null),
             side: partialTracklist ? track.side : (discogsTrack.side ?? null),
             title: discogsTrack.title,
+            hasNoTitle: isUntitledPlaceholder(discogsTrack.title),
             durationSeconds:
               discogsTrack.durationSeconds ?? track.durationSeconds ?? null,
             inheritReleaseArtistCredits:

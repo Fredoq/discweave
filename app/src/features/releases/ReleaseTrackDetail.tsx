@@ -1,3 +1,5 @@
+import { TrackTitleFields } from '../tracks/TrackTitleFields'
+import type { TrackTitleValue } from '../tracks/untitledTrack'
 import type { ReactNode, RefObject } from 'react'
 import type { ArtistRecord } from '../artists/artistsData'
 import type { DurationParts } from '../catalog/durationFormat'
@@ -17,9 +19,10 @@ export type ReleaseTrackDetailProps = {
   artists: ArtistRecord[]
   clearExistingTrack: (trackId: string) => void
   creditRoleOptions: string[]
+  handleDraftTrackTitleChange: (trackId: string, value: TrackTitleValue) => void
   handleDraftTrackChange: (
     trackId: string,
-    field: 'title' | 'existingTrackQuery' | 'disc' | 'side' | 'versionYear',
+    field: 'existingTrackQuery' | 'disc' | 'side' | 'versionYear',
     value: string,
   ) => void
   handleDraftTrackDurationChange: (
@@ -59,6 +62,7 @@ export function ReleaseTrackDetail({
   clearExistingTrack,
   creditRoleOptions,
   handleDraftTrackChange,
+  handleDraftTrackTitleChange,
   handleDraftTrackDurationChange,
   handleTrackArtistChange,
   handleTrackDraftArtistChange,
@@ -146,21 +150,14 @@ export function ReleaseTrackDetail({
         </div>
       ) : null}
       <div className="release-track-detail-grid">
-        <label className="release-track-title-field">
-          <span>Track title</span>
-          <input
-            aria-label="Track title"
-            ref={selectedDraftTrackTitleRef}
-            value={selectedDraftTrack.title}
-            onChange={(event) =>
-              handleDraftTrackChange(
-                selectedDraftTrack.id,
-                'title',
-                event.target.value,
-              )
-            }
-          />
-        </label>
+        <TrackTitleFields
+          inputRef={selectedDraftTrackTitleRef}
+          key={selectedDraftTrack.id}
+          value={selectedDraftTrack}
+          onChange={(value) =>
+            handleDraftTrackTitleChange(selectedDraftTrack.id, value)
+          }
+        />
         <label className="release-track-year-field">
           <span>Track year</span>
           <input

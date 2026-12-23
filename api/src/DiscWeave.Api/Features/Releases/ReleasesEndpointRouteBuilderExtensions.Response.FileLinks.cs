@@ -40,7 +40,8 @@ public static partial class ReleasesEndpointRouteBuilderExtensions
             durationSeconds,
             credits,
             linkedFilesByReleaseTrackId.GetValueOrDefault(releaseTrack.Id, []),
-            releaseTrack.Id.Value);
+            releaseTrack.Id.Value,
+            track?.HasNoTitle ?? releaseTrack.HasNoTitle);
     }
 
     private static ReleaseArtistCreditResponse ToReleaseTrackArtistCreditResponse(

@@ -6,6 +6,8 @@ public sealed record TrackRequest
 {
     public string Title { get; init; } = string.Empty;
 
+    public bool? HasNoTitle { get; init; }
+
     public int? DurationSeconds { get; init; }
 
     public int? VersionYear { get; init; }

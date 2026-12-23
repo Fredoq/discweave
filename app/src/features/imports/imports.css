@@ -389,7 +389,7 @@
 }
 
 .imports-tracklist-layout {
-  grid-template-columns: minmax(190px, 0.68fr) minmax(0, 1.32fr);
+  grid-template-columns: minmax(300px, 0.8fr) minmax(0, 1.2fr);
 }
 
 .imports-tracklist-master {

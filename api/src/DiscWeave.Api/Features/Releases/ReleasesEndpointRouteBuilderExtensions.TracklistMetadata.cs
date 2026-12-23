@@ -1,3 +1,4 @@
+using DiscWeave.Api.Features.Tracks;
 using DiscWeave.Api.Features.ExternalSources;
 using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.Credits;
@@ -20,7 +21,7 @@ public static partial class ReleasesEndpointRouteBuilderExtensions
 
     private static void ApplyTrackRequestMetadata(Track track, ReleaseTrackRequest trackRequest, int? releaseYear)
     {
-        track.Rename(RequiredTrackTitle(trackRequest));
+        TrackTitleMarker.Rename(track, RequiredTrackTitle(trackRequest), trackRequest.HasNoTitle);
         track.UpdateDetails(TrackDetailsFromRequest(trackRequest));
         if ((trackRequest.VersionYear ?? releaseYear) is { } versionYear)
         {
@@ -35,7 +36,7 @@ public static partial class ReleasesEndpointRouteBuilderExtensions
         string title = trackRequest.Title?.Trim() ?? string.Empty;
         if (title.Length > 0)
         {
-            track.Rename(title);
+            TrackTitleMarker.Rename(track, title, trackRequest.HasNoTitle);
         }
 
         if (trackRequest.DurationSeconds is { } durationSeconds)

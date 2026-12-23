@@ -1,3 +1,4 @@
+import { TrackTitle } from './TrackTitle'
 import { useState, type DragEvent } from 'react'
 import type {
   CatalogDictionaries,
@@ -203,7 +204,12 @@ function TrackStackMemberButton({
           }
         >
           <span className="track-stack-member-title">
-            <strong>{member.track.title}</strong>
+            <strong>
+              <TrackTitle
+                title={member.track.title}
+                hasNoTitle={member.track.hasNoTitle}
+              />
+            </strong>
             <span className="track-stack-member-details">
               {groupKey === 'other' ? (
                 <span className="track-stack-member-connector">

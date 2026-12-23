@@ -32,6 +32,7 @@ describe('ReleaseTrackDetail', () => {
         clearExistingTrack={vi.fn()}
         creditRoleOptions={[]}
         handleDraftTrackChange={vi.fn()}
+        handleDraftTrackTitleChange={vi.fn()}
         handleDraftTrackDurationChange={vi.fn()}
         handleTrackArtistChange={vi.fn()}
         handleTrackDraftArtistChange={vi.fn()}

@@ -1,3 +1,5 @@
+import { TrackTitleFields } from './TrackTitleFields'
+import { isUntitledPlaceholder } from './untitledTrack'
 import { useState, type Dispatch, type SetStateAction } from 'react'
 import './tracks.css'
 import { ManualEntryPanel } from '../manualEntry/ManualEntryPanel'
@@ -69,6 +71,7 @@ export function TrackEntryForm({
     'creditRole',
   )
   const [title, setTitle] = useState(initialTrack?.title ?? '')
+  const [hasNoTitle, setHasNoTitle] = useState(initialTrack?.hasNoTitle)
   const [artist, setArtist] = useState('')
   const [versionYear, setVersionYear] = useState(
     initialTrack?.versionYear ?? '',
@@ -208,6 +211,7 @@ export function TrackEntryForm({
       ...(initialTrack ?? undefined),
       id: initialTrack?.id ?? createManualRecordId('track', trackTitle),
       title: trackTitle,
+      hasNoTitle,
       artistId: primaryCredit?.artistId,
       artist:
         primaryCredit?.artist ??
@@ -246,6 +250,7 @@ export function TrackEntryForm({
   ) {
     if (groups.core) {
       setTitle(detail.draft.title)
+      setHasNoTitle(isUntitledPlaceholder(detail.draft.title))
       setDurationParts(
         detail.draft.durationSeconds
           ? durationSecondsToParts(detail.draft.durationSeconds)
@@ -294,14 +299,15 @@ export function TrackEntryForm({
               </div>
             </div>
             <div className="track-core-grid">
-              <label className="track-core-title-field">
-                <span>Title</span>
-                <input
-                  value={title}
-                  onChange={(event) => setTitle(event.target.value)}
-                  required
-                />
-              </label>
+              <TrackTitleFields
+                isRequired
+                label="Title"
+                value={{ title, hasNoTitle }}
+                onChange={(value) => {
+                  setTitle(value.title)
+                  setHasNoTitle(value.hasNoTitle)
+                }}
+              />
               <div className="track-duration-field">
                 <span>Duration</span>
                 <fieldset

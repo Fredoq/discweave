@@ -40,7 +40,8 @@ public sealed record ReleaseTracklistItemResponse(
     int? DurationSeconds,
     IReadOnlyList<ReleaseArtistCreditResponse> ArtistCredits,
     IReadOnlyList<ReleaseTrackLinkedLocalFileResponse> LinkedLocalFiles,
-    Guid? ReleaseTrackId = null);
+    Guid? ReleaseTrackId = null,
+    bool? HasNoTitle = null);
 
 public sealed record ReleaseTrackLinkedLocalFileResponse(
     Guid LocalAudioFileId,

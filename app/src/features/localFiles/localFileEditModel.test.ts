@@ -68,6 +68,29 @@ describe('localFileEditModel', () => {
     expect(editableFile?.tags.catalogNumber).toBe('BLRDCD 05')
   })
 
+  it('keeps the written title for file names and tags of a track without a title', () => {
+    const track: TrackRecord = {
+      id: 'untitled',
+      title: 'Untitled (Siriusmo Remix)',
+      artist: 'Modeselektor',
+      release: { title: 'EP', artist: 'Modeselektor', year: '', label: '' },
+      trackNumber: '1',
+      duration: '4:00',
+      relationHint: '',
+      tags: [],
+      credits: [],
+      releaseAppearances: [],
+      relations: [],
+      digitalFiles: [editableDigitalFile('local', '/music/1.flac', 'sha256:a')],
+    }
+
+    const marked = localEditableFileFromTrack({ ...track, hasNoTitle: true })
+
+    expect(marked?.title).toBe('Untitled (Siriusmo Remix)')
+    expect(marked?.tags.title).toBe('Untitled (Siriusmo Remix)')
+    expect(marked).toEqual(localEditableFileFromTrack(track))
+  })
+
   it('uses the first structured release label for file tags', () => {
     const track: TrackRecord = {
       id: 'its-like-that-radio-edit',

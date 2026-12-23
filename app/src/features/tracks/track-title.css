@@ -1,0 +1,34 @@
+.track-title-placeholder {
+  color: var(--color-muted);
+  font-style: italic;
+  font-weight: 560;
+}
+
+.track-title-fields input.track-title-placeholder:disabled {
+  border-color: var(--color-border);
+  background: #f3f4f1;
+  color: var(--color-muted);
+  font-style: italic;
+}
+
+.track-title-fields {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px;
+  align-items: end;
+  min-width: 0;
+}
+
+.track-title-fields .track-title-marker {
+  min-height: 34px;
+  justify-self: start;
+}
+
+.track-title-fields .track-title-hint {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}

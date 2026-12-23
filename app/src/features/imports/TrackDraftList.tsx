@@ -8,11 +8,17 @@ import type {
   ReleaseImportDraftTrackPatch,
   ReleaseImportSourceKind,
   ReleaseImportTrackMode,
+  TrackMatch,
 } from '../catalog/catalogApi'
 import {
   effectiveTrackArtistCredits,
   withTrackArtistCredits,
 } from './importHelpers'
+import {
+  countTracksWithMatches,
+  titleBeforeLink,
+  unlinkPatch,
+} from './importTrackMatches'
 import { useImportTrackPlayback } from './useImportTrackPlayback'
 import { DraftRatingsProvider, ReleaseRatingBar } from './ImportDraftRatings'
 import {
@@ -104,10 +110,26 @@ export function TrackDraftList({
       return
     }
 
+    updateTrack(trackId, { trackMode, ...unlinkPatch(track) })
+  }
+
+  // Confirmation applies the row title to the linked track, so start from the
+  // linked track's title instead of silently renaming it.
+  function linkTrack(trackId: string, match: TrackMatch) {
+    const track = tracks.find((item) => item.id === trackId)
+    if (!track) {
+      return
+    }
+
     updateTrack(trackId, {
-      trackMode,
-      selectedTrackId:
-        trackMode === 'link' ? (track.selectedTrackId ?? null) : null,
+      selectedTrackId: match.id,
+      title: match.name,
+      hasNoTitle: match.hasNoTitle,
+      ...titleBeforeLink(track),
+      trackMode: 'link',
+      trackSuggestions: track.trackSuggestions.some(({ id }) => id === match.id)
+        ? track.trackSuggestions
+        : [{ ...match, match: 'linked' }, ...track.trackSuggestions],
     })
   }
 
@@ -159,8 +181,11 @@ export function TrackDraftList({
     )
   }
 
+  const matchCount = countTracksWithMatches(tracks)
   const selectedTrackCredits = effectiveTrackArtistCredits(selectedTrack)
-  const selectedTrackMode = selectedTrack.trackMode ?? defaultTrackMode()
+  const selectedTrackMode =
+    selectedTrack.trackMode ??
+    (selectedTrack.selectedTrackId ? 'link' : defaultTrackMode())
   const selectedTrackVersionYear =
     selectedTrack.sourceKind === 'localFiles' &&
     selectedTrack.hasExplicitVersionYear
@@ -183,7 +208,9 @@ export function TrackDraftList({
           <div>
             <strong>Tracklist</strong>
             <span>
-              {tracks.length} tracks · selected track {selectedTrackIndex + 1}
+              {tracks.length} tracks
+              {matchCount > 0 ? ` · ${matchCount} with matches` : ''} · selected
+              track {selectedTrackIndex + 1}
             </span>
           </div>
         </div>
@@ -200,7 +227,6 @@ export function TrackDraftList({
             artists={artists}
             canInheritReleaseMainArtists={canInheritReleaseMainArtists}
             creditRoleOptions={creditRoleOptions}
-            defaultTrackMode={defaultTrackMode}
             draftArtist={draftArtist}
             isVariousArtists={isVariousArtists}
             releaseMainArtistCredits={releaseMainArtistCredits}
@@ -216,6 +242,7 @@ export function TrackDraftList({
             onAddTrackArtist={addTrackArtist}
             onDraftArtistChange={setDraftArtist}
             onDraftArtistIdChange={setDraftArtistId}
+            onLinkTrack={linkTrack}
             onTrackArtistCreditsChange={updateTrackArtistCredits}
             onTrackModeChange={updateTrackMode}
             onTrackPatch={updateTrack}

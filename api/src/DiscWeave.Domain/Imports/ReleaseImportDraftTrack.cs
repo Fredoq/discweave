@@ -1,3 +1,4 @@
+using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.SharedKernel.Errors;
 using DiscWeave.Domain.SharedKernel.Ids;
 using DiscWeave.Domain.SharedKernel.Interfaces;
@@ -51,6 +52,13 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
     public string? Disc { get; private set; }
     public string? Side { get; private set; }
     public string Title { get; private set; }
+    public bool HasNoTitle { get; private set; }
+
+    /// <summary>
+    /// The row's own title while it is linked, because linking copies the catalog title into the row.
+    /// </summary>
+    public string? TitleBeforeLink { get; private set; }
+    public bool HadNoTitleBeforeLink { get; private set; }
     public int? VersionYear { get; private set; }
     public bool HasExplicitVersionYear { get; private set; }
     public bool InheritReleaseArtistCredits { get; private set; }
@@ -147,6 +155,8 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
         string? disc = TrimMarkerOrNull(fields.Disc, nameof(fields.Disc), "release_import.track_disc_too_long");
         string? side = TrimMarkerOrNull(fields.Side, nameof(fields.Side), "release_import.track_side_too_long");
         string title = Guard.RequiredText(fields.Title, nameof(fields.Title), "release_import.track_title_required");
+        bool hasNoTitle = fields.HasNoTitle ??
+            (title == Title ? HasNoTitle : UntitledTrackTitle.IsPlaceholder(title));
         TimeSpan? duration = fields.Duration;
         int? versionYear = NormalizeVersionYear(fields.VersionYear);
         bool hasExplicitVersionYear = SourceKind == ReleaseImportSourceKind.LocalFiles && fields.HasExplicitVersionYear;
@@ -155,6 +165,8 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
             nameof(fields.TrackMode),
             TrackModeInvalidCode);
         TrackId? selectedTrackId = NormalizeSelectedTrackId(trackMode, fields.SelectedTrackId);
+        string? titleBeforeLink = trackMode == ReleaseImportTrackMode.Link ? TrimOrNull(fields.TitleBeforeLink) : null;
+        bool hadNoTitleBeforeLink = titleBeforeLink is not null && fields.HadNoTitleBeforeLink;
         string artistCreditsJson = ImportJson.Serialize(NormalizeArtistCredits(
             fields.ArtistCredits,
             fields.ArtistNames,
@@ -168,6 +180,9 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
             Disc != disc ||
             Side != side ||
             Title != title ||
+            HasNoTitle != hasNoTitle ||
+            TitleBeforeLink != titleBeforeLink ||
+            HadNoTitleBeforeLink != hadNoTitleBeforeLink ||
             Duration != duration ||
             VersionYear != versionYear ||
             HasExplicitVersionYear != hasExplicitVersionYear ||
@@ -185,6 +200,9 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
         Disc = disc;
         Side = side;
         Title = title;
+        HasNoTitle = hasNoTitle;
+        TitleBeforeLink = titleBeforeLink;
+        HadNoTitleBeforeLink = hadNoTitleBeforeLink;
         Duration = duration;
         VersionYear = versionYear;
         HasExplicitVersionYear = hasExplicitVersionYear;
@@ -198,50 +216,6 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
         _selectedArtistIdsJson = selectedArtistIdsJson;
         _issuesJson = issuesJson;
         return changed;
-    }
-
-    private static List<ReleaseImportArtistCredit> NormalizeArtistCredits(
-        IReadOnlyList<ReleaseImportArtistCredit>? artistCredits,
-        IReadOnlyList<string> artistNames,
-        IReadOnlyList<Guid> selectedArtistIds)
-    {
-        if (artistCredits is { Count: > 0 })
-        {
-            return
-            [
-                .. artistCredits
-                    .Select(credit => new ReleaseImportArtistCredit(
-                        credit.ArtistId,
-                        TrimOrNull(credit.Name) ?? string.Empty,
-                        TrimOrNull(credit.Role) ?? string.Empty,
-                        NormalizeArtistCreditExternalSource(credit.ExternalSource)))
-                    .Where(credit =>
-                        credit.ArtistId is not null ||
-                        !string.IsNullOrWhiteSpace(credit.Name) ||
-                        credit.ExternalSource is not null)
-            ];
-        }
-
-        List<ReleaseImportArtistCredit> credits = [];
-        for (int index = 0; index < artistNames.Count; index++)
-        {
-            string? name = TrimOrNull(artistNames[index]);
-            Guid? artistId = index < selectedArtistIds.Count ? selectedArtistIds[index] : null;
-            if (artistId is null && string.IsNullOrWhiteSpace(name))
-            {
-                continue;
-            }
-
-            credits.Add(new ReleaseImportArtistCredit(artistId, name ?? string.Empty, "mainArtist", null));
-        }
-
-        return credits;
-    }
-
-    private static ReleaseImportArtistCreditExternalSource? NormalizeArtistCreditExternalSource(
-        ReleaseImportArtistCreditExternalSource? source)
-    {
-        return ReleaseImportArtistCreditExternalSourceNormalizer.Normalize(source);
     }
 
     private static string? TrimOrNull(string? value)

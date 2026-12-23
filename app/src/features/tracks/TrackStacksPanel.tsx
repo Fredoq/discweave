@@ -1,3 +1,4 @@
+import { TrackTitle } from './TrackTitle'
 import {
   dateAdded,
   sortByDateAdded,
@@ -431,7 +432,12 @@ export function TrackStacksPanel({
                       : undefined
                   }
                 >
-                  <strong>{stack.original.title}</strong>
+                  <strong>
+                    <TrackTitle
+                      title={stack.original.title}
+                      hasNoTitle={stack.original.hasNoTitle}
+                    />
+                  </strong>
                   <span>{trackArtistDisplay(stack.original)}</span>
                 </button>
                 <TrackStackFacts

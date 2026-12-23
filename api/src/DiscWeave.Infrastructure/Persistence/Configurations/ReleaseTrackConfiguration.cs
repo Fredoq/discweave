@@ -73,6 +73,10 @@ internal sealed class ReleaseTrackConfiguration : IEntityTypeConfiguration<Relea
             durationProperty.Metadata.SetValueComparer(PersistenceValueConverters.OptionalTimeSpanComparer);
         });
 
+        _ = builder.Property(track => track.HasNoTitle)
+            .HasColumnName("has_no_title")
+            .IsRequired();
+
         PropertyBuilder titleOverrideProperty = builder.Property(track => track.TitleOverride)
             .HasColumnName("title_override")
             .HasMaxLength(1024)

@@ -13,7 +13,8 @@ public sealed record TrackResponse(
     IReadOnlyList<ExternalSourceReferenceResponse> ExternalSources,
     IReadOnlyList<TrackCreditResponse> Credits,
     IReadOnlyList<TrackReleaseAppearanceResponse> ReleaseAppearances,
-    IReadOnlyList<TrackDigitalFileResponse> DigitalFiles);
+    IReadOnlyList<TrackDigitalFileResponse> DigitalFiles,
+    bool? HasNoTitle = null);
 
 public sealed record TrackCreditResponse(Guid ArtistId, string ArtistName, string Role, IReadOnlyList<string> Roles);
 

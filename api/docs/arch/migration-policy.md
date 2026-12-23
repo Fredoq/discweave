@@ -44,6 +44,30 @@ The script maps 1-5 to 1, 6-9 to 2-5, and 10 to a standout 5, keeps every other
 table untouched, and refuses to run twice. JSON restore applies the same
 mapping to snapshots older than `formatVersion: 3`.
 
+## Untitled track baseline upgrade
+
+The "No title" marker adds a `has_no_title` column to `tracks`,
+`release_tracks`, and `release_import_draft_tracks`. Under the baseline
+exception the application has no upgrade path for it. An import row also keeps
+its own title while it is linked, in `title_before_link` and
+`had_no_title_before_link` of `release_import_draft_tracks`. An existing
+database is upgraded once with
+[`upgrade-untitled-tracks.sql`](../backup/upgrade-untitled-tracks.sql) and
+[`upgrade-import-title-before-link.sql`](../backup/upgrade-import-title-before-link.sql):
+quit DiscWeave, copy the whole data directory, then from the repository root run
+both commands
+
+```sh
+sqlite3 -bail "$HOME/Library/Application Support/DiscWeave/discweave.sqlite" < api/docs/backup/upgrade-untitled-tracks.sql
+sqlite3 -bail "$HOME/Library/Application Support/DiscWeave/discweave.sqlite" < api/docs/backup/upgrade-import-title-before-link.sql
+```
+
+The first script also marks existing `Untitled` titles by the same rule as the
+application. Both write only new columns, so titles, files, ratings, and
+relations stay as they are. The scripts are independent. A script that was
+already applied stops with `duplicate column name` and changes nothing, so the
+other one can still be run.
+
 ## Rules
 
 - Do not reintroduce generated EF Core migrations unless a future task explicitly scopes a durable upgrade path.

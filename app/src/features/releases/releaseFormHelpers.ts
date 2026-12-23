@@ -65,6 +65,7 @@ export function draftTracksFromRelease(
           disc: releaseTrack.disc ?? '',
           side: releaseTrack.side ?? '',
           title: releaseTrack.title || linkedTrack?.title || '',
+          hasNoTitle: releaseTrack.hasNoTitle ?? linkedTrack?.hasNoTitle,
           durationParts: durationTextToParts(rowDuration),
           versionYear: linkedTrack?.versionYear ?? '',
           versionYearInheritedFromRelease: false,
@@ -129,6 +130,7 @@ export function draftTracksFromRelease(
         disc: appearance.disc ?? '',
         side: appearance.side ?? '',
         title: track.title,
+        hasNoTitle: track.hasNoTitle,
         durationParts: durationTextToParts(appearance.duration),
         versionYear: track.versionYear ?? '',
         versionYearInheritedFromRelease: false,
@@ -231,13 +233,11 @@ export function existingTrackSuggestions(
         ? 0
         : 1,
     }))
-    .sort((first, second) => {
-      if (first.priority !== second.priority) {
-        return first.priority - second.priority
-      }
-
-      return first.track.title.localeCompare(second.track.title)
-    })
+    .sort(
+      (first, second) =>
+        first.priority - second.priority ||
+        first.track.title.localeCompare(second.track.title),
+    )
     .slice(0, 5)
     .map(({ track }) => track)
 }

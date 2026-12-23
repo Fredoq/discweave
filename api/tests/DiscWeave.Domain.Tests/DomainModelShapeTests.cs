@@ -191,7 +191,7 @@ public sealed class DomainModelShapeTests
             : type == typeof(RatingCriterion)
             ? 10
             : type == typeof(RatingValue) || type == typeof(RatingAverage) ? 6
-            : type == typeof(ReleaseTrack) ? 9
+            : type == typeof(ReleaseTrack) ? 10
             : type == typeof(TrackRelationParserRule) ? 10
             : type == typeof(TagRoleMapping) ? 7
             : type == typeof(Release)
@@ -199,7 +199,7 @@ public sealed class DomainModelShapeTests
             : type == typeof(Playlist)
             ? 7
             : type == typeof(Track)
-            ? 8
+            ? 9
             : type == typeof(ArtistRelation) ||
             type == typeof(SmartPlaylistRules)
             ? 6
@@ -220,8 +220,8 @@ public sealed class DomainModelShapeTests
             : type == typeof(Release)
             ? 12
             : type == typeof(ReleaseTrack) // RelinkTrack preserves release-row IDs and file associations during Track merges.
-            ? 10
-            : type == typeof(Track) ? 10
+            ? 11
+            : type == typeof(Track) ? 11
             : 5;
     }
 

@@ -6,6 +6,7 @@ export type PlaylistBuilderRow = {
   key: string
   trackId?: string
   title: string
+  hasNoTitle?: boolean
   artist: string
   releaseTitle: string
   duration: string
@@ -68,6 +69,7 @@ export function projectPlaylistTracks(
         key: `entry-${index}`,
         trackId: entry.id,
         title: track?.title ?? entry.title ?? 'Unavailable track',
+        hasNoTitle: track?.hasNoTitle,
         artist: track?.artist ?? entry.subtitle ?? 'Unknown artist',
         releaseTitle: track?.release.title ?? '',
         duration: track?.duration ?? '',

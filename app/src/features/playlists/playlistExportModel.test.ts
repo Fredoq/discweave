@@ -66,6 +66,26 @@ function playlist(): PlaylistRecord {
 }
 
 describe('playlist export row preparation', () => {
+  it('exports the written title of a track without a title', () => {
+    const untitled = {
+      ...track('a', [file('a', '/music/a.flac')]),
+      title: 'Untitled (Siriusmo Remix)',
+    }
+    const source = {
+      ...playlist(),
+      serverEntries: [
+        { kind: 'track' as const, id: 'a', title: '', subtitle: '' },
+      ],
+    }
+
+    const marked = createPlaylistExportRows(source, [
+      { ...untitled, hasNoTitle: true },
+    ])
+
+    expect(marked[0].title).toBe('Untitled (Siriusmo Remix)')
+    expect(marked).toEqual(createPlaylistExportRows(source, [untitled]))
+  })
+
   it('preserves exact occurrence order, repeats, and independent row identities', () => {
     const rows = createPlaylistExportRows(playlist(), [track('B'), track('A')])
     expect(rows.map((row) => row.trackId)).toEqual(['A', 'B', 'A'])

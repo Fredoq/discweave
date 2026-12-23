@@ -238,6 +238,7 @@ function toReleaseTracklistRow(
     trackId: track.trackId ?? undefined,
     isReleaseOnly: track.isReleaseOnly,
     title: track.title,
+    hasNoTitle: Boolean(track.hasNoTitle),
     position: track.position.toString(),
     disc: track.disc ?? undefined,
     side: track.side ?? undefined,
@@ -384,6 +385,7 @@ export function toTrackRecord({
   return {
     id: track.id,
     title: track.title,
+    hasNoTitle: Boolean(track.hasNoTitle),
     artistId: mainCredit?.artistId,
     artist: trackArtist,
     release: {

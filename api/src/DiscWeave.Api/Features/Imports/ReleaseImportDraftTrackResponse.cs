@@ -19,7 +19,7 @@ public sealed record ReleaseImportDraftTrackResponse(
     IReadOnlyList<ReleaseImportArtistCreditResponse> ArtistCredits,
     bool InheritReleaseArtistCredits,
     IReadOnlyList<EntitySuggestionResponse> ArtistSuggestions,
-    IReadOnlyList<EntitySuggestionResponse> TrackSuggestions,
+    IReadOnlyList<TrackMatchResponse> TrackSuggestions,
     string TrackMode,
     bool IsSkipped,
     Guid? SelectedTrackId,
@@ -28,4 +28,7 @@ public sealed record ReleaseImportDraftTrackResponse(
     ReleaseImportFileMoveHintResponse? MoveHint,
     IReadOnlyList<ReleaseImportProviderReferenceResponse> ExternalSources,
     bool IsOriginal,
-    bool HasExplicitVersionYear);
+    bool HasExplicitVersionYear,
+    bool HasNoTitle,
+    string? TitleBeforeLink,
+    bool HadNoTitleBeforeLink);

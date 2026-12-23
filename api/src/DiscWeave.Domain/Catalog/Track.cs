@@ -29,6 +29,7 @@ public sealed class Track : IEntity<TrackId>, ICreditTarget
         CollectionId = collectionId;
         Id = id;
         Title = title;
+        HasNoTitle = UntitledTrackTitle.IsPlaceholder(title);
         Details = details;
         Metadata = metadata;
         _externalSources = [.. externalSources ?? []];
@@ -41,6 +42,12 @@ public sealed class Track : IEntity<TrackId>, ICreditTarget
     public TrackId Id { get; private set; }
 
     public string Title { get; private set; }
+
+    /// <summary>
+    /// Marks a track that has no real title. <see cref="Title"/> keeps the written
+    /// text, so file names, tags, and exports do not depend on this marker.
+    /// </summary>
+    public bool HasNoTitle { get; private set; }
 
     public string DisplayName => Title;
 
@@ -71,9 +78,20 @@ public sealed class Track : IEntity<TrackId>, ICreditTarget
             Cataloging.Empty);
     }
 
+    /// <summary>
+    /// Renames the track. New text decides whether the track has a title; unchanged
+    /// text keeps the current marker.
+    /// </summary>
     public void Rename(string title)
     {
+        string normalized = Guard.RequiredText(title, nameof(title), "track.title_required");
+        Rename(normalized, normalized == Title ? HasNoTitle : UntitledTrackTitle.IsPlaceholder(normalized));
+    }
+
+    public void Rename(string title, bool hasNoTitle)
+    {
         Title = Guard.RequiredText(title, nameof(title), "track.title_required");
+        HasNoTitle = hasNoTitle;
     }
 
     public void UpdateDetails(TrackDetails details)
@@ -114,7 +132,7 @@ public sealed class Track : IEntity<TrackId>, ICreditTarget
     {
         ArgumentNullException.ThrowIfNull(details);
 
-        return new Track(CollectionId, Id, Title, details, Metadata, Cataloging, _externalSources);
+        return new Track(CollectionId, Id, Title, details, Metadata, Cataloging, _externalSources) { HasNoTitle = HasNoTitle };
     }
 
     public Track WithDuration(TimeSpan duration)
@@ -126,6 +144,6 @@ public sealed class Track : IEntity<TrackId>, ICreditTarget
     {
         ArgumentNullException.ThrowIfNull(cataloging);
 
-        return new Track(CollectionId, Id, Title, Details, Metadata, cataloging, _externalSources);
+        return new Track(CollectionId, Id, Title, Details, Metadata, cataloging, _externalSources) { HasNoTitle = HasNoTitle };
     }
 }

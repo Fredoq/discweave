@@ -144,6 +144,7 @@ public static partial class ExportsEndpointRouteBuilderExtensions
         foreach (TrackResponse response in tracks)
         {
             var track = Track.Create(collectionId, new TrackId(response.Id), response.Title);
+            TrackTitleMarker.Rename(track, response.Title, response.HasNoTitle);
             if (response.DurationSeconds is { } durationSeconds)
             {
                 track.UpdateDetails(TrackDetails.Empty.WithDuration(TimeSpan.FromSeconds(durationSeconds)));

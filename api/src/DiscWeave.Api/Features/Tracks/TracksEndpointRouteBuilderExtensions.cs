@@ -269,7 +269,7 @@ public static partial class TracksEndpointRouteBuilderExtensions
             "Track genre is invalid",
             cancellationToken);
 
-        track.Rename(request.Title);
+        TrackTitleMarker.Rename(track, request.Title, request.HasNoTitle);
         TrackDetails details = TrackDetails.Empty;
         if (request.DurationSeconds is { } durationSeconds)
         {

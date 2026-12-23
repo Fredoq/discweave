@@ -19,7 +19,7 @@ public sealed partial class DesktopImportRelationSuggestionTests
             audioMetadata = new
             {
                 title,
-                artists = Array.Empty<string>(),
+                artists = new[] { "Run-DMC" },
                 albumTitle = (string?)null,
                 albumArtists = Array.Empty<string>(),
                 catalogNumber = (string?)null,

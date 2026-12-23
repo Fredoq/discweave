@@ -183,7 +183,7 @@ public sealed partial class ReleaseImportConfirmationService
 
     private static void ApplyDraftTrackMetadata(Track track, ReleaseImportDraftTrack draftTrack)
     {
-        track.Rename(draftTrack.Title);
+        track.Rename(draftTrack.Title, draftTrack.HasNoTitle);
         if (draftTrack.Duration is { } duration)
         {
             track.UpdateDetails(track.Details.WithDuration(duration));

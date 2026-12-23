@@ -1,3 +1,4 @@
+import { TrackTitle } from './TrackTitle'
 import type { ReactNode, Ref } from 'react'
 import { DeleteSessionRecordButton } from '../manualEntry/DeleteSessionRecordButton'
 import type { PlaylistRecord } from '../playlists/playlistsData'
@@ -59,7 +60,7 @@ export function TrackDetailHeader /* NOSONAR */(props: TrackDetailHeaderProps) {
         ) : null}
       </div>
       <h2 id="track-detail-title" tabIndex={-1}>
-        {track.title}
+        <TrackTitle title={track.title} hasNoTitle={track.hasNoTitle} />
       </h2>
       <p>{trackArtistDisplay(track)}</p>
       {hasActions ? (

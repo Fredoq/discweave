@@ -7,6 +7,32 @@ export type EntitySuggestion = {
   identityHint?: string | null
 }
 
+export type TrackMatch = {
+  id: string
+  name: string
+  hasNoTitle: boolean
+  match: 'exact' | 'possible' | 'linked' | 'search'
+  reason?:
+    | 'titleAndArtists'
+    | 'sharedArtist'
+    | 'titleVariant'
+    | 'noTitle'
+    | 'remixerCredit'
+    | null
+  sharedArtists: string[]
+  viaAlias: boolean
+  artists: string[]
+  versionYear?: number | null
+  durationSeconds?: number | null
+  release?: {
+    id: string
+    title: string
+    position: number
+    disc?: string | null
+    side?: string | null
+  } | null
+}
+
 export type ImportIssue = {
   code: string
   message: string
@@ -123,13 +149,16 @@ type ReleaseImportDraftTrackBase = {
   disc?: string | null
   side?: string | null
   title: string
+  hasNoTitle?: boolean
+  titleBeforeLink?: string | null
+  hadNoTitleBeforeLink?: boolean
   versionYear?: number | null
   hasExplicitVersionYear?: boolean
   artistNames: string[]
   artistCredits?: ReleaseImportArtistCredit[]
   inheritReleaseArtistCredits?: boolean
   artistSuggestions: EntitySuggestion[]
-  trackSuggestions: EntitySuggestion[]
+  trackSuggestions: TrackMatch[]
   trackMode?: ReleaseImportTrackMode
   isSkipped: boolean
   selectedTrackId?: string | null

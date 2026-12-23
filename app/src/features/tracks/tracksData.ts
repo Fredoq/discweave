@@ -66,6 +66,7 @@ export type TrackDigitalFile = {
 export type TrackRecord = {
   id: string
   title: string
+  hasNoTitle?: boolean
   artistId?: string
   artist: string
   release: {

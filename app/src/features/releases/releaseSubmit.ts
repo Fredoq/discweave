@@ -178,6 +178,7 @@ export function buildReleaseSubmission({
           : {}),
         trackId: linkedTrack?.id,
         title: trackTitle,
+        hasNoTitle: track.hasNoTitle,
         position: initialRelease
           ? draftTrackPosition(track, index)
           : newDraftTrackPosition(index),
@@ -196,6 +197,7 @@ export function buildReleaseSubmission({
       trackId: track.trackId,
       isReleaseOnly: track.trackMode === 'releaseOnly',
       title: track.title,
+      hasNoTitle: track.hasNoTitle,
       position: track.position || String(index + 1),
       disc: track.disc,
       side: track.side,
@@ -238,6 +240,7 @@ export function buildReleaseSubmission({
         return {
           ...linkedTrack,
           title: textOrFallback(trackTitle, linkedTrack.title),
+          hasNoTitle: trackTitle ? track.hasNoTitle : linkedTrack.hasNoTitle,
           versionYear: track.versionYear.trim() || undefined,
           duration: trackDuration,
           inheritReleaseArtistCredits: track.inheritReleaseArtistCredits,
@@ -288,6 +291,7 @@ export function buildReleaseSubmission({
       return {
         id: createManualRecordId('track', `${releaseTitle}-${trackTitle}`),
         title: trackTitle,
+        hasNoTitle: track.hasNoTitle,
         artistId: effectiveTrackCredits[0]?.artistId,
         artist: trackArtist,
         release: {

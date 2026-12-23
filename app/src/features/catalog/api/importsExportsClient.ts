@@ -24,6 +24,8 @@ import type {
   ReleaseImportMusicBrainzRowDto,
   ReleaseImportSession,
   ReleaseImportDiscogsRowDto,
+  ListResponse,
+  TrackMatch,
 } from './catalogTypes'
 import { toCreditRoleCode } from './catalogValueMappers'
 import {
@@ -50,6 +52,13 @@ export async function loadImportSessions(
 
 export async function getImportSession(sessionId: string) {
   return getJson<ReleaseImportSession>(`/api/imports/${sessionId}`)
+}
+
+export async function searchImportTrackCandidates(query: string) {
+  const params = new URLSearchParams({ query })
+  return getJson<ListResponse<TrackMatch>>(
+    `/api/imports/track-candidates?${params.toString()}`,
+  )
 }
 
 export async function archiveImportSession(sessionId: string) {
@@ -255,6 +264,9 @@ function importDraftUpdatePayload(draft: ReleaseImportDraft) {
         side: track.side,
         trackMode: importDraftTrackMode(track, draft.createCatalogTracks),
         title: track.title,
+        hasNoTitle: track.hasNoTitle,
+        titleBeforeLink: track.titleBeforeLink ?? null,
+        hadNoTitleBeforeLink: Boolean(track.hadNoTitleBeforeLink),
         durationSeconds: track.durationSeconds,
         versionYear: hasExplicitVersionYear
           ? (track.versionYear ?? null)
