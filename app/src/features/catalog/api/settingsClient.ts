@@ -80,6 +80,11 @@ export async function loadSettingsDictionaries() {
 }
 
 export async function loadRatingCriteria() {
+  const testState = getInitialCatalogStateForTests()
+  if (testState) {
+    return testState.ratingCriteria ?? defaultRatingCriteria
+  }
+
   const response = await getAllPages<RatingCriterion>('/api/rating-criteria')
 
   return response.items

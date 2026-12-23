@@ -17,6 +17,7 @@ import {
 
 const catalogApi = vi.hoisted(() => ({
   loadRelease: vi.fn(),
+  loadRatingCriteria: vi.fn(),
   loadTargetRatings: vi.fn(),
   upsertRating: vi.fn(),
 }))
@@ -163,6 +164,55 @@ describe('import draft ratings', () => {
       screen.getByRole('button', { name: 'Clear Nespole Overall rating' }),
     )
     expect(screen.getByText('5 / 5 · linked track')).toBeVisible()
+  })
+
+  it('shows a linked rating before the full catalog has loaded', async () => {
+    const user = userEvent.setup()
+    let finishLoading: (criteria: RatingCriterion[]) => void = () => undefined
+    catalogApi.loadRatingCriteria.mockReturnValue(
+      new Promise<RatingCriterion[]>((resolve) => {
+        finishLoading = resolve
+      }),
+    )
+    catalogApi.loadTargetRatings.mockResolvedValue([
+      {
+        id: 'r1',
+        criterionId: 'overall',
+        targetType: 'track',
+        targetId: 'catalog-1',
+        value: 3,
+        standout: false,
+      },
+    ])
+    const linked = {
+      ...draft.tracks[0],
+      trackMode: 'link',
+      selectedTrackId: 'catalog-1',
+    } as ReleaseImportDraft['tracks'][number]
+    render(
+      <DraftRatingsProvider
+        createCatalogTracks
+        criteria={[{ ...overall, id: 'rating-criterion:overall' }]}
+        draftId={draft.id}
+      >
+        <ReleaseRatingBar />
+        <TrackRatingDetails track={linked} />
+      </DraftRatingsProvider>,
+    )
+    // A rating set while the criteria load moves to the real criterion.
+    await user.click(
+      within(
+        screen.getByRole('group', { name: 'Release Overall rating' }),
+      ).getByRole('button', { name: '4' }),
+    )
+    finishLoading([overall])
+
+    expect(await screen.findByText('3 / 5 · linked track')).toBeVisible()
+    expect(screen.getByText('4 / 5')).toBeVisible()
+    expect(loadDraftRatings(draft.id)).toEqual({
+      release: { overall: { value: 4, standout: false } },
+      tracks: {},
+    })
   })
 
   it('loads the ratings of all linked rows in one request', async () => {
