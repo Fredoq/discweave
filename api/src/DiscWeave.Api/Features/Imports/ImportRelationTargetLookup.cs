@@ -44,9 +44,9 @@ internal sealed class ImportRelationTargetLookup
         TrackId[] candidateIds =
         [
             .. draftTracks
-                .Select(track => (Track: track, Token: RelationSuggestionAnalyzer.TrySplitLastParenthetical(track.Title)))
-                .Where(item => item.Token is not null)
-                .SelectMany(item => catalogIndex.FindAll(item.Token!.BaseTitle, item.Track.HasNoTitle))
+                .SelectMany(track => RelationSuggestionAnalyzer.TrySplitLastParenthetical(track.Title) is { } token
+                    ? catalogIndex.FindAll(token.BaseTitle, track.HasNoTitle)
+                    : [])
                 .Select(track => track.Id)
         ];
 

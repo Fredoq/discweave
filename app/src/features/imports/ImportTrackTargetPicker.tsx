@@ -58,18 +58,14 @@ export function ImportTrackTargetPicker({
         ) : null}
       </div>
       <div className="import-track-target-options">
-        <label className="import-track-target-option">
-          <input
-            checked={trackMode === 'create'}
-            name={groupName}
-            type="radio"
-            onChange={() => onTrackModeChange('create')}
-          />
-          <span className="import-track-target-copy">
-            <strong>New track</strong>
-            <small>Creates a separate track in the collection</small>
-          </span>
-        </label>
+        <TrackModeOption
+          groupName={groupName}
+          hint="Creates a separate track in the collection"
+          isDisabled={false}
+          isSelected={trackMode === 'create'}
+          title="New track"
+          onSelect={() => onTrackModeChange('create')}
+        />
         {track.trackSuggestions.map((match) => (
           <TrackMatchOption
             groupName={groupName}
@@ -80,19 +76,14 @@ export function ImportTrackTargetPicker({
             onSelect={link}
           />
         ))}
-        <label className="import-track-target-option">
-          <input
-            checked={trackMode === 'releaseOnly'}
-            disabled={isReleaseOnlyDisabled}
-            name={groupName}
-            type="radio"
-            onChange={() => onTrackModeChange('releaseOnly')}
-          />
-          <span className="import-track-target-copy">
-            <strong>Release-only row</strong>
-            <small>Stays in this tracklist, not in the collection</small>
-          </span>
-        </label>
+        <TrackModeOption
+          groupName={groupName}
+          hint="Stays in this tracklist, not in the collection"
+          isDisabled={isReleaseOnlyDisabled}
+          isSelected={trackMode === 'releaseOnly'}
+          title="Release-only row"
+          onSelect={() => onTrackModeChange('releaseOnly')}
+        />
         <div className="import-track-target-search">
           <Search aria-hidden="true" size={14} />
           <input
@@ -121,6 +112,41 @@ export function ImportTrackTargetPicker({
         ) : null}
       </div>
     </fieldset>
+  )
+}
+
+type TrackModeOptionProps = Readonly<{
+  groupName: string
+  hint: string
+  isDisabled: boolean
+  isSelected: boolean
+  title: string
+  onSelect: () => void
+}>
+
+function TrackModeOption({
+  groupName,
+  hint,
+  isDisabled,
+  isSelected,
+  title,
+  onSelect,
+}: TrackModeOptionProps) {
+  return (
+    <label className="import-track-target-option">
+      <input
+        aria-label={`${title}, ${hint}`}
+        checked={isSelected}
+        disabled={isDisabled}
+        name={groupName}
+        type="radio"
+        onChange={onSelect}
+      />
+      <span className="import-track-target-copy">
+        <strong>{title}</strong>
+        <small>{hint}</small>
+      </span>
+    </label>
   )
 }
 

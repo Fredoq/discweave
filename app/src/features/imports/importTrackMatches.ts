@@ -91,13 +91,14 @@ export function trackRowStatus(track: ReleaseImportDraftTrack) {
   }
 
   const possible = countMatches(track, 'possible')
-  return {
-    label:
-      possible > 0
-        ? `${possible} possible ${possible === 1 ? 'match' : 'matches'}`
-        : 'New track',
-    isStrong: false,
+  if (possible > 0) {
+    return {
+      label: `${possible} possible ${possible === 1 ? 'match' : 'matches'}`,
+      isStrong: false,
+    }
   }
+
+  return { label: 'New track', isStrong: false }
 }
 
 /** Rows that still have a match to look at. */

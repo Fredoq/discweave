@@ -57,7 +57,7 @@ internal sealed class TrackMatchLookup
                     .OfType<RankedMatch>()
                     .OrderBy(match => match.IsExact ? 0 : 1)
                     .ThenBy(match => match.Reason is Reasons.TitleVariant or Reasons.RemixerCredit ? 1 : 0)
-                    .ThenBy(match => match.DurationDifference ?? int.MaxValue)
+                    .ThenBy(match => match.LengthDifference ?? int.MaxValue)
                     .ThenBy(match => match.Track.Title, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(match => match.Track.Id.Value)
             ];
@@ -103,24 +103,39 @@ internal sealed class TrackMatchLookup
         int? difference = DurationDifference(draftTrack, track);
         // A track found under another title key was found through its credited remixer.
         bool isRemixerCredit = TitleIndex.Key(draftTrack.HasNoTitle, draftTrack.Title) != TitleIndex.Key(track.HasNoTitle, track.Title);
-        if (draftTrack.HasNoTitle)
-        {
-            // Several untitled tracks by one artist are common, so length must agree too.
-            // The same named version leaves less room for a mix-up than a bare "Untitled".
-            string version = TrackMatchTitle.NoTitleVersionKey(draftTrack.Title);
-            bool isSameNamedVersion = version.Length > 0 && (isRemixerCredit
-                ? version.EndsWith(" remix", StringComparison.Ordinal)
-                : version == TrackMatchTitle.NoTitleVersionKey(track.Title));
-            return difference <= (isSameNamedVersion ? NamedVersionToleranceSeconds : DurationToleranceSeconds)
-                ? new RankedMatch(track, false, isRemixerCredit ? Reasons.RemixerCredit : Reasons.NoTitle, overlap, difference)
-                : null;
-        }
+        return draftTrack.HasNoTitle
+            ? RankUntitled(draftTrack, track, overlap, difference, isRemixerCredit)
+            : RankTitled(draftTrack, track, overlap, difference, isRemixerCredit);
+    }
 
-        string draftKey = TrackMatchTitle.VariantKey(draftTrack.Title);
-        bool isMixNamedRemix = isRemixerCredit
-            ? !draftKey.EndsWith(" remix", StringComparison.Ordinal)
-            : draftKey != TrackMatchTitle.VariantKey(track.Title);
-        if (isMixNamedRemix && !(difference <= DurationToleranceSeconds))
+    private static RankedMatch? RankUntitled(
+        ReleaseImportDraftTrack draftTrack,
+        Track track,
+        ImportArtistOverlap overlap,
+        int? difference,
+        bool isRemixerCredit)
+    {
+        // Several untitled tracks by one artist are common, so length must agree too.
+        // The same named version leaves less room for a mix-up than a bare "Untitled".
+        string version = TrackMatchTitle.NoTitleVersionKey(draftTrack.Title);
+        bool isSameNamedVersion = version.Length > 0 &&
+            HasSameVersion(version, TrackMatchTitle.NoTitleVersionKey(track.Title), isRemixerCredit);
+        int tolerance = isSameNamedVersion ? NamedVersionToleranceSeconds : DurationToleranceSeconds;
+        string reason = isRemixerCredit ? Reasons.RemixerCredit : Reasons.NoTitle;
+
+        return difference <= tolerance ? new RankedMatch(track, false, reason, overlap, difference) : null;
+    }
+
+    private static RankedMatch? RankTitled(
+        ReleaseImportDraftTrack draftTrack,
+        Track track,
+        ImportArtistOverlap overlap,
+        int? difference,
+        bool isRemixerCredit)
+    {
+        bool isSameVersion = HasSameVersion(
+            TrackMatchTitle.VariantKey(draftTrack.Title), TrackMatchTitle.VariantKey(track.Title), isRemixerCredit);
+        if (!isSameVersion && !(difference <= DurationToleranceSeconds))
         {
             return null;
         }
@@ -139,6 +154,12 @@ internal sealed class TrackMatchLookup
         };
 
         return new RankedMatch(track, reason == Reasons.TitleAndArtists, reason, overlap, difference);
+    }
+
+    /// <summary>False when the row says "X Mix" and the catalog says "X Remix", or the other way round.</summary>
+    private static bool HasSameVersion(string draftKey, string trackKey, bool isRemixerCredit)
+    {
+        return isRemixerCredit ? draftKey.EndsWith(" remix", StringComparison.Ordinal) : draftKey == trackKey;
     }
 
     private static int? DurationDifference(ReleaseImportDraftTrack draftTrack, Track track)
@@ -162,9 +183,14 @@ internal sealed class TrackMatchLookup
         bool IsExact,
         string? Reason,
         ImportArtistOverlap? Overlap,
-        int? DurationDifference)
+        int? LengthDifference)
     {
-        public string Code => Reason is null ? "linked" : IsExact ? "exact" : "possible";
+        public string Code => (Reason, IsExact) switch
+        {
+            (null, _) => "linked",
+            (_, true) => "exact",
+            _ => "possible"
+        };
     }
 
     private sealed class TitleIndex(IReadOnlyList<Track> tracks, RemixerCreditTitles remixerTitles)
