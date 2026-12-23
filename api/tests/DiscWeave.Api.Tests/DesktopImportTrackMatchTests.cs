@@ -78,6 +78,32 @@ public sealed partial class DesktopImportTrackMatchTests(SqliteFixture sqlite) :
         Assert.True(match.GetProperty("hasNoTitle").GetBoolean());
     }
 
+    [Theory(DisplayName = "A remix in the import finds the track that credits the remixer instead of naming it in the title")]
+    [InlineData("Untitled (Siriusmo Remix)", 211, true)]
+    [InlineData("Untitled (Siriusmo Remix)", 260, false)]
+    [InlineData("Untitled (Shackleton Remix)", 210, false)]
+    [InlineData("Rusty Nails (siriusmo remix)", null, true)]
+    [InlineData("Rusty Nails (Shackleton Remix)", 210, false)]
+    public async Task A_remix_in_the_import_finds_the_track_that_credits_the_remixer(string title, int? durationSeconds, bool isOffered)
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        Guid artist = await CreateArtistAsync(client, "Modeselektor");
+        Guid siriusmo = await CreateArtistAsync(client, "Siriusmo");
+        Guid housemeister = await CreateArtistAsync(client, "Housemeister");
+        string baseTitle = title.Split(" (")[0];
+        Guid remix = await CreateRemixAsync(client, baseTitle, 210, artist, siriusmo);
+        _ = await CreateRemixAsync(client, baseTitle, 210, artist, housemeister);
+        _ = await CreateTrackAsync(client, baseTitle, 210, artist);
+
+        JsonElement[] matches = await ScanMatchesAsync(client, title, "Modeselektor", durationSeconds);
+
+        Assert.Equal(isOffered ? [remix] : [], matches.Select(match => match.GetProperty("id").GetGuid()));
+        Assert.All(matches, match => Assert.Equal(
+            ("possible", "remixerCredit"),
+            (match.GetProperty("match").GetString(), match.GetProperty("reason").GetString())));
+    }
+
     [Fact(DisplayName = "Manual track search describes tracks of any artist and stays inside the collection")]
     public async Task Manual_track_search_describes_tracks_of_any_artist_and_stays_inside_the_collection()
     {

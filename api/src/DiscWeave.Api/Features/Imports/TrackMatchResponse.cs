@@ -4,7 +4,8 @@ namespace DiscWeave.Api.Features.Imports;
 /// A catalog track offered for an import row, with enough detail to recognize it.
 /// Match is "exact" or "possible" for automatic matches, "linked" for a selected track
 /// that no longer matches the row, and "search" for manual search results. Reason is
-/// "titleAndArtists", "sharedArtist", "titleVariant", or "noTitle" for automatic matches.
+/// "titleAndArtists", "sharedArtist", "titleVariant", "noTitle", or "remixerCredit" for
+/// automatic matches.
 /// </summary>
 public sealed record TrackMatchResponse(
     Guid Id,

@@ -36,7 +36,9 @@ internal sealed class TrackMatchLookup
         ImportMainArtistLookup artists,
         CancellationToken cancellationToken)
     {
-        var titles = new TitleIndex(catalogTracks);
+        var titles = new TitleIndex(
+            catalogTracks,
+            await RemixerCreditTitles.LoadAsync(context, collectionId, artists, cancellationToken));
         var catalogById = catalogTracks.ToDictionary(track => track.Id);
         var draftsById = drafts.ToDictionary(draft => draft.Id);
         var candidates = draftTracks.ToDictionary(track => track.Id, titles.Find);
@@ -53,7 +55,7 @@ internal sealed class TrackMatchLookup
                     .Select(track => Rank(draftTrack, track, artists.Compare(draftArtists, artistsByTrack.GetValueOrDefault(track.Id) ?? [])))
                     .OfType<RankedMatch>()
                     .OrderBy(match => match.IsExact ? 0 : 1)
-                    .ThenBy(match => match.Reason == Reasons.TitleVariant ? 1 : 0)
+                    .ThenBy(match => match.Reason is Reasons.TitleVariant or Reasons.RemixerCredit ? 1 : 0)
                     .ThenBy(match => match.DurationDifference ?? int.MaxValue)
                     .ThenBy(match => match.Track.Title, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(match => match.Track.Id.Value)
@@ -98,12 +100,19 @@ internal sealed class TrackMatchLookup
         }
 
         int? difference = DurationDifference(draftTrack, track);
+        // A track found under another title key was found through its credited remixer.
+        bool isRemixerCredit = TitleIndex.Key(draftTrack.HasNoTitle, draftTrack.Title) != TitleIndex.Key(track.HasNoTitle, track.Title);
         if (draftTrack.HasNoTitle)
         {
             // Several untitled tracks by one artist are common, so length must agree too.
             return difference <= NoTitleDurationToleranceSeconds
-                ? new RankedMatch(track, false, Reasons.NoTitle, overlap, difference)
+                ? new RankedMatch(track, false, isRemixerCredit ? Reasons.RemixerCredit : Reasons.NoTitle, overlap, difference)
                 : null;
+        }
+
+        if (isRemixerCredit)
+        {
+            return new RankedMatch(track, false, Reasons.RemixerCredit, overlap, difference);
         }
 
         bool sameTitle = TrackMatchTitle.ExactKey(draftTrack.Title) == TrackMatchTitle.ExactKey(track.Title);
@@ -130,6 +139,7 @@ internal sealed class TrackMatchLookup
         public const string SharedArtist = "sharedArtist";
         public const string TitleVariant = "titleVariant";
         public const string NoTitle = "noTitle";
+        public const string RemixerCredit = "remixerCredit";
     }
 
     private sealed record RankedMatch(
@@ -142,24 +152,23 @@ internal sealed class TrackMatchLookup
         public string Code => Reason is null ? "linked" : IsExact ? "exact" : "possible";
     }
 
-    private sealed class TitleIndex(IReadOnlyList<Track> tracks)
+    private sealed class TitleIndex(IReadOnlyList<Track> tracks, RemixerCreditTitles remixerTitles)
     {
-        private readonly ILookup<string, Track> _titled = tracks
-            .Where(track => !track.HasNoTitle)
-            .ToLookup(track => TrackMatchTitle.VariantKey(track.Title), StringComparer.Ordinal);
+        private readonly ILookup<(bool HasNoTitle, string Title), Track> _tracks = tracks
+            .SelectMany(track => remixerTitles.ForTrack(track)
+                .Prepend(track.Title)
+                .Select(title => (Key: Key(track.HasNoTitle, title), Track: track))
+                .Distinct())
+            .ToLookup(item => item.Key, item => item.Track);
 
-        private readonly ILookup<string, Track> _untitled = tracks
-            .Where(track => track.HasNoTitle)
-            .ToLookup(track => TrackMatchTitle.NoTitleVersionKey(track.Title), StringComparer.Ordinal);
+        public static (bool HasNoTitle, string Title) Key(bool hasNoTitle, string title)
+        {
+            return (hasNoTitle, hasNoTitle ? TrackMatchTitle.NoTitleVersionKey(title) : TrackMatchTitle.VariantKey(title));
+        }
 
         public Track[] Find(ReleaseImportDraftTrack track)
         {
-            return
-            [
-                .. track.HasNoTitle
-                    ? _untitled[TrackMatchTitle.NoTitleVersionKey(track.Title)]
-                    : _titled[TrackMatchTitle.VariantKey(track.Title)]
-            ];
+            return [.. _tracks[Key(track.HasNoTitle, track.Title)]];
         }
     }
 }

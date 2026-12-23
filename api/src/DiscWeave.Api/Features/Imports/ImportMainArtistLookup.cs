@@ -103,6 +103,12 @@ internal sealed class ImportMainArtistLookup
             : null;
     }
 
+    /// <summary>The artist's current name; a credit keeps the name it was written with.</summary>
+    public string CurrentName(CreditContributor contributor)
+    {
+        return _namesById.GetValueOrDefault(contributor.ArtistId, contributor.Name);
+    }
+
     private bool AreAliases(ImportMainArtist left, ImportMainArtist right)
     {
         return left.Ids.Any(id => _aliases[id].Any(right.Ids.Contains));

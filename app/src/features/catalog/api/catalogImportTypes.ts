@@ -17,6 +17,7 @@ export type TrackMatch = {
     | 'sharedArtist'
     | 'titleVariant'
     | 'noTitle'
+    | 'remixerCredit'
     | null
   sharedArtists: string[]
   viaAlias: boolean

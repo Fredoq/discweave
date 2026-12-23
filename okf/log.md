@@ -1,5 +1,11 @@
 # OKF Maintenance Log
 
+## 2026-12-23
+
+- An import row named as a remix also finds the track that keeps the remixer only
+  in its credits. See
+  [Import Deduplication](workflows/import-deduplication.md).
+
 ## 2026-12-22
 
 - Import rows are matched with existing tracks by title and main artist, with

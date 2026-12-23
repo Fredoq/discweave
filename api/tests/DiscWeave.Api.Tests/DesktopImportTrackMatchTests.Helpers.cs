@@ -78,6 +78,16 @@ public sealed partial class DesktopImportTrackMatchTests
         });
     }
 
+    private static Task<Guid> CreateRemixAsync(HttpClient client, string title, int durationSeconds, Guid mainArtist, Guid remixer)
+    {
+        return CreateAsync(client, "/api/tracks", new
+        {
+            title,
+            durationSeconds,
+            credits = new[] { new { artistId = mainArtist, role = "mainArtist" }, new { artistId = remixer, role = "remixer" } }
+        });
+    }
+
     private static Task<Guid> CreateReleaseAsync(HttpClient client, string title, Guid artistId, Guid trackId, int position)
     {
         return CreateAsync(client, "/api/releases", new

@@ -56,8 +56,9 @@ artist gets no matches.
 
 - **Exact**: the same title and the same set of main artists.
 - **Possible**: the same title with only some main artists shared; a title that
-  differs only by `(Original Mix)` or `(feat. X)`; or an artist shared only
-  through an alias relation.
+  differs only by `(Original Mix)` or `(feat. X)`; an artist shared only through
+  an alias relation; or a remix whose remixer the collection keeps in the Track
+  credits, so a row `Title (X Remix)` finds `Title` with X credited as remixer.
 - Letter case, quotes, and punctuation are ignored. Part of a title is never a
   match, and remixes and other versions are different Tracks.
 - A selected artist is compared by its collection record. A typed name is
@@ -66,7 +67,8 @@ artist gets no matches.
   five are shown. Nothing is linked automatically except a file that is already
   in the collection.
 - A row without a title matches only untitled Tracks with a shared main artist,
-  the same version, and a length within two seconds. Such a match is always
+  the same version (in the title or as a credited remixer), and a length within
+  two seconds. Such a match is always
   Possible, and a missing length means no match.
 
 Review offers one choice per row: a new Track, one of the matches, or a

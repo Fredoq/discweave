@@ -158,6 +158,23 @@ describe('import track matches', () => {
     )
   })
 
+  it('explains a match found through a credited remixer', () => {
+    renderList(
+      draftTrack({
+        title: 'Rusty Nails (Shackleton Remix)',
+        trackSuggestions: [
+          { ...exact, match: 'possible', reason: 'remixerCredit' },
+        ],
+      }),
+    )
+
+    expect(
+      screen.getByText(
+        'Same remixer, named in the track’s credits. Shared artist: Moderat',
+      ),
+    ).toBeVisible()
+  })
+
   it('does not offer a release-only row for the chosen original', () => {
     renderList(draftTrack(), 'row-1')
 
