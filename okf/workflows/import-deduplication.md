@@ -70,7 +70,8 @@ artist gets no matches.
   in the collection.
 - A row without a title matches only untitled Tracks with a shared main artist,
   the same version (in the title or as a credited remixer), and a length within
-  two seconds. Such a match is always
+  five seconds. Without a version, or for `X Mix` against `X Remix`, the length
+  must agree within two seconds. Such a match is always
   Possible, and a missing length means no match.
 
 Review offers one choice per row: a new Track, one of the matches, or a

@@ -53,7 +53,10 @@ public sealed partial class DesktopImportTrackMatchTests(SqliteFixture sqlite) :
     [Theory(DisplayName = "Tracks without a title match only by artist, version, and duration")]
     [InlineData("Untitled (Siriusmo Remix)", 240, true)]
     [InlineData("[untitled] (siriusmo remix)", 242, true)]
-    [InlineData("Untitled (Siriusmo Remix)", 243, false)]
+    [InlineData("Untitled (Siriusmo Remix)", 245, true)]
+    [InlineData("Untitled (Siriusmo Remix)", 246, false)]
+    [InlineData("Untitled (Siriusmo Mix)", 242, true)]
+    [InlineData("Untitled (Siriusmo Mix)", 243, false)]
     [InlineData("Untitled (Siriusmo Remix)", null, false)]
     [InlineData("Untitled", 240, false)]
     public async Task Tracks_without_a_title_match_only_by_artist_version_and_duration(string title, int? durationSeconds, bool isOffered)
@@ -78,9 +81,22 @@ public sealed partial class DesktopImportTrackMatchTests(SqliteFixture sqlite) :
         Assert.True(match.GetProperty("hasNoTitle").GetBoolean());
     }
 
+    [Theory(DisplayName = "Untitled tracks without a version need nearly the same length")]
+    [InlineData(242, 1)]
+    [InlineData(243, 0)]
+    public async Task Untitled_tracks_without_a_version_need_nearly_the_same_length(int durationSeconds, int expectedMatches)
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        Guid artist = await CreateArtistAsync(client, "Modeselektor");
+        _ = await CreateTrackAsync(client, "Untitled", 240, artist);
+
+        Assert.Equal(expectedMatches, (await ScanMatchesAsync(client, "Untitled", "Modeselektor", durationSeconds)).Length);
+    }
+
     [Theory(DisplayName = "A remix in the import finds the track that credits the remixer instead of naming it in the title")]
-    [InlineData("Untitled (Siriusmo Remix)", 211, true)]
-    [InlineData("Untitled (Siriusmo Remix)", 260, false)]
+    [InlineData("Untitled (Siriusmo Remix)", 215, true)]
+    [InlineData("Untitled (Siriusmo Remix)", 216, false)]
     [InlineData("Untitled (Shackleton Remix)", 210, false)]
     [InlineData("Rusty Nails (siriusmo remix)", null, true)]
     [InlineData("Rusty Nails (Shackleton Remix)", 210, false)]

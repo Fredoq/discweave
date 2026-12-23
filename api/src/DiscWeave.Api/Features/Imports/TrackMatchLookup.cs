@@ -14,6 +14,7 @@ internal sealed class TrackMatchLookup
 {
     private const int MaximumMatches = 5;
     private const int DurationToleranceSeconds = 2;
+    private const int NamedVersionToleranceSeconds = 5;
 
     private readonly Dictionary<ReleaseImportDraftTrackId, IReadOnlyList<TrackMatchResponse>> _matches;
 
@@ -105,7 +106,12 @@ internal sealed class TrackMatchLookup
         if (draftTrack.HasNoTitle)
         {
             // Several untitled tracks by one artist are common, so length must agree too.
-            return difference <= DurationToleranceSeconds
+            // The same named version leaves less room for a mix-up than a bare "Untitled".
+            string version = TrackMatchTitle.NoTitleVersionKey(draftTrack.Title);
+            bool isSameNamedVersion = version.Length > 0 && (isRemixerCredit
+                ? version.EndsWith(" remix", StringComparison.Ordinal)
+                : version == TrackMatchTitle.NoTitleVersionKey(track.Title));
+            return difference <= (isSameNamedVersion ? NamedVersionToleranceSeconds : DurationToleranceSeconds)
                 ? new RankedMatch(track, false, isRemixerCredit ? Reasons.RemixerCredit : Reasons.NoTitle, overlap, difference)
                 : null;
         }
