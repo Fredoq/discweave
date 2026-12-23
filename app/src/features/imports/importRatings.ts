@@ -3,6 +3,7 @@ import {
   loadRatingCriteria,
   loadRelease,
   upsertRating,
+  type RatingCriterion,
   type ReleaseImportDraft,
   type ReleaseImportDraftTrack,
   type ReleaseTracklistItemDto,
@@ -263,18 +264,27 @@ export async function applyPendingDraftRatings(
 // Map those to the real criteria by code.
 const placeholderPrefix = 'rating-criterion:'
 
+export function hasPlaceholderCriteria(criteria: readonly RatingCriterion[]) {
+  return criteria.some(({ id }) => id.startsWith(placeholderPrefix))
+}
+
 async function replacePlaceholderCriteria(draftId: string) {
-  const ratings = loadDraftRatings(draftId)
-  const sets = [ratings.release, ...Object.values(ratings.tracks)]
-  if (
-    !sets.some((set) =>
-      Object.keys(set).some((id) => id.startsWith(placeholderPrefix)),
-    )
-  ) {
+  if (hasPlaceholderRatings(loadDraftRatings(draftId))) {
+    moveRatingsToRealCriteria(draftId, await loadRatingCriteria())
+  }
+}
+
+/** Moves ratings stored under placeholder criteria to the loaded criteria. */
+export function moveRatingsToRealCriteria(
+  draftId: string,
+  criteria: readonly RatingCriterion[],
+) {
+  // Read storage now: ratings may have changed while the criteria loaded.
+  const current = loadDraftRatings(draftId)
+  if (!hasPlaceholderRatings(current)) {
     return
   }
 
-  const criteria = await loadRatingCriteria()
   const idByCode = new Map(criteria.map((item) => [item.code, item.id]))
   const remap = (set: DraftRatingSet): DraftRatingSet =>
     Object.fromEntries(
@@ -285,14 +295,18 @@ async function replacePlaceholderCriteria(draftId: string) {
         rating,
       ]),
     )
-  // Re-read storage: the ratings may have changed or been discarded meanwhile.
-  const current = loadDraftRatings(draftId)
   saveDraftRatings(draftId, {
     release: remap(current.release),
     tracks: Object.fromEntries(
       Object.entries(current.tracks).map(([id, set]) => [id, remap(set)]),
     ),
   })
+}
+
+function hasPlaceholderRatings(ratings: DraftRatings) {
+  return [ratings.release, ...Object.values(ratings.tracks)].some((set) =>
+    Object.keys(set).some((id) => id.startsWith(placeholderPrefix)),
+  )
 }
 
 function notSavedMessage(failed: number) {

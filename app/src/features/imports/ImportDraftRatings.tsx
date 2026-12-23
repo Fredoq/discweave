@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  loadRatingCriteria,
   loadTargetRatings,
   type EntityRating,
   type RatingCriterion,
@@ -24,8 +25,10 @@ import {
   draftRatingSetFrom,
   draftRatingsChangedEvent,
   emptyDraftRatings,
+  hasPlaceholderCriteria,
   linkedCatalogTrackId,
   loadDraftRatings,
+  moveRatingsToRealCriteria,
   saveDraftRatings,
   withDraftRating,
   type DraftRatings,
@@ -63,6 +66,7 @@ export function DraftRatingsProvider({
   const [linkedRatings, setLinkedRatings] = useState<
     Record<string, DraftRatingSet>
   >({})
+  const activeCriteria = useRealCriteria(criteria, draftId, setRatings)
   const requestedLinks = useRef(new Set<string>())
   const pendingLinks = useRef(new Set<string>())
   function flushLinkedRatings() {
@@ -101,14 +105,14 @@ export function DraftRatingsProvider({
         queueMicrotask(flushLinkedRatings)
       },
       ratings,
-      releaseCriteria: criteriaFor(criteria, 'release'),
-      trackCriteria: criteriaFor(criteria, 'track'),
+      releaseCriteria: criteriaFor(activeCriteria, 'release'),
+      trackCriteria: criteriaFor(activeCriteria, 'track'),
       update(next) {
         saveDraftRatings(draftId, next)
         setRatings(next)
       },
     }),
-    [createCatalogTracks, criteria, draftId, linkedRatings, ratings],
+    [activeCriteria, createCatalogTracks, draftId, linkedRatings, ratings],
   )
 
   return (
@@ -116,6 +120,46 @@ export function DraftRatingsProvider({
       {children}
     </DraftRatingsContext.Provider>
   )
+}
+
+/**
+ * Imports opens without the full catalog, and until that loads the criteria
+ * carry placeholder ids that match no saved rating. Load the real ones here.
+ */
+function useRealCriteria(
+  criteria: RatingCriterion[],
+  draftId: string,
+  onRatingsMoved: (ratings: DraftRatings) => void,
+) {
+  const [realCriteria, setRealCriteria] = useState<RatingCriterion[] | null>(
+    null,
+  )
+  const needsRealCriteria = hasPlaceholderCriteria(criteria)
+  useEffect(() => {
+    if (!needsRealCriteria) {
+      return
+    }
+
+    let isCurrent = true
+    loadRatingCriteria().then(
+      (loaded) => {
+        if (isCurrent) {
+          moveRatingsToRealCriteria(draftId, loaded)
+          onRatingsMoved(loadDraftRatings(draftId))
+          setRealCriteria(loaded)
+        }
+      },
+      () => {
+        // Rating still works: confirm maps placeholder criteria by code.
+      },
+    )
+
+    return () => {
+      isCurrent = false
+    }
+  }, [draftId, needsRealCriteria, onRatingsMoved])
+
+  return needsRealCriteria ? (realCriteria ?? criteria) : criteria
 }
 
 /** Release rating strip shown above the tracklist. */
