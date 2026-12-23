@@ -5,6 +5,9 @@
 - An import row named as a remix also finds the track that keeps the remixer only
   in its credits. See
   [Import Deduplication](workflows/import-deduplication.md).
+- Import matching ignores spelling differences of version words, such as `Rmx`
+  and `Remix`. See
+  [Import Deduplication](workflows/import-deduplication.md).
 
 ## 2026-12-22
 

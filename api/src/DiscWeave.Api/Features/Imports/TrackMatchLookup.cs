@@ -13,7 +13,7 @@ namespace DiscWeave.Api.Features.Imports;
 internal sealed class TrackMatchLookup
 {
     private const int MaximumMatches = 5;
-    private const int NoTitleDurationToleranceSeconds = 2;
+    private const int DurationToleranceSeconds = 2;
 
     private readonly Dictionary<ReleaseImportDraftTrackId, IReadOnlyList<TrackMatchResponse>> _matches;
 
@@ -105,9 +105,18 @@ internal sealed class TrackMatchLookup
         if (draftTrack.HasNoTitle)
         {
             // Several untitled tracks by one artist are common, so length must agree too.
-            return difference <= NoTitleDurationToleranceSeconds
+            return difference <= DurationToleranceSeconds
                 ? new RankedMatch(track, false, isRemixerCredit ? Reasons.RemixerCredit : Reasons.NoTitle, overlap, difference)
                 : null;
+        }
+
+        string draftKey = TrackMatchTitle.VariantKey(draftTrack.Title);
+        bool isMixNamedRemix = isRemixerCredit
+            ? !draftKey.EndsWith(" remix", StringComparison.Ordinal)
+            : draftKey != TrackMatchTitle.VariantKey(track.Title);
+        if (isMixNamedRemix && !(difference <= DurationToleranceSeconds))
+        {
+            return null;
         }
 
         if (isRemixerCredit)
@@ -163,7 +172,8 @@ internal sealed class TrackMatchLookup
 
         public static (bool HasNoTitle, string Title) Key(bool hasNoTitle, string title)
         {
-            return (hasNoTitle, hasNoTitle ? TrackMatchTitle.NoTitleVersionKey(title) : TrackMatchTitle.VariantKey(title));
+            string key = hasNoTitle ? TrackMatchTitle.NoTitleVersionKey(title) : TrackMatchTitle.VariantKey(title);
+            return (hasNoTitle, TrackMatchTitle.LooseKey(key));
         }
 
         public Track[] Find(ReleaseImportDraftTrack track)

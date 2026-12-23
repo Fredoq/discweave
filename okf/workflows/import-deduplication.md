@@ -56,10 +56,12 @@ artist gets no matches.
 
 - **Exact**: the same title and the same set of main artists.
 - **Possible**: the same title with only some main artists shared; a title that
-  differs only by `(Original Mix)` or `(feat. X)`; an artist shared only through
+  differs only by `(Original Mix)`, `(Original)`, `feat. X`, or the spelling of a
+  version word, such as `Rmx`, `Re-Edit`, `Acappella`, or `12 Inch`; `X Mix`
+  against `X Remix` when the lengths agree within two seconds; an artist shared only through
   an alias relation; or a remix whose remixer the collection keeps in the Track
   credits, so a row `Title (X Remix)` finds `Title` with X credited as remixer.
-- Letter case, quotes, and punctuation are ignored. Part of a title is never a
+- Letter case, quotes, apostrophes, and punctuation are ignored. Part of a title is never a
   match, and remixes and other versions are different Tracks.
 - A selected artist is compared by its collection record. A typed name is
   compared with every collection artist of exactly that name.

@@ -60,7 +60,7 @@ export function trackMatchReason(
     case 'sharedArtist':
       return `Same title. ${shared}`
     case 'titleVariant':
-      return `Title differs only by “Original Mix” or “feat.” text. ${shared}`
+      return `Same title, version or guests written differently. ${shared}`
     case 'noTitle':
       return `No title. Same version, ${lengthDifference(match, track)}. ${shared}`
     case 'remixerCredit':

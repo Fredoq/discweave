@@ -104,6 +104,36 @@ public sealed partial class DesktopImportTrackMatchTests(SqliteFixture sqlite) :
             (match.GetProperty("match").GetString(), match.GetProperty("reason").GetString())));
     }
 
+    [Theory(DisplayName = "Different spellings of one version match as possible, and different versions do not match")]
+    [InlineData("Rusty Nails (Shackleton Remix)", "Rusty Nails (Shackleton Rmx)", null, "possible")]
+    [InlineData("Rusty Nails (T++ Rmx)", "Rusty Nails [T++ Remix]", null, "possible")]
+    [InlineData("Do You Dream (Original Mix)", "Do You Dream? (Original)", null, "possible")]
+    [InlineData("High On You (Original Mix)", "High On You (Original Version)", null, "possible")]
+    [InlineData("Cosmocode feat. Voltague", "Cosmocode", null, "possible")]
+    [InlineData("Feat. Liette", "Liette", null, null)]
+    [InlineData("Slammin (Acapella)", "Slammin (Accapella)", null, "possible")]
+    [InlineData("The Weekend (12 Inch Mix)", "The Weekend (12\" Mix)", null, "possible")]
+    [InlineData("Whole (Steve Angellos Dub)", "Whole (Steve Angello's Dub)", null, "exact")]
+    [InlineData("Звездочка", "Звёздочка", null, "possible")]
+    [InlineData("Do You Dream (Steve Angello Mix)", "Do You Dream (Steve Angello Remix)", 242, "possible")]
+    [InlineData("Replay The Night (Gabriel & Dresden Remix)", "Replay The Night (Gabriel & Dresden Mix)", 444, null)]
+    [InlineData("Replay The Night (Gabriel & Dresden Remix)", "Replay The Night (Gabriel & Dresden Mix)", null, null)]
+    [InlineData("Euro (Limited Mix)", "Euro (Limited Edit)", 240, null)]
+    public async Task Different_spellings_of_one_version_match_as_possible(
+        string imported, string existing, int? durationSeconds, string? expected)
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        Guid artist = await CreateArtistAsync(client, "Moderat");
+        _ = await CreateTrackAsync(client, existing, 240, artist);
+
+        JsonElement[] matches = await ScanMatchesAsync(client, imported, "Moderat", durationSeconds);
+
+        Assert.Equal(expected, matches.SingleOrDefault() is { ValueKind: JsonValueKind.Object } match
+            ? match.GetProperty("match").GetString()
+            : null);
+    }
+
     [Fact(DisplayName = "Manual track search describes tracks of any artist and stays inside the collection")]
     public async Task Manual_track_search_describes_tracks_of_any_artist_and_stays_inside_the_collection()
     {
