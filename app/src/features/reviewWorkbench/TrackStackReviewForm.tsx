@@ -221,9 +221,10 @@ function stackPreviewText(
   typeLabel: string,
   memberCount: number,
 ) {
+  const noun = memberCount === 1 ? 'record' : 'records'
   const moved =
     memberCount > 0
-      ? ` together with ${memberCount} ${memberCount === 1 ? 'record' : 'records'} from its own stack`
+      ? ` together with ${memberCount} ${noun} from its own stack`
       : ''
   const text = `This record will be added as ${typeLabel} to the stack of “${root.title}”${moved}`
   return root.isOriginal
