@@ -1,0 +1,193 @@
+.track-merge-sections {
+  display: grid;
+  gap: 16px;
+}
+
+.track-merge-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  padding: 16px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+.track-merge-panel h3,
+.track-merge-panel h4,
+.track-merge-panel p,
+.track-merge-panel ul,
+.track-merge-panel dl,
+.track-merge-panel dd {
+  margin: 0;
+}
+
+.track-merge-panel h3 {
+  color: var(--color-heading);
+  font-size: 16px;
+  line-height: 1.3;
+}
+
+.track-merge-panel h4 {
+  color: var(--color-heading);
+  font-size: 13px;
+}
+
+.track-merge-panel p {
+  font-size: 13px;
+}
+
+.track-merge-panel .track-merge-note {
+  color: var(--color-muted);
+}
+
+.track-merge-selection {
+  gap: 6px;
+}
+
+.track-merge-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.track-merge-heading > div {
+  display: grid;
+  flex: 1 1 320px;
+  gap: 6px;
+  max-width: 720px;
+}
+
+.track-merge-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.track-merge-table-scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.track-merge-table {
+  width: 100%;
+  min-width: 600px;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.track-merge-table th,
+.track-merge-table td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.track-merge-table thead th {
+  background: var(--color-surface-subtle);
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.track-merge-table tbody tr {
+  border-top: 1px solid var(--color-border);
+}
+
+.track-merge-table tbody th {
+  white-space: nowrap;
+}
+
+.track-merge-table tbody th span {
+  margin-left: 6px;
+  color: var(--color-danger);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.track-merge-table .track-merge-keeper {
+  background: var(--color-selected);
+}
+
+.track-merge-table .track-merge-keeper th span {
+  color: var(--color-success);
+}
+
+.track-merge-table del {
+  color: var(--color-muted);
+}
+
+.track-merge-counts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(116px, 1fr));
+  gap: 8px;
+}
+
+.track-merge-counts > div {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-subtle);
+}
+
+.track-merge-counts dt {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.track-merge-counts dd {
+  color: var(--color-heading);
+  font-size: 18px;
+  font-weight: 720;
+  line-height: 1.3;
+}
+
+.track-merge-counts .track-merge-count-empty dd {
+  color: var(--color-soft);
+}
+
+.track-merge-conflicts {
+  display: grid;
+  gap: 8px;
+}
+
+.track-merge-conflicts ul {
+  padding-left: 18px;
+  font-size: 13px;
+}
+
+.track-merge-panel .track-merge-error,
+.track-merge-conflicts {
+  padding: 12px;
+  border: 1px solid #ead19a;
+  border-radius: var(--radius-sm);
+  background: #fbf4df;
+}
+
+.track-merge-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.track-merge-footer label {
+  display: flex;
+  flex: 1 1 320px;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.track-merge-footer input {
+  flex: none;
+  margin: 3px 0 0;
+}

@@ -177,45 +177,52 @@ export function DuplicateTrackReviewDialog({
               </TrackReviewCandidate>
             ))}
           </fieldset>
-          <section
-            className="duplicate-track-preview"
-            aria-label="Selection preview"
-            aria-live="polite"
-          >
-            <h3>Selection preview</h3>
-            {!keeperId ? (
-              <p>No record selected to keep.</p>
-            ) : (
-              <p>
-                Keep record{' '}
-                {records.findIndex((track) => track.id === keeperId) + 1}.{' '}
-                {duplicates.length} explicitly selected{' '}
-                {duplicates.length === 1 ? 'duplicate' : 'duplicates'}.{' '}
-                {records.length - duplicates.length - 1} other records remain
-                separate.
-              </p>
-            )}
-          </section>
-          {keeperId && duplicates.length > 0 ? (
-            <DuplicateTrackMerge
-              key={JSON.stringify([keeperId, duplicates])}
-              selection={{
-                keeperTrackId: keeperId,
-                duplicateTrackIds: duplicates,
-              }}
-              onPreviewRecords={(updated) => {
-                const byId = new Map(updated.map((track) => [track.id, track]))
-                setRecords(
-                  (current) =>
-                    current?.map((track) => byId.get(track.id) ?? track) ??
-                    null,
-                )
-              }}
-              onBusy={setBusy}
-              onMerged={finish}
-              onUncertain={finish}
-            />
-          ) : null}
+          <div className="track-merge-sections">
+            <section
+              className="track-merge-panel track-merge-selection"
+              aria-label="Selection preview"
+              aria-live="polite"
+            >
+              <h3>Selection preview</h3>
+              {!keeperId ? (
+                <p>No record selected to keep.</p>
+              ) : (
+                <p>
+                  Keep record{' '}
+                  {records.findIndex((track) => track.id === keeperId) + 1}.{' '}
+                  {duplicates.length} explicitly selected{' '}
+                  {duplicates.length === 1 ? 'duplicate' : 'duplicates'}.{' '}
+                  {records.length - duplicates.length - 1} other records remain
+                  separate.
+                </p>
+              )}
+            </section>
+            {keeperId && duplicates.length > 0 ? (
+              <DuplicateTrackMerge
+                key={JSON.stringify([keeperId, duplicates])}
+                selection={{
+                  keeperTrackId: keeperId,
+                  duplicateTrackIds: duplicates,
+                }}
+                recordLabel={(id) =>
+                  `Record ${records.findIndex((track) => track.id === id) + 1}`
+                }
+                onPreviewRecords={(updated) => {
+                  const byId = new Map(
+                    updated.map((track) => [track.id, track]),
+                  )
+                  setRecords(
+                    (current) =>
+                      current?.map((track) => byId.get(track.id) ?? track) ??
+                      null,
+                  )
+                }}
+                onBusy={setBusy}
+                onMerged={finish}
+                onUncertain={finish}
+              />
+            ) : null}
+          </div>
         </>
       ) : null}
     </TrackReviewDialogShell>

@@ -9,9 +9,12 @@ import {
   type TrackMergePreview,
   type TrackMergeSelection,
 } from './trackMergeApi'
+import './track-merge.css'
 
 type Props = {
   selection: TrackMergeSelection
+  /** Names a record as the comparison does, such as "Record 1". */
+  recordLabel: (id: string) => string
   onPreviewRecords: (records: TrackDto[]) => void
   onBusy: (busy: boolean) => void
   onMerged: () => void
@@ -20,6 +23,7 @@ type Props = {
 
 export function DuplicateTrackMerge({
   selection,
+  recordLabel,
   onBusy,
   onPreviewRecords,
   onMerged,
@@ -148,53 +152,81 @@ export function DuplicateTrackMerge({
     }
   }
 
+  const duplicateCount = selection.duplicateTrackIds.length
+
   return (
     <section
-      className="duplicate-track-preview"
+      className="track-merge-panel"
       aria-label="Merge preview"
       aria-live="polite"
     >
-      <h3>Merge preview</h3>
-      <p>
-        The keeper retains its title, duration, year and Original recording
-        marker. Genres, tags, external sources and credits are combined. Release
-        rows, positions and file links are preserved; the selected duplicate
-        Track records are deleted.
-      </p>
-      {error ? <p role="alert">{error}</p> : null}
-      {uncertain ? (
-        <button
-          className="button button-secondary"
-          type="button"
-          onClick={onUncertain}
-        >
-          Close and refresh collection
-        </button>
-      ) : (
-        <button
-          className="button button-secondary"
-          type="button"
-          disabled={busy}
-          onClick={() => void loadPreview()}
-        >
-          {previewButtonLabel(busy, preview !== null)}
-        </button>
-      )}
+      <header className="track-merge-heading">
+        <div>
+          <h3>Merge preview</h3>
+          <p>
+            The kept record retains its title, duration, year and Original
+            recording marker. Genres, tags, external sources and credits are
+            combined. Release rows, positions and file links are preserved; the
+            selected duplicate Track records are deleted.
+          </p>
+        </div>
+        {uncertain ? (
+          <button
+            className="button button-secondary"
+            type="button"
+            onClick={onUncertain}
+          >
+            Close and refresh collection
+          </button>
+        ) : (
+          <button
+            className="button button-secondary"
+            type="button"
+            disabled={busy}
+            onClick={() => void loadPreview()}
+          >
+            {previewButtonLabel(busy, preview !== null)}
+          </button>
+        )}
+      </header>
+      {error ? (
+        <p className="track-merge-error" role="alert">
+          {error}
+        </p>
+      ) : null}
       {preview ? (
         <>
           <TrackMergeMetadata
             records={preview.records}
             keeperId={preview.keeperTrackId}
+            recordLabel={recordLabel}
           />
-          <ul>
-            {Object.entries(preview.counts).map(([name, count]) => (
-              <li key={name}>
-                {name.replace(/([A-Z])/g, ' $1').toLowerCase()}: {count}
-              </li>
-            ))}
-          </ul>
+          <section
+            className="track-merge-group"
+            aria-label="Attached to the duplicates"
+          >
+            <h4>
+              Attached to the{' '}
+              {duplicateCount === 1 ? 'duplicate' : 'duplicates'}
+            </h4>
+            <dl className="track-merge-counts">
+              {Object.entries(preview.counts).map(([name, count]) => (
+                <div
+                  key={name}
+                  className={count ? undefined : 'track-merge-count-empty'}
+                >
+                  <dt>{countLabel(name)}</dt>
+                  <dd>{count}</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="track-merge-note">
+              These move to the kept record. Matching credits, ratings and
+              relations are combined.
+            </p>
+          </section>
           {preview.conflicts.length ? (
-            <div role="alert">
+            <div className="track-merge-conflicts" role="alert">
               <p>
                 Merge blocked. Resolve these conflicts or select different
                 records:
@@ -207,7 +239,7 @@ export function DuplicateTrackMerge({
             </div>
           ) : null}
           {preview.canMerge && !preview.conflicts.length ? (
-            <>
+            <footer className="track-merge-footer">
               <label>
                 <input
                   type="checkbox"
@@ -216,20 +248,22 @@ export function DuplicateTrackMerge({
                   onChange={(event) =>
                     setConfirmed(event.currentTarget.checked)
                   }
-                />{' '}
-                I confirm these are the same recording and want to delete the{' '}
-                {selection.duplicateTrackIds.length} selected duplicate Track
-                records.
+                />
+                <span>
+                  I confirm these are the same recording and want to delete the{' '}
+                  {duplicateCount} selected duplicate Track{' '}
+                  {duplicateCount === 1 ? 'record' : 'records'}.
+                </span>
               </label>
               <button
-                className="button"
+                className="button button-primary"
                 type="button"
                 disabled={busy || !confirmed}
                 onClick={() => void merge()}
               >
                 {busy ? 'Merging…' : 'Merge selected duplicates'}
               </button>
-            </>
+            </footer>
           ) : (
             <p>
               No changes were made. Merge is unavailable for this selection.
@@ -239,6 +273,11 @@ export function DuplicateTrackMerge({
       ) : null}
     </section>
   )
+}
+
+function countLabel(name: string) {
+  const words = name.replace(/([A-Z])/g, ' $1').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 function previewErrorMessage(reason: unknown) {
