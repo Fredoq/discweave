@@ -113,15 +113,16 @@ reference a selected duplicate; the size of the import history must not limit a
 merge. A preview that the server refuses shows the server's reason.
 
 Confirmation runs a dedicated merge in one serializable transaction. It relinks
-existing ReleaseTrack rows without changing IDs, positions, title overrides,
-row credits or file links. Playlist entries keep their positions and repeats.
-The keeper retains its title, duration, version year and original marker;
-the confirmation shows differences, including information absent on the keeper.
+existing ReleaseTrack rows without changing IDs, positions, title overrides, row
+credits or file links. Playlist entries keep their positions and repeats. The
+keeper retains its title, duration, version year and original marker; the
+confirmation shows differences, including information absent on the keeper.
 Genres, tags, external references and contributor roles are combined. Matching
 external reference identities retain the newest authoritative URL and timestamp.
-Ratings for the same criterion and equivalent relations collapse deterministically while retaining an existing
-keeper record when present. Other ratings and directed relations are retargeted.
-No audio file is opened, moved, rewritten or deleted.
+Ratings for the same criterion and equivalent relations collapse
+deterministically while retaining an existing keeper record when present. Other
+ratings and directed relations are retargeted. No audio file is opened, moved,
+rewritten or deleted.
 
 When the selected records hold different values or standout marks for the same
 rating criterion, the preview lists them and the user chooses which one the
@@ -130,12 +131,13 @@ no preselection when its duplicates differ. Agreeing ratings, and a rating that
 only one record has, need no choice. The server refuses a merge without a valid
 choice for every differing criterion.
 
-Self-relations, stack cycles, incompatible original markers and distinct original stacks block the entire merge
-until the conflict is resolved. Unfinished imports that could overwrite the
-keeper and import relations that would collapse onto themselves also block it.
-Confirmed import references, suggested and reviewed relation endpoints, external
-bindings and provenance selections are retargeted. External review revisions
-advance; historical request and provider fingerprints remain unchanged.
+Self-relations, stack cycles, incompatible original markers and distinct
+original stacks block the entire merge until the conflict is resolved.
+Unfinished imports that could overwrite the keeper and import relations that
+would collapse onto themselves also block it. Confirmed import references,
+suggested and reviewed relation endpoints, external bindings and provenance
+selections are retargeted. External review revisions advance; historical request
+and provider fingerprints remain unchanged.
 
 Only after all references have been saved are the selected duplicate Track rows
 deleted. Failure at any stage rolls back the entire operation, including search
