@@ -8,6 +8,7 @@ import {
   initialOriginalId,
   stackActionLabel,
   stackOriginals,
+  type StackOriginal,
 } from './trackStackReview'
 
 type Props = Readonly<{
@@ -55,6 +56,7 @@ export function TrackStackReviewForm({
   const source = records.find((track) => track.id === sourceTrackId)
   const original = originals.find((item) => item.trackId === originalId)
   const typeLabel = relationTypeLabel(review, typeCode)
+  const confirmLabel = stackActionLabel(original ? [original] : originals)
   if (!source) return null
 
   async function save() {
@@ -154,11 +156,7 @@ export function TrackStackReviewForm({
       >
         <p>
           {original && typeLabel
-            ? `This record will be added as ${typeLabel} to the stack of “${original.root.title}”${
-                original.root.isOriginal
-                  ? ''
-                  : ', which will be marked as the original recording'
-              }.`
+            ? stackPreviewText(original, typeLabel)
             : 'Choose the original and how the record relates to it.'}
         </p>
         {error ? <p role="alert">{error}</p> : null}
@@ -177,14 +175,19 @@ export function TrackStackReviewForm({
             disabled={busy || !original || !typeCode}
             onClick={() => void save()}
           >
-            {busy
-              ? 'Saving…'
-              : stackActionLabel(original ? [original] : originals)}
+            {busy ? 'Saving…' : confirmLabel}
           </button>
         )}
       </section>
     </>
   )
+}
+
+function stackPreviewText({ root }: StackOriginal, typeLabel: string) {
+  const text = `This record will be added as ${typeLabel} to the stack of “${root.title}”`
+  return root.isOriginal
+    ? `${text}.`
+    : `${text}, which will be marked as the original recording.`
 }
 
 function relationTypeLabel(review: ReviewWorkbenchStackReview, code: string) {
