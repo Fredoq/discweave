@@ -2,6 +2,9 @@
 
 ## 2026-12-26
 
+- Review Workbench can move a version together with its own stack into the stack
+  of the original, and Dismiss is the only manual way to close an issue. See
+  [Review Workbench](workflows/review-workbench.md).
 - Review Workbench covers the collection only: import notices left the queue, and
   unmapped files moved to Missing metadata. See
   [Review Workbench](workflows/review-workbench.md).

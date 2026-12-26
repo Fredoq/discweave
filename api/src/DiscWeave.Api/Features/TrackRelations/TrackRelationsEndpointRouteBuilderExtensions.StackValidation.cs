@@ -53,6 +53,14 @@ public static partial class TrackRelationsEndpointRouteBuilderExtensions
                 EndpointErrors.Conflict(
                     "track_relation.stack_new_original_invalid",
                     "New original must be a member of this stack or a standalone track"),
+            TrackStackAssignmentFailure.SourceNotRoot =>
+                EndpointErrors.Conflict(
+                    "track_relation.stack_source_not_root",
+                    "Source track belongs to another stack"),
+            TrackStackAssignmentFailure.SourceMembersChanged =>
+                EndpointErrors.Conflict(
+                    "track_relation.stack_source_changed",
+                    "The members of the source stack changed since the review"),
             TrackStackAssignmentFailure.None =>
                 throw new InvalidOperationException(
                     "A successful stack validation cannot be mapped to an error"),

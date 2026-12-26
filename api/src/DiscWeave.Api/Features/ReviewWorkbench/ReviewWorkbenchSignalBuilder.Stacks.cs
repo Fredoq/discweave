@@ -111,20 +111,31 @@ public static partial class ReviewWorkbenchSignalBuilder
                 };
         }
 
-        /// <summary>Suggests adding the source to the stack of one of the originals.</summary>
+        /// <summary>
+        /// Suggests adding the source to the stack of one of the originals. A source that is the
+        /// root of its own stack brings its members along.
+        /// </summary>
         public ReviewWorkbenchStackReview? Suggest(
             Track source,
             IReadOnlyList<Track> originals,
             string relationTypeCode,
             Track? suggestedOriginal)
         {
-            return !IsStackType(relationTypeCode) || !Graph.IsStandalone(source.Id)
+            return !IsStackType(relationTypeCode)
                 ? null
                 : new ReviewWorkbenchStackReview
                 {
                     SourceTrackId = source.Id.Value,
                     SuggestedRelationTypeCode = relationTypeCode,
                     SuggestedOriginalTrackId = suggestedOriginal?.Id.Value,
+                    SourceMembers =
+                    [
+                        .. Graph.Project(source).Members.Select(member => new ReviewWorkbenchStackReview.StackMember(
+                            member.Track.Id.Value,
+                            member.Track.Title,
+                            member.RelationType.Value,
+                            HasRemixer(member.Track.Id) ? RemixerText(member.Track.Id) : null))
+                    ],
                     RelationTypes = RelationTypes,
                     Tracks = [StackTrackFor(source), .. originals.Select(StackTrackFor)]
                 };

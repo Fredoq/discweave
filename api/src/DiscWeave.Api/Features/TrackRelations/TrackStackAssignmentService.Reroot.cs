@@ -85,32 +85,8 @@ public sealed partial class TrackStackAssignmentService
             .ToArrayAsync(cancellationToken);
         context.TrackRelations.RemoveRange(detachedRelations);
 
-        TrackRelation[] currentMemberRelations = await context.TrackRelations
-            .Where(relation =>
-                relation.CollectionId == collectionId &&
-                relation.TargetTrackId == currentOriginal.Id &&
-                relation.SourceTrackId != newOriginal.Id &&
-                stackTypeCodes.Contains(relation.RelationType))
-            .ToArrayAsync(cancellationToken);
-        TrackRelation[] existingNewOriginalRelations = await context.TrackRelations
-            .Where(relation =>
-                relation.CollectionId == collectionId &&
-                relation.TargetTrackId == newOriginal.Id)
-            .ToArrayAsync(cancellationToken);
-        foreach (TrackRelation memberRelation in currentMemberRelations)
-        {
-            bool alreadyLinked = existingNewOriginalRelations.Any(existing =>
-                existing.SourceTrackId == memberRelation.SourceTrackId &&
-                string.Equals(existing.RelationType, memberRelation.RelationType, StringComparison.Ordinal));
-            if (alreadyLinked)
-            {
-                _ = context.TrackRelations.Remove(memberRelation);
-            }
-            else
-            {
-                memberRelation.Update(memberRelation.SourceTrackId, newOriginal.Id, memberRelation.RelationType);
-            }
-        }
+        await ReattachDirectMembersAsync(
+            context, collectionId, currentOriginal, newOriginal, stackTypeCodes, cancellationToken);
 
         var relation = TrackRelation.Create(
             TrackRelationId.New(),
@@ -123,5 +99,42 @@ public sealed partial class TrackStackAssignmentService
         newOriginal.UpdateMetadata(newOriginal.Metadata.WithOriginalMarker(true));
 
         return Success(relation, wasCreated: true);
+    }
+
+    // Deeper members follow because they stay linked to the direct ones.
+    private static async Task ReattachDirectMembersAsync(
+        DiscWeaveDbContext context,
+        CollectionId collectionId,
+        Track from,
+        Track to,
+        string[] stackTypeCodes,
+        CancellationToken cancellationToken)
+    {
+        TrackRelation[] memberRelations = await context.TrackRelations
+            .Where(relation =>
+                relation.CollectionId == collectionId &&
+                relation.TargetTrackId == from.Id &&
+                relation.SourceTrackId != to.Id &&
+                stackTypeCodes.Contains(relation.RelationType))
+            .ToArrayAsync(cancellationToken);
+        TrackRelation[] existingRelations = await context.TrackRelations
+            .Where(relation =>
+                relation.CollectionId == collectionId &&
+                relation.TargetTrackId == to.Id)
+            .ToArrayAsync(cancellationToken);
+        foreach (TrackRelation memberRelation in memberRelations)
+        {
+            bool alreadyLinked = existingRelations.Any(existing =>
+                existing.SourceTrackId == memberRelation.SourceTrackId &&
+                string.Equals(existing.RelationType, memberRelation.RelationType, StringComparison.Ordinal));
+            if (alreadyLinked)
+            {
+                _ = context.TrackRelations.Remove(memberRelation);
+            }
+            else
+            {
+                memberRelation.Update(memberRelation.SourceTrackId, to.Id, memberRelation.RelationType);
+            }
+        }
     }
 }
