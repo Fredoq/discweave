@@ -14,7 +14,7 @@ namespace DiscWeave.Api.Features.TrackRelations;
 
 public static partial class TrackRelationsEndpointRouteBuilderExtensions
 {
-    private static async Task<IResult> CreateStackTrackRelationAsync(
+    private static Task<IResult> CreateStackTrackRelationAsync(
         StackTrackRelationRequest request,
         IUnitOfWork unitOfWork,
         DiscWeaveDbContext context,
@@ -22,20 +22,93 @@ public static partial class TrackRelationsEndpointRouteBuilderExtensions
         TrackStackAssignmentService assignmentService,
         CancellationToken cancellationToken)
     {
-        if (request.SourceTrackId == request.TargetTrackId)
-        {
-            return EndpointErrors.BadRequest(
-                "track_relation.stack_self_relation",
-                "Track relation cannot reference the same track twice");
-        }
+        return request.SourceTrackId == request.TargetTrackId
+            ? Task.FromResult(MapStackAssignmentFailure(TrackStackAssignmentFailure.SelfRelation))
+            : ChangeStackAsync(
+                request.SourceTrackId,
+                request.TargetTrackId,
+                (source, target) => assignmentService.AssignAsync(
+                    context,
+                    currentCollection.CollectionId,
+                    source,
+                    target,
+                    TrackRelationMapper.ParseType(request.Type),
+                    request.MarkTargetAsOriginal,
+                    cancellationToken),
+                reportCreated: true,
+                unitOfWork,
+                context,
+                currentCollection,
+                cancellationToken);
+    }
 
+    private static Task<IResult> PromoteStackOriginalAsync(
+        PromoteStackOriginalRequest request,
+        IUnitOfWork unitOfWork,
+        DiscWeaveDbContext context,
+        ICurrentCollection currentCollection,
+        CancellationToken cancellationToken)
+    {
+        return ChangeStackAsync(
+            request.NewOriginalTrackId,
+            request.CurrentOriginalTrackId,
+            (newOriginal, currentOriginal) => TrackStackAssignmentService.PromoteOriginalAsync(
+                context,
+                currentCollection.CollectionId,
+                newOriginal,
+                currentOriginal,
+                TrackRelationMapper.ParseType(request.Type),
+                cancellationToken),
+            reportCreated: false,
+            unitOfWork,
+            context,
+            currentCollection,
+            cancellationToken);
+    }
+
+    private static Task<IResult> MoveStackAsync(
+        MoveStackRequest request,
+        IUnitOfWork unitOfWork,
+        DiscWeaveDbContext context,
+        ICurrentCollection currentCollection,
+        CancellationToken cancellationToken)
+    {
+        return ChangeStackAsync(
+            request.SourceTrackId,
+            request.TargetTrackId,
+            (source, target) => TrackStackAssignmentService.MoveStackAsync(
+                context,
+                currentCollection.CollectionId,
+                source,
+                target,
+                TrackRelationMapper.ParseType(request.Type),
+                request.MarkTargetAsOriginal,
+                [.. (request.MemberTrackIds ?? []).Select(id => new TrackId(id))],
+                cancellationToken),
+            reportCreated: false,
+            unitOfWork,
+            context,
+            currentCollection,
+            cancellationToken);
+    }
+
+    private static async Task<IResult> ChangeStackAsync( // NOSONAR: the endpoints share one transaction and error mapping.
+        Guid sourceTrackId,
+        Guid targetTrackId,
+        Func<Track, Track, Task<TrackStackAssignmentResult>> change,
+        bool reportCreated,
+        IUnitOfWork unitOfWork,
+        DiscWeaveDbContext context,
+        ICurrentCollection currentCollection,
+        CancellationToken cancellationToken)
+    {
         await using IDbContextTransaction transaction =
             await context.Database.BeginTransactionAsync(cancellationToken);
 
         try
         {
-            TrackId sourceId = new(request.SourceTrackId);
-            TrackId targetId = new(request.TargetTrackId);
+            TrackId sourceId = new(sourceTrackId);
+            TrackId targetId = new(targetTrackId);
             Track? source = await context.Tracks.SingleOrDefaultAsync(
                 track => track.CollectionId == currentCollection.CollectionId &&
                     track.Id == sourceId,
@@ -51,85 +124,7 @@ public static partial class TrackRelationsEndpointRouteBuilderExtensions
                     TrackRelationTrackConflictMessage);
             }
 
-            string requestedType = TrackRelationMapper.ParseType(request.Type);
-            TrackStackAssignmentResult assignment =
-                await assignmentService.AssignAsync(
-                    context,
-                    currentCollection.CollectionId,
-                    source,
-                    target,
-                    requestedType,
-                    request.MarkTargetAsOriginal,
-                    cancellationToken);
-            if (!assignment.IsSuccess)
-            {
-                return MapStackAssignmentFailure(assignment.Failure);
-            }
-
-            TrackRelation relation = assignment.Relation ??
-                throw new InvalidOperationException(
-                    "A successful stack assignment must return a relation");
-            _ = await unitOfWork.SaveChangesAsync(cancellationToken);
-            await transaction.CommitAsync(cancellationToken);
-            TrackRelationResponse response = await ToResponseAsync(
-                relation,
-                context,
-                cancellationToken);
-            return assignment.WasCreated
-                ? Results.Created(
-                    $"/api/track-relations/{relation.Id.Value}",
-                    response)
-                : Results.Ok(response);
-        }
-        catch (DomainException exception)
-        {
-            return EndpointErrors.BadRequest(
-                exception.Code,
-                exception.Message);
-        }
-        catch (ResourceConflictException)
-        {
-            return StackRelationIdentityConflict();
-        }
-    }
-
-    private static async Task<IResult> PromoteStackOriginalAsync(
-        PromoteStackOriginalRequest request,
-        IUnitOfWork unitOfWork,
-        DiscWeaveDbContext context,
-        ICurrentCollection currentCollection,
-        CancellationToken cancellationToken)
-    {
-        await using IDbContextTransaction transaction =
-            await context.Database.BeginTransactionAsync(cancellationToken);
-
-        try
-        {
-            TrackId newOriginalId = new(request.NewOriginalTrackId);
-            TrackId currentOriginalId = new(request.CurrentOriginalTrackId);
-            Track? newOriginal = await context.Tracks.SingleOrDefaultAsync(
-                track => track.CollectionId == currentCollection.CollectionId &&
-                    track.Id == newOriginalId,
-                cancellationToken);
-            Track? currentOriginal = await context.Tracks.SingleOrDefaultAsync(
-                track => track.CollectionId == currentCollection.CollectionId &&
-                    track.Id == currentOriginalId,
-                cancellationToken);
-            if (newOriginal is null || currentOriginal is null)
-            {
-                return EndpointErrors.NotFound(
-                    TrackRelationTrackConflictCode,
-                    TrackRelationTrackConflictMessage);
-            }
-
-            TrackStackAssignmentResult result =
-                await TrackStackAssignmentService.PromoteOriginalAsync(
-                    context,
-                    currentCollection.CollectionId,
-                    newOriginal,
-                    currentOriginal,
-                    TrackRelationMapper.ParseType(request.Type),
-                    cancellationToken);
+            TrackStackAssignmentResult result = await change(source, target);
             if (!result.IsSuccess)
             {
                 return MapStackAssignmentFailure(result.Failure);
@@ -137,10 +132,13 @@ public static partial class TrackRelationsEndpointRouteBuilderExtensions
 
             TrackRelation relation = result.Relation ??
                 throw new InvalidOperationException(
-                    "A successful stack re-root must return a relation");
+                    "A successful stack change must return a relation");
             _ = await unitOfWork.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            return Results.Ok(await ToResponseAsync(relation, context, cancellationToken));
+            TrackRelationResponse response = await ToResponseAsync(relation, context, cancellationToken);
+            return reportCreated && result.WasCreated
+                ? Results.Created($"/api/track-relations/{relation.Id.Value}", response)
+                : Results.Ok(response);
         }
         catch (DomainException exception)
         {
