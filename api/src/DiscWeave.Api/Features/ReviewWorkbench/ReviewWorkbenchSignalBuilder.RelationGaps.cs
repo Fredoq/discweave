@@ -79,7 +79,8 @@ public static partial class ReviewWorkbenchSignalBuilder
             Track[] originals = OnePerStack(
                 candidateTargets
                     .Where(target => IsPossibleOriginal(track, target, evidence, stacks) &&
-                        !HasExpectedRelation(track.Id, target.Id, evidence, rejectedRelations))
+                        !HasExpectedRelation(track.Id, target.Id, evidence, rejectedRelations) &&
+                        !IsRejectedForStack(track, target, evidence, stacks, rejectedRelations))
                     .OrderBy(target => target.Title, StringComparer.OrdinalIgnoreCase)
                     .ThenBy(target => target.Id.Value),
                 stacks);
@@ -143,6 +144,19 @@ public static partial class ReviewWorkbenchSignalBuilder
             stacks.ShareMainArtist(source.Id, target.Id) &&
             stacks.Graph.FindRoot(target.Id) is { } root &&
             root.Id != source.Id;
+    }
+
+    /// <summary>Confirmation links to the root, so a rejected root rules out its whole stack.</summary>
+    private static bool IsRejectedForStack(
+        Track source,
+        Track target,
+        VariantEvidence evidence,
+        TrackStackContext stacks,
+        HashSet<TrackRelationIdentity> rejectedRelations)
+    {
+        return stacks.IsStackType(evidence.RelationTypeCode) &&
+            stacks.Graph.FindRoot(target.Id) is { } root &&
+            HasExpectedRelation(source.Id, root.Id, evidence, rejectedRelations);
     }
 
     private static Track[] OnePerStack(IEnumerable<Track> originals, TrackStackContext stacks)

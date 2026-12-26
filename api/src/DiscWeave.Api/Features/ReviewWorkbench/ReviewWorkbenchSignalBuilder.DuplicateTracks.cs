@@ -49,9 +49,8 @@ public static partial class ReviewWorkbenchSignalBuilder
             for (int index = 0; index < group.Count; index++)
             {
                 Track current = group[index];
-                Track[] unlinked = [.. remaining.Where(track => !stacks.AreLinked(current.Id, track.Id))];
-                group.AddRange(unlinked);
-                _ = remaining.RemoveAll(unlinked.Contains);
+                group.AddRange(remaining.Where(track => !stacks.AreLinked(current.Id, track.Id)));
+                _ = remaining.RemoveAll(track => !stacks.AreLinked(current.Id, track.Id));
             }
 
             if (group.Count > 1)
