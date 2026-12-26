@@ -1,5 +1,8 @@
 import { useEffect, useId, useRef, useState } from 'react'
-import { createStackRelation } from '../catalog/api/ownedRelationsClient'
+import {
+  createStackRelation,
+  moveStack,
+} from '../catalog/api/ownedRelationsClient'
 import { CatalogApiError } from '../catalog/api/httpClient'
 import type { TrackDto } from '../catalog/api/catalogTypes'
 import type { ReviewWorkbenchStackReview } from './reviewWorkbenchApi'
@@ -7,6 +10,7 @@ import { TrackReviewCandidate } from './TrackReviewCandidate'
 import {
   initialOriginalId,
   stackActionLabel,
+  stackMembersToMove,
   stackOriginals,
   type StackOriginal,
 } from './trackStackReview'
@@ -35,6 +39,7 @@ export function TrackStackReviewForm({
 }: Props) {
   const groupName = useId()
   const originals = stackOriginals(review, sourceTrackId)
+  const members = stackMembersToMove(review, sourceTrackId)
   const [typeCode, setTypeCode] = useState(
     review.suggestedRelationTypeCode ?? '',
   )
@@ -56,7 +61,10 @@ export function TrackStackReviewForm({
   const source = records.find((track) => track.id === sourceTrackId)
   const original = originals.find((item) => item.trackId === originalId)
   const typeLabel = relationTypeLabel(review, typeCode)
-  const confirmLabel = stackActionLabel(original ? [original] : originals)
+  const confirmLabel = stackActionLabel(
+    original ? [original] : originals,
+    members.length > 0,
+  )
   if (!source) return null
 
   async function save() {
@@ -66,12 +74,18 @@ export function TrackStackReviewForm({
     onBusy(true)
     setError(null)
     try {
-      await createStackRelation({
+      const command = {
         sourceTrackId,
         targetRootTrackId: original.root.trackId,
         relationTypeCode: typeCode,
         markTargetAsOriginal: !original.root.isOriginal,
-      })
+      }
+      await (members.length > 0
+        ? moveStack({
+            ...command,
+            memberTrackIds: members.map((member) => member.trackId),
+          })
+        : createStackRelation(command))
       // Refresh even if navigation unmounted the dialog during the request.
       onSaved()
     } catch (reason) {
@@ -104,7 +118,26 @@ export function TrackStackReviewForm({
           track={source}
           label={typeLabel ?? 'Version'}
           onOpen={onOpen}
-        />
+        >
+          {members.length > 0 ? (
+            <>
+              <p id={`${groupName}-members`}>
+                Has its own stack. These records move with it:
+              </p>
+              <ul aria-labelledby={`${groupName}-members`}>
+                {members.map((member) => (
+                  <li key={member.trackId}>
+                    {member.title}
+                    {' · '}
+                    {relationTypeLabel(review, member.relationTypeCode) ??
+                      member.relationTypeCode}
+                    {member.remixers ? ` by ${member.remixers}` : ''}
+                  </li>
+                ))}
+              </ul>
+            </>
+          ) : null}
+        </TrackReviewCandidate>
         {originals.map(({ trackId, root }, index) => {
           const track = records.find((record) => record.id === trackId)
           const label =
@@ -156,7 +189,7 @@ export function TrackStackReviewForm({
       >
         <p>
           {original && typeLabel
-            ? stackPreviewText(original, typeLabel)
+            ? stackPreviewText(original, typeLabel, members.length)
             : 'Choose the original and how the record relates to it.'}
         </p>
         {error ? <p role="alert">{error}</p> : null}
@@ -183,11 +216,20 @@ export function TrackStackReviewForm({
   )
 }
 
-function stackPreviewText({ root }: StackOriginal, typeLabel: string) {
-  const text = `This record will be added as ${typeLabel} to the stack of “${root.title}”`
+function stackPreviewText(
+  { root }: StackOriginal,
+  typeLabel: string,
+  memberCount: number,
+) {
+  const noun = memberCount === 1 ? 'record' : 'records'
+  const moved =
+    memberCount > 0
+      ? ` together with ${memberCount} ${noun} from its own stack`
+      : ''
+  const text = `This record will be added as ${typeLabel} to the stack of “${root.title}”${moved}`
   return root.isOriginal
     ? `${text}.`
-    : `${text}, which will be marked as the original recording.`
+    : `${text}. “${root.title}” will be marked as the original recording.`
 }
 
 function relationTypeLabel(review: ReviewWorkbenchStackReview, code: string) {

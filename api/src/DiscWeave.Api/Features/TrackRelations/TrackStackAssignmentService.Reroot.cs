@@ -1,11 +1,7 @@
-using DiscWeave.Api.Features.Settings;
-using DiscWeave.Application.Catalog.TrackStacks;
 using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.Relations;
-using DiscWeave.Domain.Settings;
 using DiscWeave.Domain.SharedKernel.Ids;
 using DiscWeave.Infrastructure.Persistence;
-using DiscWeave.Infrastructure.Persistence.Queries;
 using Microsoft.EntityFrameworkCore;
 
 namespace DiscWeave.Api.Features.TrackRelations;
@@ -29,54 +25,28 @@ public sealed partial class TrackStackAssignmentService
         ArgumentNullException.ThrowIfNull(currentOriginal);
         ArgumentException.ThrowIfNullOrWhiteSpace(relationTypeCode);
 
-        TrackStackAssignmentFailure scopeFailure =
-            GetScopeFailure(collectionId, currentOriginal, newOriginal);
-        if (scopeFailure != TrackStackAssignmentFailure.None)
+        StackChange change = await LoadStackChangeAsync(
+            context, collectionId, currentOriginal, newOriginal, relationTypeCode, cancellationToken);
+        if (change.LoadFailure != TrackStackAssignmentFailure.None)
         {
-            return Failure(scopeFailure);
+            return Failure(change.LoadFailure);
         }
 
-        string relationType =
-            await DictionaryValidation.RequireActiveCodeAsync(
-                context,
-                collectionId,
-                DictionaryKind.TrackRelationType,
-                relationTypeCode,
-                TrackRelationTypeInvalidCode,
-                TrackRelationTypeInvalidMessage,
-                cancellationToken);
-        IReadOnlyList<string> configuredTypeCodes =
-            await TrackStackSettingsReader
-                .GetDefaultRelationTypeCodesAsync(
-                    context,
-                    collectionId,
-                    cancellationToken);
-        if (!configuredTypeCodes.Contains(relationType, StringComparer.Ordinal))
-        {
-            return Failure(TrackStackAssignmentFailure.RelationTypeNotConfigured);
-        }
-
-        TrackStackGraph graph = await LoadGraphAsync(
-            context,
-            collectionId,
-            configuredTypeCodes,
-            await LoadCurrentRelationsAsync(context, collectionId, cancellationToken),
-            cancellationToken);
-        if (!currentOriginal.Metadata.IsOriginal || graph.IsMember(currentOriginal.Id))
+        if (!currentOriginal.Metadata.IsOriginal || change.Graph.IsMember(currentOriginal.Id))
         {
             return Failure(TrackStackAssignmentFailure.CurrentOriginalNotRoot);
         }
 
-        bool isStackMember = graph.Project(currentOriginal).Members
+        bool isStackMember = change.Graph.Project(currentOriginal).Members
             .Any(member => member.Track.Id == newOriginal.Id);
-        if (!isStackMember && !graph.IsStandalone(newOriginal.Id))
+        if (!isStackMember && !change.Graph.IsStandalone(newOriginal.Id))
         {
             return Failure(TrackStackAssignmentFailure.NewOriginalOutsideStack);
         }
 
         // A member's own outgoing stack links pointed toward the old original;
         // the new original has none. Its incoming members stay attached.
-        string[] stackTypeCodes = [.. configuredTypeCodes];
+        string[] stackTypeCodes = change.StackTypeCodes;
         TrackRelation[] detachedRelations = await context.TrackRelations
             .Where(relation =>
                 relation.CollectionId == collectionId &&
@@ -85,21 +55,46 @@ public sealed partial class TrackStackAssignmentService
             .ToArrayAsync(cancellationToken);
         context.TrackRelations.RemoveRange(detachedRelations);
 
-        TrackRelation[] currentMemberRelations = await context.TrackRelations
+        await ReattachDirectMembersAsync(
+            context, collectionId, currentOriginal, newOriginal, stackTypeCodes, cancellationToken);
+
+        var relation = TrackRelation.Create(
+            TrackRelationId.New(),
+            collectionId,
+            currentOriginal.Id,
+            newOriginal.Id,
+            change.RelationType);
+        _ = context.TrackRelations.Add(relation);
+        currentOriginal.UpdateMetadata(currentOriginal.Metadata.WithOriginalMarker(false));
+        newOriginal.UpdateMetadata(newOriginal.Metadata.WithOriginalMarker(true));
+
+        return Success(relation, wasCreated: true);
+    }
+
+    // Deeper members follow because they stay linked to the direct ones.
+    private static async Task ReattachDirectMembersAsync(
+        DiscWeaveDbContext context,
+        CollectionId collectionId,
+        Track from,
+        Track to,
+        string[] stackTypeCodes,
+        CancellationToken cancellationToken)
+    {
+        TrackRelation[] memberRelations = await context.TrackRelations
             .Where(relation =>
                 relation.CollectionId == collectionId &&
-                relation.TargetTrackId == currentOriginal.Id &&
-                relation.SourceTrackId != newOriginal.Id &&
+                relation.TargetTrackId == from.Id &&
+                relation.SourceTrackId != to.Id &&
                 stackTypeCodes.Contains(relation.RelationType))
             .ToArrayAsync(cancellationToken);
-        TrackRelation[] existingNewOriginalRelations = await context.TrackRelations
+        TrackRelation[] existingRelations = await context.TrackRelations
             .Where(relation =>
                 relation.CollectionId == collectionId &&
-                relation.TargetTrackId == newOriginal.Id)
+                relation.TargetTrackId == to.Id)
             .ToArrayAsync(cancellationToken);
-        foreach (TrackRelation memberRelation in currentMemberRelations)
+        foreach (TrackRelation memberRelation in memberRelations)
         {
-            bool alreadyLinked = existingNewOriginalRelations.Any(existing =>
+            bool alreadyLinked = existingRelations.Any(existing =>
                 existing.SourceTrackId == memberRelation.SourceTrackId &&
                 string.Equals(existing.RelationType, memberRelation.RelationType, StringComparison.Ordinal));
             if (alreadyLinked)
@@ -108,20 +103,8 @@ public sealed partial class TrackStackAssignmentService
             }
             else
             {
-                memberRelation.Update(memberRelation.SourceTrackId, newOriginal.Id, memberRelation.RelationType);
+                memberRelation.Update(memberRelation.SourceTrackId, to.Id, memberRelation.RelationType);
             }
         }
-
-        var relation = TrackRelation.Create(
-            TrackRelationId.New(),
-            collectionId,
-            currentOriginal.Id,
-            newOriginal.Id,
-            relationType);
-        _ = context.TrackRelations.Add(relation);
-        currentOriginal.UpdateMetadata(currentOriginal.Metadata.WithOriginalMarker(false));
-        newOriginal.UpdateMetadata(newOriginal.Metadata.WithOriginalMarker(true));
-
-        return Success(relation, wasCreated: true);
     }
 }

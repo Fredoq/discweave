@@ -8,6 +8,8 @@ namespace DiscWeave.Api.Features.ReviewWorkbench;
 
 public static partial class ReviewWorkbenchSignalBuilder
 {
+    private const string UnmappedFileKeyCategory = "importCleanup";
+
     private static IEnumerable<ReviewWorkbenchSignal> DuplicateLocalAudioFileSignals(
         CollectionId collectionId,
         IReadOnlyList<LocalAudioFile> localAudioFiles)
@@ -117,12 +119,23 @@ public static partial class ReviewWorkbenchSignalBuilder
 
         foreach (LocalAudioFile file in localAudioFiles.Where(file => !linkedLocalAudioFileIds.Contains(file.Id)))
         {
+            ReviewWorkbenchSignalTarget target = LocalAudioFileTarget(file);
             yield return SingleTargetSignal(
                 collectionId,
-                ReviewWorkbenchCategories.ImportCleanup,
+                ReviewWorkbenchCategories.MissingMetadata,
                 ReviewWorkbenchSubtypes.LocalAudioFilesUnmapped,
                 $"Local audio file is not mapped to a release track: {file.Path.Value}",
-                LocalAudioFileTarget(file));
+                target) with
+            {
+                // The original category stays in the key so that earlier triage decisions still apply.
+                StableKey = ReviewWorkbenchStableKey.Create(
+                    collectionId,
+                    UnmappedFileKeyCategory,
+                    ReviewWorkbenchSubtypes.LocalAudioFilesUnmapped,
+                    ReviewWorkbenchSourceDetectors.CatalogQuality,
+                    [target],
+                    comparisonKey: null)
+            };
         }
     }
 

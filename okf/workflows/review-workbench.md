@@ -17,7 +17,21 @@ Optional completeness includes missing dates, labels, track durations, physical
 copy condition or storage location, and file codec metadata; physical-to-digital
 and lossy-to-lossless coverage; and wanted releases not yet owned. Explicit
 Needs Digitization status, duplicate candidates, missing file links or formats,
-unmapped files, and unresolved import or relation issues remain actionable.
+unmapped files, and relation gaps remain actionable.
+
+## Collection Only
+
+The queue describes the collection, not how it was imported. Import warnings,
+duplicate-file outcomes and skipped relations belong to Import review and never
+become Review signals, not even after confirmation. A gap that an import leaves
+in the catalog is found by the catalog detectors, such as a missing release date
+or a version without a relation. A release with a known year is not a gap.
+
+Import notices triaged before this rule stay stored but are not listed or
+counted in any state, and refresh closes the active ones. A file in the
+collection that is not linked to a release track is a Missing metadata signal.
+Its stable key keeps the retired `importCleanup` category, so earlier decisions
+still apply.
 
 ## Signal Confidence
 
@@ -48,13 +62,9 @@ unmapped files, and unresolved import or relation issues remain actionable.
 - Differences in length alone prove nothing and are only shown.
 - Explicitly rejected import relation suggestions are decisions, not cleanup
   tasks. Their exact directed relation is excluded from later inference when
-  confirmed catalog endpoints can be resolved reliably. Unresolved import
-  warnings remain visible. Ambiguous historical endpoints are not guessed.
+  confirmed catalog endpoints can be resolved reliably. Ambiguous historical
+  endpoints are not guessed.
 - An M4A container alone does not establish lossy audio quality.
-- Multiple cover image candidates are not a review signal. Imports keep the
-  existing cover-selection priority and artifact handling without generating
-  this warning. Historical import warnings remain stored, but refresh retires
-  their active Workbench signals without deleting triage history.
 
 ## Stack Suggestions
 
@@ -67,8 +77,8 @@ two kinds of evidence:
   title and no remixer.
 
 The original needs at least one shared main artist, the same rule as import
-matches. Without an original in the collection, or when the Track already
-belongs to a stack, there is no suggestion. An existing or explicitly rejected
+matches. Without an original in the collection, or when the Track is
+already a member of a stack, there is no suggestion. An existing or explicitly rejected
 relation also prevents it. Several originals are listed, one per stack, and the
 user chooses; a single one is preselected. For Tracks without a title it is
 preselected only when it is the only one on the same release.
@@ -77,8 +87,14 @@ Create stack, or Add to stack when a stack exists, opens the records next to eac
 other with the relation type preselected and editable. Nothing is written until
 the user confirms. An original that is a member of another stack leads to the
 root of that stack. Confirmation uses the regular stack assignment and its server
-validation, and marks a standalone root as original. A remix that is itself the
-root of a stack keeps only the Open target action.
+validation, and marks a standalone root as original.
+
+A remix or version that is itself the root of a stack is offered Add to stack as
+well. The dialog lists every member that moves with it. After confirmation the
+root loses its original marker and joins the stack of the original, its direct
+members are linked to that original with their relation types unchanged, and
+deeper members stay with their parents. The move is rejected without changes when
+the members differ from the ones shown.
 
 The duplicate comparison offers the same step for a record that is a different
 version, such as a live take, which the detector cannot recognize. There the user
@@ -103,23 +119,31 @@ reference a selected duplicate; the size of the import history must not limit a
 merge. A preview that the server refuses shows the server's reason.
 
 Confirmation runs a dedicated merge in one serializable transaction. It relinks
-existing ReleaseTrack rows without changing IDs, positions, title overrides,
-row credits or file links. Playlist entries keep their positions and repeats.
-The keeper retains its title, duration, version year and original marker;
-the confirmation shows differences, including information absent on the keeper.
+existing ReleaseTrack rows without changing IDs, positions, title overrides, row
+credits or file links. Playlist entries keep their positions and repeats. The
+keeper retains its title, duration, version year and original marker; the
+confirmation shows differences, including information absent on the keeper.
 Genres, tags, external references and contributor roles are combined. Matching
 external reference identities retain the newest authoritative URL and timestamp.
-Equivalent ratings and relations collapse deterministically while retaining an existing
-keeper record when present. Other ratings and directed relations are retargeted.
-No audio file is opened, moved, rewritten or deleted.
+Ratings for the same criterion and equivalent relations collapse
+deterministically while retaining an existing keeper record when present. Other
+ratings and directed relations are retargeted. No audio file is opened, moved,
+rewritten or deleted.
 
-Different values for the same rating criterion, self-relations, stack cycles,
-incompatible original markers and distinct original stacks block the entire merge
-until the conflict is resolved. Unfinished imports that could overwrite the
-keeper and import relations that would collapse onto themselves also block it.
-Confirmed import references, suggested and reviewed relation endpoints, external
-bindings and provenance selections are retargeted. External review revisions
-advance; historical request and provider fingerprints remain unchanged.
+When the selected records hold different values or standout marks for the same
+rating criterion, the preview lists them and the user chooses which one the
+keeper will have. The keeper's own rating is preselected; an unrated keeper has
+no preselection when its duplicates differ. Agreeing ratings, and a rating that
+only one record has, need no choice. The server refuses a merge without a valid
+choice for every differing criterion.
+
+Self-relations, stack cycles, incompatible original markers and distinct
+original stacks block the entire merge until the conflict is resolved.
+Unfinished imports that could overwrite the keeper and import relations that
+would collapse onto themselves also block it. Confirmed import references,
+suggested and reviewed relation endpoints, external bindings and provenance
+selections are retargeted. External review revisions advance; historical request
+and provider fingerprints remain unchanged.
 
 Only after all references have been saved are the selected duplicate Track rows
 deleted. Failure at any stage rolls back the entire operation, including search
@@ -144,31 +168,14 @@ page. Superseded requests cannot restore an older page or filter.
 
 Existing stable keys and triage history are retained for unchanged signals.
 Refresh uses the existing system-resolution behavior when a signal no longer
-applies. User-dismissed or user-resolved history is not deleted. Filtering and
+applies, so the UI offers only Dismiss to close an issue by hand. User-dismissed or user-resolved history is not deleted. Filtering and
 triage do not change catalog metadata, ownership records, audio files or database
 schema. Explicitly confirmed Track merges are separate catalog mutations.
 
-## Import Notice Resolution
-
-Historical partial-date notices are suppressed when the confirmed catalog
-Release has a full date, even when the import snapshot is older. Refresh uses
-normal system resolution and preserves dismissed or resolved history. Without
-a trustworthy full date for the exact edition, year-only precision is valid;
-resolving that notice records acceptance without adding a fabricated date.
-
-Album-tag conflicts identify differing source values and counts for new drafts.
-Saving draft metadata preserves the source-file conflict notice; after import
-confirmation, explicit Workbench resolution records acceptance of the grouping.
-Historical notices explain how to check the current release title, artists and
-tracklist, then resolve an intentional grouping. They do not repeat pre-import
-instructions after confirmation or rewrite source-file tags. Display-copy
-changes preserve existing stable keys and triage decisions.
-
-
 ## Edition-specific date review
 
-Live missing-date signals and confirmed partial-date import notices offer a
-Review date action for an accessible catalog Release. Historical signals without
+Live missing-date signals offer a Review date action for an accessible catalog
+Release. Historical signals without
 a current matching release do not offer this action. Existing stable keys and
 triage decisions remain intact. Date-review rows retain Open target alongside
 Review date when catalog navigation is available, including when Discogs has no

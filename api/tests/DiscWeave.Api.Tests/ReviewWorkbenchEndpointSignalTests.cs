@@ -45,7 +45,7 @@ public sealed partial class ReviewWorkbenchEndpointTests
         AssertContainsSubtype(items, "missingMetadata", "localAudioFilesMissingCodec");
         AssertContainsSubtype(items, "missingMetadata", "localAudioFilesMissingFormat");
         AssertContainsSubtype(items, "formatGaps", "lossyWithoutLossless");
-        AssertContainsSubtype(items, "importCleanup", "localAudioFilesUnmapped");
+        AssertContainsSubtype(items, "missingMetadata", "localAudioFilesUnmapped");
     }
 
     [Fact(DisplayName = "Review Workbench suggests missing track relations from variant titles and resolves them after relation creation")]
@@ -78,8 +78,8 @@ public sealed partial class ReviewWorkbenchEndpointTests
             item => item.GetProperty("targets").EnumerateArray().Any(target => target.GetProperty("id").GetGuid() == variantTrackId));
     }
 
-    [Fact(DisplayName = "Review Workbench surfaces confirmed import cleanup warnings and duplicate outcomes without reviving rejected suggestions")]
-    public async Task Review_workbench_surfaces_confirmed_import_cleanup_warnings_duplicate_outcomes_and_skipped_relation_suggestions()
+    [Fact(DisplayName = "Review Workbench leaves out confirmed import warnings, duplicate outcomes and rejected suggestions")]
+    public async Task Review_workbench_leaves_out_confirmed_import_warnings_duplicate_outcomes_and_rejected_suggestions()
     {
         await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite);
         HttpClient client = await host.CreateAuthenticatedClientAsync();
@@ -143,14 +143,9 @@ public sealed partial class ReviewWorkbenchEndpointTests
             client.PostAsync($"/api/imports/{relationSessionId}/drafts/{relationDraftId}/confirm", content: null),
             HttpStatusCode.OK);
 
-        using JsonDocument list = await GetJsonAsync(client, "/api/review-workbench/items?category=importCleanup&state=open&limit=100", HttpStatusCode.OK);
-        JsonElement items = list.RootElement.GetProperty("items");
-
+        await AssertNoImportItemsAsync(client);
         Assert.Equal("rejected", Assert.Single(rejectedSuggestion.RootElement.GetProperty("relationSuggestions").EnumerateArray()).GetProperty("decision").GetString());
         Assert.Equal("confirmed", confirmedRelationDraft.RootElement.GetProperty("drafts")[0].GetProperty("status").GetString());
-        AssertContainsSubtype(items, "importCleanup", "confirmedImportWarnings");
-        AssertContainsSubtype(items, "importCleanup", "duplicateImportOutcomes");
-        Assert.DoesNotContain(items.EnumerateArray(), item => item.GetProperty("subtype").GetString() == "skippedRelationSuggestions");
         using JsonDocument relationGaps = await GetJsonAsync(client, "/api/review-workbench/items?category=relationGaps&limit=100", HttpStatusCode.OK);
         Assert.Empty(relationGaps.RootElement.GetProperty("items").EnumerateArray());
         Guid independentVariant = await CreateAttributedTrackAsync(client, "Base (Club Mix)", "Import Artist");

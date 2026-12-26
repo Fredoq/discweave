@@ -1,4 +1,11 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, expect, it, vi } from 'vitest'
 import { DuplicateTrackMerge } from './DuplicateTrackMerge'
@@ -30,6 +37,7 @@ const preview = {
   metadataPolicy: 'keepKeeper',
   canMerge: true,
   conflicts: [],
+  ratingChoices: [] as unknown,
   counts: {
     releaseAppearances: 2,
     linkedFiles: 3,
@@ -53,6 +61,7 @@ function setup() {
   vi.stubGlobal('fetch', fetch)
   const props = {
     selection,
+    recordLabel: (id: string) => (id === 'keeper' ? 'Record 1' : 'Record 2'),
     onBusy: vi.fn(),
     onPreviewRecords: vi.fn(),
     onMerged: vi.fn(),
@@ -101,6 +110,7 @@ it('previews exact keeper/subset, requires explicit confirmation, and refreshes 
         ...selection,
         previewToken: 'snapshot',
         confirmed: true,
+        ratingSelections: [],
       }),
     }),
   )
@@ -117,14 +127,12 @@ it('shows server conflicts and never offers confirmation for a blocked plan', as
     response({
       ...preview,
       canMerge: false,
-      conflicts: [
-        { code: 'rating', message: 'Resolve conflicting ratings first.' },
-      ],
+      conflicts: [{ code: 'relation', message: 'Resolve the relation first.' }],
     }),
   )
   await user.click(screen.getByRole('button', { name: 'Preview merge' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Resolve conflicting ratings first.',
+    'Resolve the relation first.',
   )
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
 })
@@ -202,6 +210,7 @@ it('drops a late preview after changing the selection', async () => {
     <DuplicateTrackMerge
       key="new-selection"
       selection={{ keeperTrackId: 'other', duplicateTrackIds: ['keeper'] }}
+      recordLabel={(id) => id}
       onPreviewRecords={vi.fn()}
       onBusy={onBusy}
       onMerged={onMerged}
@@ -285,14 +294,16 @@ it('shows newly previewed scalar values and differences and resets prior confirm
   await user.click(
     screen.getByRole('button', { name: 'Refresh merge preview' }),
   )
-  expect(await screen.findByText('Title: Current keeper')).toBeInTheDocument()
+  const kept = await screen.findByRole('row', { name: /Record 1 Kept/ })
   expect(
-    screen.getByText('Duration: 5:02 → Unknown duration'),
-  ).toBeInTheDocument()
-  expect(screen.getByText('Year: 2007 → Unknown year')).toBeInTheDocument()
+    within(kept)
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent),
+  ).toEqual(['Current keeper', 'Unknown duration', 'Unknown year', 'Yes'])
+  const deleted = screen.getByRole('row', { name: /Record 2 Deleted/ })
   expect(
-    screen.getByText('Original recording: Not marked → Yes'),
-  ).toBeInTheDocument()
+    [...deleted.querySelectorAll('del')].map((value) => value.textContent),
+  ).toEqual(['Current duplicate', '5:02', '2007', 'Not marked'])
   expect(onPreviewRecords).toHaveBeenLastCalledWith(records)
   expect(screen.getByRole('checkbox')).not.toBeChecked()
   expect(

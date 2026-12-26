@@ -94,7 +94,8 @@
   align-items: center;
 }
 
-.duplicate-track-selection p {
+.duplicate-track-selection p,
+.duplicate-track-selection ul {
   margin: 0;
   font-size: 13px;
 }

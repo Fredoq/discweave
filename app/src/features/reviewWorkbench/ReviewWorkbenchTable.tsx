@@ -29,7 +29,6 @@ const categoryLabels: Record<ReviewWorkbenchCategory, string> = {
   missingMetadata: 'Missing metadata',
   formatGaps: 'Format gaps',
   relationGaps: 'Relation gaps',
-  importCleanup: 'Import cleanup',
 }
 
 const stateTone: Record<string, string> = {
@@ -139,26 +138,15 @@ export function ReviewWorkbenchTable({
                         Reopen
                       </button>
                     ) : (
-                      <>
-                        <button
-                          className="button button-secondary button-compact"
-                          type="button"
-                          aria-label={`Dismiss ${item.title}`}
-                          disabled={isPending}
-                          onClick={() => onUpdateState(item, 'dismissed')}
-                        >
-                          Dismiss
-                        </button>
-                        <button
-                          className="button button-secondary button-compact"
-                          type="button"
-                          aria-label={`Resolve ${item.title}`}
-                          disabled={isPending}
-                          onClick={() => onUpdateState(item, 'resolved')}
-                        >
-                          Resolve
-                        </button>
-                      </>
+                      <button
+                        className="button button-secondary button-compact"
+                        type="button"
+                        aria-label={`Dismiss ${item.title}`}
+                        disabled={isPending}
+                        onClick={() => onUpdateState(item, 'dismissed')}
+                      >
+                        Dismiss
+                      </button>
                     )}
                     {targetIsUnavailable ? (
                       <span className="review-workbench-unavailable">
@@ -218,8 +206,7 @@ function isVisibleCategory(
     category === 'duplicateCandidates' ||
     category === 'missingMetadata' ||
     category === 'formatGaps' ||
-    category === 'relationGaps' ||
-    category === 'importCleanup'
+    category === 'relationGaps'
   )
 }
 
