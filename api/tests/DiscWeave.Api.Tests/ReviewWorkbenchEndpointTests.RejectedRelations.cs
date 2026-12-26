@@ -37,6 +37,42 @@ public sealed partial class ReviewWorkbenchEndpointTests
         Assert.Contains(item.GetProperty("targets").EnumerateArray(), target => target.GetProperty("title").GetString() == "Mapping");
     }
 
+    [Fact(DisplayName = "A rejected stack root is not offered again through another member of its stack")]
+    public async Task A_rejected_stack_root_is_not_offered_again_through_another_member()
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        Guid root = await CreateAttributedTrackAsync(client, "Rooted", "Import Artist");
+        Guid member = await CreateAttributedTrackAsync(client, "Rooted", "Import Artist");
+        await AddToStackAsync(client, member, root, "versionOf", markTargetAsOriginal: true);
+        Guid variant = await CreateAttributedTrackAsync(client, "Rooted (Radio Edit)", "Import Artist");
+        Assert.Contains(await ReviewItemsAsync(client, "relationGaps"), item => TargetIds(item).Contains(variant));
+
+        const string importRoot = "/music/rejected-root";
+        const string folder = importRoot + "/[DW 06, 2026] Import Artist - Rejected Root";
+        using JsonDocument scan = await PostDesktopScanAsync(client, importRoot,
+            DesktopAudioFile(importRoot, folder + "/01 Other.flac", "Other", 1, new string('7', 64)),
+            DesktopAudioFile(importRoot, folder + "/02 Other Radio.flac", "Other (Radio Edit)", 2, new string('8', 64)));
+        Guid sessionId = scan.RootElement.GetProperty("id").GetGuid();
+        Guid suggestionId = Assert.Single(scan.RootElement.GetProperty("relationSuggestions").EnumerateArray()).GetProperty("id").GetGuid();
+        string suggestionPath = $"/api/imports/{sessionId}/relation-suggestions/{suggestionId}";
+        using JsonDocument reviewed = await SendJsonAsync(client.PutAsJsonAsync(suggestionPath, new
+        {
+            decision = "pending",
+            reviewed = new
+            {
+                source = new { kind = "existingTrack", id = variant },
+                target = new { kind = "existingTrack", id = root },
+                relationTypeCode = "versionOf"
+            }
+        }), HttpStatusCode.OK);
+        using JsonDocument rejected = await SendJsonAsync(
+            client.PutAsJsonAsync(suggestionPath, new { decision = "rejected", reviewed = (object?)null }), HttpStatusCode.OK);
+        await ConfirmOnlyDraftAsync(client, scan);
+
+        Assert.DoesNotContain(await ReviewItemsAsync(client, "relationGaps"), item => TargetIds(item).Contains(variant));
+    }
+
     [Fact(DisplayName = "Rejected existing track endpoints suppress only the reviewed relation")]
     public async Task Rejected_existing_track_endpoints_suppress_only_the_reviewed_relation()
     {

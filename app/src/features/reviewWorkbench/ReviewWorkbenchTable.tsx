@@ -9,6 +9,8 @@ import {
 } from './reviewWorkbenchNavigation'
 import { ReleaseDateReviewAction } from './ReleaseDateReviewAction'
 import { DuplicateTrackReviewAction } from './DuplicateTrackReviewAction'
+import { TrackStackReviewAction } from './TrackStackReviewAction'
+import { stackSuggestion } from './trackStackReview'
 import { duplicateTrackIds } from './duplicateTrackReview'
 
 type ReviewWorkbenchTableProps = Readonly<{
@@ -274,6 +276,15 @@ function ReviewPrimaryAction({
   if (duplicateTrackIds(item).length > 1) {
     return (
       <DuplicateTrackReviewAction
+        item={item}
+        onChanged={onChanged}
+        onOpenTarget={onOpenTarget}
+      />
+    )
+  }
+  if (stackSuggestion(item)) {
+    return (
+      <TrackStackReviewAction
         item={item}
         onChanged={onChanged}
         onOpenTarget={onOpenTarget}

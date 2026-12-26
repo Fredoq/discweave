@@ -4,7 +4,7 @@ namespace DiscWeave.Domain.Settings;
 
 public static class CollectionDictionaryDefaults
 {
-    private const string RemixOfRelationTypeCode = "remixOf";
+    public const string RemixOfRelationTypeCode = "remixOf";
     private const string VersionOfRelationTypeCode = "versionOf";
 
     public static IReadOnlyList<string> DefaultTrackStackRelationTypeCodes =>

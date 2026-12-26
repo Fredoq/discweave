@@ -20,6 +20,7 @@ internal static class ReviewWorkbenchSubtypes
     public const string WantedNotOwned = "wantedNotOwned";
     public const string NeedsDigitization = "needsDigitization";
     public const string VariantTitleWithoutRelation = "variantTitleWithoutRelation";
+    public const string RemixWithoutStack = "remixWithoutStack";
     public const string ConfirmedImportWarnings = "confirmedImportWarnings";
     public const string DuplicateImportOutcomes = "duplicateImportOutcomes";
     public const string SkippedRelationSuggestions = "skippedRelationSuggestions";

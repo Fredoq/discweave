@@ -1,5 +1,11 @@
 # OKF Maintenance Log
 
+## 2026-12-26
+
+- Review Workbench offers a stack for remixes and versions instead of listing
+  them as duplicates, and the duplicate comparison can move a different version
+  into a stack. See [Review Workbench](workflows/review-workbench.md).
+
 ## 2026-12-23
 
 - An import row named as a remix also finds the track that keeps the remixer only

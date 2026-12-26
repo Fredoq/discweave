@@ -34,8 +34,30 @@ export type ReviewWorkbenchTarget = {
   navigationTarget?: ReviewWorkbenchNavigationTarget | null
 }
 
+export type ReviewWorkbenchStackRoot = Readonly<{
+  trackId: string
+  title: string
+  isOriginal: boolean
+  hasMembers: boolean
+}>
+
+export type ReviewWorkbenchStackTrack = Readonly<{
+  trackId: string
+  canJoinStack: boolean
+  root?: ReviewWorkbenchStackRoot | null
+}>
+
+export type ReviewWorkbenchStackReview = Readonly<{
+  sourceTrackId?: string | null
+  suggestedRelationTypeCode?: string | null
+  suggestedOriginalTrackId?: string | null
+  relationTypes: readonly Readonly<{ code: string; name: string }>[]
+  tracks: readonly ReviewWorkbenchStackTrack[]
+}>
+
 export type ReviewWorkbenchItem = {
   releaseDateReviewReleaseId?: string | null
+  stackReview?: ReviewWorkbenchStackReview | null
   stableKey: string
   focus: Exclude<ReviewWorkbenchFocus, 'all'>
   category: ReviewWorkbenchCategory

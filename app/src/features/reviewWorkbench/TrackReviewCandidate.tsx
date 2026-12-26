@@ -1,33 +1,29 @@
+import type { ReactNode } from 'react'
 import type { TrackDto } from '../catalog/api/catalogTypes'
 import { trackReviewArtist, trackReviewDuration } from './duplicateTrackReview'
 
 type Props = Readonly<{
   track: TrackDto
-  number: number
-  keeperId: string | null
-  selected: boolean
-  onKeep: () => void
-  onSelect: (selected: boolean) => void
+  /** Names the record, such as "Record 1" or "Original". */
+  label: string
+  children?: ReactNode
   onOpen: (kind: 'track' | 'release', id: string, title: string) => void
 }>
 
-export function DuplicateTrackCandidate({
+export function TrackReviewCandidate({
   track,
-  number,
-  keeperId,
-  selected,
-  onKeep,
-  onSelect,
+  label,
+  children,
   onOpen,
 }: Props) {
   return (
     <article
       className="duplicate-track-candidate"
-      aria-label={`Record ${number}: ${track.title}`}
+      aria-label={`${label}: ${track.title}`}
     >
       <header>
         <h3>
-          Record {number}: {track.title}
+          {label}: {track.title}
         </h3>
         <p>
           {trackReviewArtist(track)} ·{' '}
@@ -39,7 +35,7 @@ export function DuplicateTrackCandidate({
           type="button"
           onClick={() => onOpen('track', track.id, track.title)}
         >
-          Open record {number}
+          Open {label.toLowerCase()}
         </button>
       </header>
       <dl>
@@ -122,26 +118,7 @@ export function DuplicateTrackCandidate({
           )}
         </dd>
       </dl>
-      <div className="duplicate-track-selection">
-        <label>
-          <input
-            type="radio"
-            name="duplicate-track-keeper"
-            checked={keeperId === track.id}
-            onChange={onKeep}
-          />{' '}
-          Keep record {number}
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={selected}
-            disabled={!keeperId || keeperId === track.id}
-            onChange={(event) => onSelect(event.currentTarget.checked)}
-          />{' '}
-          Record {number} is a duplicate
-        </label>
-      </div>
+      <div className="duplicate-track-selection">{children}</div>
     </article>
   )
 }

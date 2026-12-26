@@ -51,6 +51,7 @@ public static partial class ReviewWorkbenchEndpointRouteBuilderExtensions
             SourceDetector = state.SourceDetector,
             Targets = signal.Targets,
             ReleaseDateReviewReleaseId = signal.ReleaseDateReviewReleaseId,
+            StackReview = signal.StackReview,
             LastSeenAt = state.LastSeenAt,
             UpdatedAt = state.UpdatedAt,
             NavigationTarget = FirstNavigationTarget(signal.Targets)
@@ -71,6 +72,7 @@ public static partial class ReviewWorkbenchEndpointRouteBuilderExtensions
             SourceDetector = signal.SourceDetector,
             Targets = signal.Targets,
             ReleaseDateReviewReleaseId = signal.ReleaseDateReviewReleaseId,
+            StackReview = signal.StackReview,
             LastSeenAt = null,
             UpdatedAt = null,
             NavigationTarget = FirstNavigationTarget(signal.Targets)

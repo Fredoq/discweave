@@ -15,6 +15,8 @@ public static partial class ReviewWorkbenchSignalBuilder
     private const string ConditionProperty = "_condition";
     private const string StorageLocationProperty = "_storageLocation";
     private const string ReleaseTargetType = "release";
+    private const string MainArtistRole = "mainArtist";
+    private const string RemixerRole = "remixer";
 
     public static async Task<IReadOnlyList<ReviewWorkbenchSignal>> BuildAsync(
         DiscWeaveDbContext context,
@@ -50,16 +52,8 @@ public static partial class ReviewWorkbenchSignalBuilder
         Credit[] credits = await context.Credits.AsNoTracking()
             .Where(credit => credit.CollectionId == collectionId)
             .ToArrayAsync(cancellationToken);
-        var artistIdentities = credits
-            .Where(credit => credit.Roles.Contains("mainArtist"))
-            .GroupBy(credit => credit.Target switch
-            {
-                ReleaseCreditTarget release => release.ReleaseId.Value,
-                TrackCreditTarget track => track.TrackId.Value,
-                _ => Guid.Empty
-            })
-            .ToDictionary(group => group.Key, group => string.Join("|", group
-                .Select(credit => credit.Contributor.ArtistId.Value).Distinct().Order()));
+        ILookup<Guid, Guid> mainArtists = CreditedArtists(credits, MainArtistRole);
+        var artistIdentities = mainArtists.ToDictionary(artists => artists.Key, ArtistIdentity);
 
         Dictionary<LabelId, string> labelNames = await context.Labels.AsNoTracking()
             .Where(label => label.CollectionId == collectionId)
@@ -71,17 +65,16 @@ public static partial class ReviewWorkbenchSignalBuilder
         var trackTitles = tracks
             .DistinctBy(track => track.Id.Value)
             .ToDictionary(track => track.Id.Value, track => track.Title);
+        TrackStackContext stacks = await LoadTrackStackContextAsync(
+            context, collectionId, tracks, credits, mainArtists, cancellationToken);
         List<ReviewWorkbenchSignal> signals = [];
 
         signals.AddRange(DuplicateReleaseSignals(collectionId, releases, artistIdentities, labelNames));
-        signals.AddRange(DuplicateGroupSignals(
+        signals.AddRange(DuplicateTrackSignals(
             collectionId,
             tracks.Where(track => artistIdentities.ContainsKey(track.Id.Value)),
-            track => artistIdentities[track.Id.Value],
-            track => track.Title,
-            track => Target(ReviewWorkbenchTargetKinds.Track, track.Id.Value, track.Title),
-            ReviewWorkbenchSubtypes.DuplicateTracks,
-            "Duplicate track title"));
+            artistIdentities,
+            stacks));
         signals.AddRange(DuplicateLocalAudioFileSignals(collectionId, localAudioFiles));
         signals.AddRange(MissingMetadataSignals(collectionId, releases, tracks, ownedItems, releaseTitles, trackTitles));
         signals.AddRange(DigitalFileCoverageSignals(
@@ -104,7 +97,7 @@ public static partial class ReviewWorkbenchSignalBuilder
             context,
             collectionId,
             tracks,
-            artistIdentities,
+            stacks,
             new RelationFileEvidence(releaseTracks, localAudioFiles, digitalTrackFileLinks),
             cancellationToken));
         signals.AddRange(await ImportCleanupSignalsAsync(
@@ -119,33 +112,23 @@ public static partial class ReviewWorkbenchSignalBuilder
             .ThenBy(signal => signal.StableKey, StringComparer.Ordinal)];
     }
 
-    private static IEnumerable<ReviewWorkbenchSignal> DuplicateGroupSignals<TItem>(
-        CollectionId collectionId,
-        IEnumerable<TItem> items,
-        Func<TItem, string> artistSelector,
-        Func<TItem, string> keySelector,
-        Func<TItem, ReviewWorkbenchSignalTarget> targetSelector,
-        string subtype,
-        string titlePrefix)
+    private static ILookup<Guid, Guid> CreditedArtists(IEnumerable<Credit> credits, string role)
     {
-        return items
-            .Select(item => (Artist: artistSelector(item), Key: keySelector(item).Trim(), Target: targetSelector(item)))
-            .Where(item => item.Key.Length > 0)
-            .GroupBy(item => (item.Artist, Title: NormalizeGroupKey(item.Key)))
-            .Where(group => group.Count() > 1)
-            .Select(group =>
-            {
-                string displayKey = group.Select(item => item.Key).Order(StringComparer.OrdinalIgnoreCase).First();
-                ReviewWorkbenchSignalTarget[] targets = [.. group.Select(item => item.Target).OrderBy(target => target.Id)];
+        return credits
+            .Where(credit => credit.Roles.Contains(role))
+            .ToLookup(
+                credit => credit.Target switch
+                {
+                    ReleaseCreditTarget release => release.ReleaseId.Value,
+                    TrackCreditTarget track => track.TrackId.Value,
+                    _ => Guid.Empty
+                },
+                credit => credit.Contributor.ArtistId.Value);
+    }
 
-                return CreateSignal(
-                    collectionId,
-                    ReviewWorkbenchCategories.DuplicateCandidates,
-                    subtype,
-                    $"{titlePrefix}: {displayKey}",
-                    targets,
-                    displayKey);
-            });
+    private static string ArtistIdentity(IEnumerable<Guid> artistIds)
+    {
+        return string.Join("|", artistIds.Distinct().Order());
     }
 
     private static IEnumerable<ReviewWorkbenchSignal> MissingMetadataSignals(
