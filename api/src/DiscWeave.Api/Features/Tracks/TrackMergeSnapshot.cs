@@ -1,5 +1,4 @@
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using DiscWeave.Domain.SharedKernel.Ids;
 using DiscWeave.Infrastructure.Persistence;
@@ -14,26 +13,29 @@ internal static class TrackMergeSnapshot
         DiscWeaveDbContext context,
         CollectionId collectionId,
         TrackMergeRequest request,
-        IReadOnlyList<string> importInputs,
         IReadOnlyList<TrackResponse> records)
     {
         // Hash mapped values, including owned rows, shadow keys and complex values.
         // A new dependency or changed review input therefore invalidates confirmation.
-        string[] rows = [.. context.ChangeTracker.Entries().Select(entry => JsonSerializer.Serialize(new
+        // Hash each row on its own: one combined payload outgrows memory on large collections.
+        string[] rows = [.. context.ChangeTracker.Entries().Select(entry => Hash(new
         {
             Type = entry.Metadata.Name,
             Values = Properties(entry.Properties, entry.ComplexProperties).OrderBy(pair => pair.Key, StringComparer.Ordinal)
         })).Order(StringComparer.Ordinal)];
-        string snapshot = JsonSerializer.Serialize(new
+        return Hash(new
         {
             Collection = collectionId.Value,
             request.KeeperTrackId,
             Duplicates = request.DuplicateTrackIds.Order(),
             Rows = rows,
-            Imports = importInputs,
             Records = records
         });
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(snapshot)));
+    }
+
+    private static string Hash<T>(T value)
+    {
+        return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value)));
     }
 
     private static IEnumerable<KeyValuePair<string, object?>> Properties(

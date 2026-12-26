@@ -79,9 +79,8 @@ export function DuplicateTrackMerge({
       }
       onPreviewRecords(result.records)
       setPreview(result)
-    } catch {
-      if (alive.current)
-        setError('Merge preview could not be loaded. Try a new preview.')
+    } catch (reason) {
+      if (alive.current) setError(previewErrorMessage(reason))
     } finally {
       pending.current = false
       if (alive.current) setBusy(false)
@@ -240,6 +239,14 @@ export function DuplicateTrackMerge({
       ) : null}
     </section>
   )
+}
+
+function previewErrorMessage(reason: unknown) {
+  const detail =
+    reason instanceof CatalogApiError
+      ? `${reason.message} (HTTP ${reason.status}). `
+      : ''
+  return `Merge preview could not be loaded. ${detail}Try a new preview.`
 }
 
 function previewButtonLabel(busy: boolean, hasPreview: boolean) {

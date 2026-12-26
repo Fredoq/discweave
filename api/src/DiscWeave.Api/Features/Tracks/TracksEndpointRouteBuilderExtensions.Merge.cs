@@ -34,7 +34,7 @@ public static partial class TracksEndpointRouteBuilderExtensions
         }
 
         IReadOnlyList<TrackResponse> records = await ToTrackResponsesAsync(plan.SelectedTracks, context, currentCollection.CollectionId, cancellationToken);
-        string fingerprint = TrackMergeSnapshot.Create(context, currentCollection.CollectionId, request, plan.Imports.FingerprintInputs, records);
+        string fingerprint = TrackMergeSnapshot.Create(context, currentCollection.CollectionId, request, records);
         string token = protection.CreateProtector(MergeTokenPurpose).ToTimeLimitedDataProtector()
             .Protect(fingerprint, TimeSpan.FromMinutes(10));
         return Results.Ok(new TrackMergePreviewResponse(
@@ -67,7 +67,7 @@ public static partial class TracksEndpointRouteBuilderExtensions
         }
 
         IReadOnlyList<TrackResponse> records = await ToTrackResponsesAsync(plan.SelectedTracks, context, currentCollection.CollectionId, cancellationToken);
-        string fingerprint = TrackMergeSnapshot.Create(context, currentCollection.CollectionId, request, plan.Imports.FingerprintInputs, records);
+        string fingerprint = TrackMergeSnapshot.Create(context, currentCollection.CollectionId, request, records);
         if (!MatchesMergePreview(protection, request.PreviewToken, fingerprint))
         {
             return EndpointErrors.Conflict("track_merge.preview_stale", "The collection changed or the preview expired; review a fresh merge preview");
