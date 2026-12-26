@@ -37,6 +37,7 @@ const preview = {
   metadataPolicy: 'keepKeeper',
   canMerge: true,
   conflicts: [],
+  ratingChoices: [] as unknown,
   counts: {
     releaseAppearances: 2,
     linkedFiles: 3,
@@ -109,6 +110,7 @@ it('previews exact keeper/subset, requires explicit confirmation, and refreshes 
         ...selection,
         previewToken: 'snapshot',
         confirmed: true,
+        ratingSelections: [],
       }),
     }),
   )
@@ -125,14 +127,12 @@ it('shows server conflicts and never offers confirmation for a blocked plan', as
     response({
       ...preview,
       canMerge: false,
-      conflicts: [
-        { code: 'rating', message: 'Resolve conflicting ratings first.' },
-      ],
+      conflicts: [{ code: 'relation', message: 'Resolve the relation first.' }],
     }),
   )
   await user.click(screen.getByRole('button', { name: 'Preview merge' }))
   expect(await screen.findByRole('alert')).toHaveTextContent(
-    'Resolve conflicting ratings first.',
+    'Resolve the relation first.',
   )
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
 })

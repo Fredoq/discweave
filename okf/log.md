@@ -2,6 +2,9 @@
 
 ## 2026-12-26
 
+- Differing ratings no longer block a track merge: the user chooses the rating to
+  keep in the merge preview. See
+  [Review Workbench](workflows/review-workbench.md).
 - Review Workbench covers the collection only: import notices left the queue, and
   unmapped files moved to Missing metadata. See
   [Review Workbench](workflows/review-workbench.md).
@@ -117,7 +120,6 @@
 - Reframed Catalog as Search while preserving its route and saved views, and
   grouped navigation without removing inventory or relationship editors.
   See [DiscWeave](product/discweave.md).
-
 
 - Defined opt-in Discogs label browsing, personal catalog-prefix filters,
   explicit partial coverage, conservative collection matching, and reuse of

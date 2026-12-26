@@ -119,12 +119,18 @@ The keeper retains its title, duration, version year and original marker;
 the confirmation shows differences, including information absent on the keeper.
 Genres, tags, external references and contributor roles are combined. Matching
 external reference identities retain the newest authoritative URL and timestamp.
-Equivalent ratings and relations collapse deterministically while retaining an existing
+Ratings for the same criterion and equivalent relations collapse deterministically while retaining an existing
 keeper record when present. Other ratings and directed relations are retargeted.
 No audio file is opened, moved, rewritten or deleted.
 
-Different values for the same rating criterion, self-relations, stack cycles,
-incompatible original markers and distinct original stacks block the entire merge
+When the selected records hold different values or standout marks for the same
+rating criterion, the preview lists them and the user chooses which one the
+keeper will have. The keeper's own rating is preselected; an unrated keeper has
+no preselection when its duplicates differ. Agreeing ratings, and a rating that
+only one record has, need no choice. The server refuses a merge without a valid
+choice for every differing criterion.
+
+Self-relations, stack cycles, incompatible original markers and distinct original stacks block the entire merge
 until the conflict is resolved. Unfinished imports that could overwrite the
 keeper and import relations that would collapse onto themselves also block it.
 Confirmed import references, suggested and reviewed relation endpoints, external

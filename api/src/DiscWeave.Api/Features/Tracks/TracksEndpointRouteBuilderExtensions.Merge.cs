@@ -39,7 +39,7 @@ public static partial class TracksEndpointRouteBuilderExtensions
             .Protect(fingerprint, TimeSpan.FromMinutes(10));
         return Results.Ok(new TrackMergePreviewResponse(
             token, request.KeeperTrackId, [.. request.DuplicateTrackIds.Order()], records,
-            plan.Counts, plan.Conflicts, "keepKeeper", plan.Conflicts.Count == 0));
+            plan.Counts, plan.Conflicts, plan.RatingChoices, "keepKeeper", plan.Conflicts.Count == 0));
     }
 
     private static async Task<IResult> MergeTracksAsync(
@@ -78,9 +78,14 @@ public static partial class TracksEndpointRouteBuilderExtensions
             return Results.Conflict(new { Code = "track_merge.conflicts", Message = "Resolve the merge conflicts before continuing", plan.Conflicts });
         }
 
+        if (!plan.AcceptsRatingSelections(request.RatingSelections))
+        {
+            return EndpointErrors.BadRequest("track_merge.rating_choice_required", "Choose which rating to keep for every criterion where the selected records differ");
+        }
+
         try
         {
-            await plan.ApplyAsync(context, cancellationToken);
+            await plan.ApplyAsync(context, request.RatingSelections, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
             return Results.Ok(new TrackMergeResponse(request.KeeperTrackId, [.. request.DuplicateTrackIds.Order()]));
         }

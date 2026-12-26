@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import type { TrackDto } from '../catalog/api/catalogTypes'
 import { TrackMergeMetadata } from './TrackMergeMetadata'
-import { validPreviewRecords } from './trackMergePreviewRecords'
+import { TrackMergeRatings } from './TrackMergeRatings'
+import { keeperRatings } from './trackMergeRatingChoices'
+import { validMergePreview } from './trackMergePreviewRecords'
+import { TrackMergeConfirmation } from './TrackMergeConfirmation'
+import { TrackMergeConflicts, TrackMergeCounts } from './TrackMergeImpact'
 import { CatalogApiError } from '../catalog/api/httpClient'
 import {
   confirmTrackMerge,
@@ -32,6 +36,7 @@ export function DuplicateTrackMerge({
   const [preview, setPreview] = useState<TrackMergePreview | null>(null)
   const [busy, setBusy] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
+  const [keptRatings, setKeptRatings] = useState<Record<string, string>>({})
   const [error, setError] = useState<string | null>(null)
   const [uncertain, setUncertain] = useState(false)
   const alive = useRef(true)
@@ -44,6 +49,10 @@ export function DuplicateTrackMerge({
     }
   }, [])
 
+  const ratingsChosen =
+    preview?.ratingChoices.every((choice) => keptRatings[choice.criterionId]) ??
+    false
+
   async function loadPreview() {
     if (pending.current || uncertain) return
     pending.current = true
@@ -54,34 +63,11 @@ export function DuplicateTrackMerge({
     try {
       const result = await previewTrackMerge(selection)
       if (!alive.current) return
-      if (
-        !validPreviewRecords(result.records, selection) ||
-        typeof result.previewToken !== 'string' ||
-        !result.previewToken ||
-        typeof result.canMerge !== 'boolean' ||
-        !Array.isArray(result.conflicts) ||
-        !result.conflicts.every(
-          (conflict) =>
-            conflict &&
-            typeof conflict.code === 'string' &&
-            typeof conflict.message === 'string',
-        ) ||
-        !result.counts ||
-        !Object.values(result.counts).every(
-          (count) => Number.isInteger(count) && count >= 0,
-        ) ||
-        result.metadataPolicy !== 'keepKeeper' ||
-        result.keeperTrackId !== selection.keeperTrackId ||
-        [...result.duplicateTrackIds]
-          .sort((left, right) => left.localeCompare(right))
-          .join(',') !==
-          [...selection.duplicateTrackIds]
-            .sort((left, right) => left.localeCompare(right))
-            .join(',')
-      ) {
+      if (!validMergePreview(result, selection)) {
         throw new Error('Unexpected preview')
       }
       onPreviewRecords(result.records)
+      setKeptRatings(keeperRatings(result.ratingChoices, result.keeperTrackId))
       setPreview(result)
     } catch (reason) {
       if (alive.current) setError(previewErrorMessage(reason))
@@ -97,6 +83,7 @@ export function DuplicateTrackMerge({
       !confirmed ||
       !preview?.canMerge ||
       preview.conflicts.length ||
+      !ratingsChosen ||
       uncertain
     )
       return
@@ -105,7 +92,7 @@ export function DuplicateTrackMerge({
     onBusy(true)
     setError(null)
     try {
-      const result = await confirmTrackMerge(preview)
+      const result = await confirmTrackMerge(preview, keptRatings)
       if (
         result.keeperTrackId !== preview.keeperTrackId ||
         !Array.isArray(result.mergedTrackIds) ||
@@ -201,69 +188,35 @@ export function DuplicateTrackMerge({
             keeperId={preview.keeperTrackId}
             recordLabel={recordLabel}
           />
-          <section
-            className="track-merge-group"
-            aria-label="Attached to the duplicates"
-          >
-            <h4>
-              Attached to the{' '}
-              {duplicateCount === 1 ? 'duplicate' : 'duplicates'}
-            </h4>
-            <dl className="track-merge-counts">
-              {Object.entries(preview.counts).map(([name, count]) => (
-                <div
-                  key={name}
-                  className={count ? undefined : 'track-merge-count-empty'}
-                >
-                  <dt>{countLabel(name)}</dt>
-                  <dd>{count}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="track-merge-note">
-              These move to the kept record. Matching credits, ratings and
-              relations are combined.
-            </p>
-          </section>
-          {preview.conflicts.length ? (
-            <div className="track-merge-conflicts" role="alert">
-              <p>
-                Merge blocked. Resolve these conflicts or select different
-                records:
-              </p>
-              <ul>
-                {preview.conflicts.map((conflict, index) => (
-                  <li key={`${conflict.code}-${index}`}>{conflict.message}</li>
-                ))}
-              </ul>
-            </div>
+          <TrackMergeCounts
+            counts={preview.counts}
+            duplicateCount={duplicateCount}
+          />
+          <TrackMergeConflicts conflicts={preview.conflicts} />
+          {preview.ratingChoices.length && !preview.conflicts.length ? (
+            <TrackMergeRatings
+              choices={preview.ratingChoices}
+              selected={keptRatings}
+              keeperId={preview.keeperTrackId}
+              disabled={busy}
+              recordLabel={recordLabel}
+              onSelect={(criterionId, trackId) =>
+                setKeptRatings((current) => ({
+                  ...current,
+                  [criterionId]: trackId,
+                }))
+              }
+            />
           ) : null}
           {preview.canMerge && !preview.conflicts.length ? (
-            <footer className="track-merge-footer">
-              <label>
-                <input
-                  type="checkbox"
-                  checked={confirmed}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setConfirmed(event.currentTarget.checked)
-                  }
-                />
-                <span>
-                  I confirm these are the same recording and want to delete the{' '}
-                  {duplicateCount} selected duplicate Track{' '}
-                  {duplicateCount === 1 ? 'record' : 'records'}.
-                </span>
-              </label>
-              <button
-                className="button button-primary"
-                type="button"
-                disabled={busy || !confirmed}
-                onClick={() => void merge()}
-              >
-                {busy ? 'Merging…' : 'Merge selected duplicates'}
-              </button>
-            </footer>
+            <TrackMergeConfirmation
+              duplicateCount={duplicateCount}
+              confirmed={confirmed}
+              ready={ratingsChosen}
+              busy={busy}
+              onConfirm={setConfirmed}
+              onMerge={() => void merge()}
+            />
           ) : (
             <p>
               No changes were made. Merge is unavailable for this selection.
@@ -273,11 +226,6 @@ export function DuplicateTrackMerge({
       ) : null}
     </section>
   )
-}
-
-function countLabel(name: string) {
-  const words = name.replace(/([A-Z])/g, ' $1').toLowerCase()
-  return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
 function previewErrorMessage(reason: unknown) {
