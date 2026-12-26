@@ -29,7 +29,6 @@ const categoryLabels: Record<ReviewWorkbenchCategory, string> = {
   missingMetadata: 'Missing metadata',
   formatGaps: 'Format gaps',
   relationGaps: 'Relation gaps',
-  importCleanup: 'Import cleanup',
 }
 
 const stateTone: Record<string, string> = {
@@ -218,8 +217,7 @@ function isVisibleCategory(
     category === 'duplicateCandidates' ||
     category === 'missingMetadata' ||
     category === 'formatGaps' ||
-    category === 'relationGaps' ||
-    category === 'importCleanup'
+    category === 'relationGaps'
   )
 }
 

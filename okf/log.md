@@ -2,6 +2,9 @@
 
 ## 2026-12-26
 
+- Review Workbench covers the collection only: import notices left the queue, and
+  unmapped files moved to Missing metadata. See
+  [Review Workbench](workflows/review-workbench.md).
 - A track merge preview reads only the import drafts that reference a selected
   duplicate, so it no longer fails on collections with many imported covers. See
   [Review Workbench](workflows/review-workbench.md).

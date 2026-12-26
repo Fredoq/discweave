@@ -40,7 +40,6 @@ const page: ReviewWorkbenchListResponse = {
     missingMetadata: 0,
     formatGaps: 0,
     relationGaps: 0,
-    importCleanup: 0,
   },
 }
 

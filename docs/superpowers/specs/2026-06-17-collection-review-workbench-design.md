@@ -76,9 +76,8 @@ instead of automatic. Examples include variant-looking track titles without a
 track relation, likely aliases without an artist relation, and remix or version
 signals without an explicit relation.
 
-`importCleanup` covers unresolved import follow-up after scan or confirmation:
-warnings, duplicate outcomes, skipped relation suggestions, and import-created
-cleanup needs that still deserve collection-level attention.
+`importCleanup` was retired: the Workbench covers the collection only, and import
+follow-up stays in Import review. See `okf/workflows/review-workbench.md`.
 
 Each review item must expose a category, subtype, concise title, severity or
 priority signal if available, source detector, affected targets, and navigation

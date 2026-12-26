@@ -6,7 +6,6 @@ export type ReviewWorkbenchCategory =
   | 'missingMetadata'
   | 'formatGaps'
   | 'relationGaps'
-  | 'importCleanup'
 
 export type ReviewWorkbenchFocus = 'actionable' | 'optional' | 'all'
 
@@ -99,7 +98,6 @@ export const emptyReviewWorkbenchCategoryCounts: ReviewWorkbenchCategoryCounts =
     missingMetadata: 0,
     formatGaps: 0,
     relationGaps: 0,
-    importCleanup: 0,
   }
 
 export type ReviewWorkbenchListResponse = {

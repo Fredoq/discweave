@@ -17,7 +17,6 @@ export const categoryOptions: {
   { label: 'Missing metadata', value: 'missingMetadata' },
   { label: 'Format gaps', value: 'formatGaps' },
   { label: 'Relation gaps', value: 'relationGaps' },
-  { label: 'Import cleanup', value: 'importCleanup' },
 ]
 
 export const stateOptions: {

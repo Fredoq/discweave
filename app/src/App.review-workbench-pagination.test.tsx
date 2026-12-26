@@ -251,7 +251,6 @@ function page(total: number, offset: number) {
       formatGaps: 7,
       missingMetadata: 0,
       relationGaps: 0,
-      importCleanup: 0,
     },
     summary: {
       active: total + 7,

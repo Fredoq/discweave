@@ -17,7 +17,21 @@ Optional completeness includes missing dates, labels, track durations, physical
 copy condition or storage location, and file codec metadata; physical-to-digital
 and lossy-to-lossless coverage; and wanted releases not yet owned. Explicit
 Needs Digitization status, duplicate candidates, missing file links or formats,
-unmapped files, and unresolved import or relation issues remain actionable.
+unmapped files, and relation gaps remain actionable.
+
+## Collection Only
+
+The queue describes the collection, not how it was imported. Import warnings,
+duplicate-file outcomes and skipped relations belong to Import review and never
+become Review signals, not even after confirmation. A gap that an import leaves
+in the catalog is found by the catalog detectors, such as a missing release date
+or a version without a relation. A release with a known year is not a gap.
+
+Import notices triaged before this rule stay stored but are not listed or
+counted in any state, and refresh closes the active ones. A file in the
+collection that is not linked to a release track is a Missing metadata signal.
+Its stable key keeps the retired `importCleanup` category, so earlier decisions
+still apply.
 
 ## Signal Confidence
 
@@ -48,13 +62,9 @@ unmapped files, and unresolved import or relation issues remain actionable.
 - Differences in length alone prove nothing and are only shown.
 - Explicitly rejected import relation suggestions are decisions, not cleanup
   tasks. Their exact directed relation is excluded from later inference when
-  confirmed catalog endpoints can be resolved reliably. Unresolved import
-  warnings remain visible. Ambiguous historical endpoints are not guessed.
+  confirmed catalog endpoints can be resolved reliably. Ambiguous historical
+  endpoints are not guessed.
 - An M4A container alone does not establish lossy audio quality.
-- Multiple cover image candidates are not a review signal. Imports keep the
-  existing cover-selection priority and artifact handling without generating
-  this warning. Historical import warnings remain stored, but refresh retires
-  their active Workbench signals without deleting triage history.
 
 ## Stack Suggestions
 
@@ -148,27 +158,10 @@ applies. User-dismissed or user-resolved history is not deleted. Filtering and
 triage do not change catalog metadata, ownership records, audio files or database
 schema. Explicitly confirmed Track merges are separate catalog mutations.
 
-## Import Notice Resolution
-
-Historical partial-date notices are suppressed when the confirmed catalog
-Release has a full date, even when the import snapshot is older. Refresh uses
-normal system resolution and preserves dismissed or resolved history. Without
-a trustworthy full date for the exact edition, year-only precision is valid;
-resolving that notice records acceptance without adding a fabricated date.
-
-Album-tag conflicts identify differing source values and counts for new drafts.
-Saving draft metadata preserves the source-file conflict notice; after import
-confirmation, explicit Workbench resolution records acceptance of the grouping.
-Historical notices explain how to check the current release title, artists and
-tracklist, then resolve an intentional grouping. They do not repeat pre-import
-instructions after confirmation or rewrite source-file tags. Display-copy
-changes preserve existing stable keys and triage decisions.
-
-
 ## Edition-specific date review
 
-Live missing-date signals and confirmed partial-date import notices offer a
-Review date action for an accessible catalog Release. Historical signals without
+Live missing-date signals offer a Review date action for an accessible catalog
+Release. Historical signals without
 a current matching release do not offer this action. Existing stable keys and
 triage decisions remain intact. Date-review rows retain Open target alongside
 Review date when catalog navigation is available, including when Discogs has no

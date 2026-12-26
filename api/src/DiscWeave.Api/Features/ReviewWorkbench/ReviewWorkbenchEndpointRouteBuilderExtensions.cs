@@ -125,8 +125,7 @@ public static partial class ReviewWorkbenchEndpointRouteBuilderExtensions
             context,
             currentCollection.CollectionId,
             cancellationToken);
-        CollectionReviewIssueState[] states = await context.CollectionReviewIssueStates
-            .Where(item => item.CollectionId == currentCollection.CollectionId)
+        CollectionReviewIssueState[] states = await QueueStates(context, currentCollection.CollectionId)
             .ToArrayAsync(cancellationToken);
         ReviewWorkbenchItemResponse[] allItems = [.. BuildItems(signals, states)
             .Where(item => request.Focus is null or "all" || item.Focus == request.Focus)];
@@ -177,10 +176,8 @@ public static partial class ReviewWorkbenchEndpointRouteBuilderExtensions
         }
 
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        CollectionReviewIssueState? state = await context.CollectionReviewIssueStates
-            .SingleOrDefaultAsync(
-                item => item.CollectionId == currentCollection.CollectionId && item.StableKey == normalizedStableKey,
-                cancellationToken);
+        CollectionReviewIssueState? state = await QueueStates(context, currentCollection.CollectionId)
+            .SingleOrDefaultAsync(item => item.StableKey == normalizedStableKey, cancellationToken);
 
         if (state is null)
         {
