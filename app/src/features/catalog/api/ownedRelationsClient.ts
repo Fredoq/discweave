@@ -146,6 +146,21 @@ export async function createStackRelation(
   })
 }
 
+export type MoveStackCommand = StackRelationCommand &
+  Readonly<{ memberTrackIds: readonly string[] }>
+
+// Moves the root of a stack and all its members into another stack. The server
+// rejects the move when the members differ from the ones the user reviewed.
+export function moveStack(command: MoveStackCommand) {
+  return sendJson<TrackRelationDto>('/api/track-relations/stack/move', 'POST', {
+    sourceTrackId: command.sourceTrackId,
+    targetTrackId: command.targetRootTrackId,
+    type: toTrackRelationTypeCode(command.relationTypeCode),
+    markTargetAsOriginal: command.markTargetAsOriginal,
+    memberTrackIds: command.memberTrackIds,
+  })
+}
+
 export type StackOriginalCommand = Readonly<{
   newOriginalTrackId: string
   currentOriginalTrackId: string

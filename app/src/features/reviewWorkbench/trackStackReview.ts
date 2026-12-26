@@ -1,5 +1,6 @@
 import type {
   ReviewWorkbenchItem,
+  ReviewWorkbenchStackMember,
   ReviewWorkbenchStackReview,
   ReviewWorkbenchStackRoot,
 } from './reviewWorkbenchApi'
@@ -43,6 +44,16 @@ export function canBecomeStackMember(
   )
 }
 
+/** Members that move with the source; empty when it has no stack of its own. */
+export function stackMembersToMove(
+  review: ReviewWorkbenchStackReview,
+  sourceTrackId: string,
+): readonly ReviewWorkbenchStackMember[] {
+  return review.sourceTrackId === sourceTrackId
+    ? (review.sourceMembers ?? [])
+    : []
+}
+
 export function stackReviewTrackIds(item: ReviewWorkbenchItem) {
   return item.stackReview?.tracks.map((track) => track.trackId) ?? []
 }
@@ -51,13 +62,21 @@ export function stackReviewTrackIds(item: ReviewWorkbenchItem) {
 export function stackSuggestion(item: ReviewWorkbenchItem) {
   const review = item.stackReview
   const sourceTrackId = review?.sourceTrackId
-  return review && sourceTrackId && canBecomeStackMember(review, sourceTrackId)
+  if (!review || !sourceTrackId) return null
+  const canMoveStack =
+    stackMembersToMove(review, sourceTrackId).length > 0 &&
+    review.relationTypes.length > 0 &&
+    stackOriginals(review, sourceTrackId).length > 0
+  return canMoveStack || canBecomeStackMember(review, sourceTrackId)
     ? { review, sourceTrackId }
     : null
 }
 
-export function stackActionLabel(originals: readonly StackOriginal[]) {
-  return originals.some((original) => original.root.hasMembers)
+export function stackActionLabel(
+  originals: readonly StackOriginal[],
+  movesStack: boolean,
+) {
+  return movesStack || originals.some((original) => original.root.hasMembers)
     ? 'Add to stack'
     : 'Create stack'
 }

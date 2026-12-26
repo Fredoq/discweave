@@ -77,8 +77,8 @@ two kinds of evidence:
   title and no remixer.
 
 The original needs at least one shared main artist, the same rule as import
-matches. Without an original in the collection, or when the Track already
-belongs to a stack, there is no suggestion. An existing or explicitly rejected
+matches. Without an original in the collection, or when the Track is
+already a member of a stack, there is no suggestion. An existing or explicitly rejected
 relation also prevents it. Several originals are listed, one per stack, and the
 user chooses; a single one is preselected. For Tracks without a title it is
 preselected only when it is the only one on the same release.
@@ -87,8 +87,14 @@ Create stack, or Add to stack when a stack exists, opens the records next to eac
 other with the relation type preselected and editable. Nothing is written until
 the user confirms. An original that is a member of another stack leads to the
 root of that stack. Confirmation uses the regular stack assignment and its server
-validation, and marks a standalone root as original. A remix that is itself the
-root of a stack keeps only the Open target action.
+validation, and marks a standalone root as original.
+
+A remix or version that is itself the root of a stack is offered Add to stack as
+well. The dialog lists every member that moves with it. After confirmation the
+root loses its original marker and joins the stack of the original, its direct
+members are linked to that original with their relation types unchanged, and
+deeper members stay with their parents. The move is rejected without changes when
+the members differ from the ones shown.
 
 The duplicate comparison offers the same step for a record that is a different
 version, such as a live take, which the detector cannot recognize. There the user
@@ -162,7 +168,7 @@ page. Superseded requests cannot restore an older page or filter.
 
 Existing stable keys and triage history are retained for unchanged signals.
 Refresh uses the existing system-resolution behavior when a signal no longer
-applies. User-dismissed or user-resolved history is not deleted. Filtering and
+applies, so the UI offers only Dismiss to close an issue by hand. User-dismissed or user-resolved history is not deleted. Filtering and
 triage do not change catalog metadata, ownership records, audio files or database
 schema. Explicitly confirmed Track merges are separate catalog mutations.
 

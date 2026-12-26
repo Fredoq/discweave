@@ -12,5 +12,7 @@ public enum TrackStackAssignmentFailure
     TargetNotOriginal,
     TargetNotStandalone,
     CurrentOriginalNotRoot,
-    NewOriginalOutsideStack
+    NewOriginalOutsideStack,
+    SourceNotRoot,
+    SourceMembersChanged
 }

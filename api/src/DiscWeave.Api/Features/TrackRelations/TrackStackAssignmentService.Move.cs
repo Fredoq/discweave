@@ -1,0 +1,88 @@
+using DiscWeave.Api.Features.Settings;
+using DiscWeave.Application.Catalog.TrackStacks;
+using DiscWeave.Domain.Catalog;
+using DiscWeave.Domain.Relations;
+using DiscWeave.Domain.Settings;
+using DiscWeave.Domain.SharedKernel.Ids;
+using DiscWeave.Infrastructure.Persistence;
+using DiscWeave.Infrastructure.Persistence.Queries;
+
+namespace DiscWeave.Api.Features.TrackRelations;
+
+public sealed partial class TrackStackAssignmentService
+{
+    // Moving a stack keeps one original per stack: the source root becomes a
+    // member of the target root and loses its original marker, and its direct
+    // members are re-attached to the target with their relation types unchanged.
+    public static async Task<TrackStackAssignmentResult> MoveStackAsync( // NOSONAR: the move requires the complete relation context.
+        DiscWeaveDbContext context,
+        CollectionId collectionId,
+        Track source,
+        Track target,
+        string relationTypeCode,
+        bool markTargetAsOriginal,
+        IReadOnlyCollection<TrackId> expectedMemberIds,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(target);
+        ArgumentException.ThrowIfNullOrWhiteSpace(relationTypeCode);
+        ArgumentNullException.ThrowIfNull(expectedMemberIds);
+
+        TrackStackAssignmentFailure scopeFailure = GetScopeFailure(collectionId, source, target);
+        if (scopeFailure != TrackStackAssignmentFailure.None)
+        {
+            return Failure(scopeFailure);
+        }
+
+        string relationType = await DictionaryValidation.RequireActiveCodeAsync(
+            context,
+            collectionId,
+            DictionaryKind.TrackRelationType,
+            relationTypeCode,
+            TrackRelationTypeInvalidCode,
+            TrackRelationTypeInvalidMessage,
+            cancellationToken);
+        string[] stackTypeCodes =
+        [
+            .. await TrackStackSettingsReader.GetDefaultRelationTypeCodesAsync(context, collectionId, cancellationToken)
+        ];
+        TrackStackGraph graph = await LoadGraphAsync(
+            context,
+            collectionId,
+            stackTypeCodes,
+            await LoadCurrentRelationsAsync(context, collectionId, cancellationToken),
+            cancellationToken);
+        TrackStackAssignmentFailure failure = true switch
+        {
+            _ when !stackTypeCodes.Contains(relationType, StringComparer.Ordinal) =>
+                TrackStackAssignmentFailure.RelationTypeNotConfigured,
+            _ when graph.WouldCreateCycle(source.Id, target.Id) => TrackStackAssignmentFailure.Cycle,
+            _ when graph.IsMember(source.Id) => TrackStackAssignmentFailure.SourceNotRoot,
+            _ when graph.IsMember(target.Id) => TrackStackAssignmentFailure.TargetNotStandalone,
+            _ when !markTargetAsOriginal && !target.Metadata.IsOriginal =>
+                TrackStackAssignmentFailure.TargetNotOriginal,
+            _ when !graph.Project(source).Members.Select(member => member.Track.Id).ToHashSet()
+                .SetEquals(expectedMemberIds) => TrackStackAssignmentFailure.SourceMembersChanged,
+            _ => TrackStackAssignmentFailure.None
+        };
+        if (failure != TrackStackAssignmentFailure.None)
+        {
+            return Failure(failure);
+        }
+
+        await ReattachDirectMembersAsync(context, collectionId, source, target, stackTypeCodes, cancellationToken);
+        var relation = TrackRelation.Create(
+            TrackRelationId.New(),
+            collectionId,
+            source.Id,
+            target.Id,
+            relationType);
+        _ = context.TrackRelations.Add(relation);
+        source.UpdateMetadata(source.Metadata.WithOriginalMarker(false));
+        target.UpdateMetadata(target.Metadata.WithOriginalMarker(true));
+
+        return Success(relation, wasCreated: true);
+    }
+}

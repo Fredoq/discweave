@@ -209,6 +209,68 @@ it('asks to refresh when the server rejects a stale suggestion', async () => {
   expect(onChanged).toHaveBeenCalledOnce()
 })
 
+it('moves a version with its own stack after showing its members', async () => {
+  const { onChanged, saved, user } = setup(
+    item({
+      ...suggestion,
+      suggestedRelationTypeCode: 'versionOf',
+      sourceMembers: [
+        {
+          trackId: 'member',
+          title: 'Collider',
+          relationTypeCode: 'remixOf',
+          remixers: 'Pangaea',
+        },
+        { trackId: 'edit', title: 'Collider (Edit)', relationTypeCode: 'x' },
+      ],
+      tracks: [
+        stackTrack('remix', { isOriginal: true, hasMembers: true }, false),
+        stackTrack('original'),
+      ],
+    }),
+  )
+  await user.click(
+    screen.getByRole('button', { name: 'Add to stack Collider issue' }),
+  )
+  const members = await screen.findByRole('list', {
+    name: /These records move with it/,
+  })
+  expect(
+    within(members)
+      .getAllByRole('listitem')
+      .map((member) => member.textContent),
+  ).toEqual(['Collider · Remix by Pangaea', 'Collider (Edit) · x'])
+  expect(
+    screen.getByText(/together with 2 records from its own stack/),
+  ).toBeInTheDocument()
+  expect(saved).toEqual([])
+
+  await user.click(screen.getByRole('button', { name: 'Add to stack' }))
+  expect(saved).toEqual([
+    [
+      '/api/track-relations/stack/move',
+      {
+        sourceTrackId: 'remix',
+        targetTrackId: 'original',
+        type: 'versionOf',
+        markTargetAsOriginal: true,
+        memberTrackIds: ['member', 'edit'],
+      },
+    ],
+  ])
+  expect(onChanged).toHaveBeenCalledOnce()
+})
+
+it('offers Dismiss as the only way to close an issue by hand', () => {
+  setup(item(null))
+  expect(
+    screen.getByRole('button', { name: 'Dismiss Collider issue' }),
+  ).toBeInTheDocument()
+  expect(
+    screen.queryByRole('button', { name: /Resolve/ }),
+  ).not.toBeInTheDocument()
+})
+
 it('keeps the target action when no stack can be offered', () => {
   setup(item(null))
   expect(
