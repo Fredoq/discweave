@@ -22,7 +22,10 @@ export function validRatingChoices(
   value: unknown,
   selection: TrackMergeSelection,
 ): value is TrackMergeRatingChoice[] {
-  const selected = [selection.keeperTrackId, ...selection.duplicateTrackIds]
+  const selected = new Set([
+    selection.keeperTrackId,
+    ...selection.duplicateTrackIds,
+  ])
   return (
     Array.isArray(value) &&
     value.every((choice: Partial<TrackMergeRatingChoice> | null) => {
@@ -39,7 +42,7 @@ export function validRatingChoices(
           typeof option?.isStandout === 'boolean' &&
           Array.isArray(option.trackIds) &&
           option.trackIds.length > 0 &&
-          option.trackIds.every((id) => selected.includes(id)),
+          option.trackIds.every((id) => selected.has(id)),
       )
     })
   )
