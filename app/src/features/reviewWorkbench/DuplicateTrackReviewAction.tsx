@@ -33,6 +33,7 @@ export function DuplicateTrackReviewAction({
         <DuplicateTrackReviewDialog
           key={idsKey}
           ids={ids}
+          stackReview={item.stackReview}
           onChanged={onChanged}
           onClose={() => {
             setOpen(false)

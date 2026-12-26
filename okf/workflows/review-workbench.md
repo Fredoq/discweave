@@ -3,7 +3,7 @@ type: Workflow
 title: Review Workbench
 description: A collection-scoped review queue that separates actionable signals from optional completeness and preserves triage decisions.
 tags: [workflow, review, collection, metadata]
-timestamp: 2026-11-08T00:00:00Z
+timestamp: 2026-12-26T00:00:00Z
 ---
 
 # Review Workbench
@@ -39,8 +39,13 @@ unmapped files, and unresolved import or relation issues remain actionable.
 - Owned and Needs Digitization mean present possession. Wanted and Sold copies
   do not create condition, storage, linked-file, or physical coverage tasks,
   and do not satisfy possession coverage for another copy.
-- A variant-title relation needs one unambiguous artist-compatible base. An
-  existing expected relation prevents further suggestions for that variant.
+- Track duplicate candidates also need the same credited remixers. A remix is a
+  different recording, so it is never a duplicate of its original or of a remix
+  by someone else. Two records with the same remixers remain candidates.
+- Two Tracks linked directly by a configured stack relation are not duplicates
+  of each other. They can still appear together when a third record is not
+  linked to one of them.
+- Differences in length alone prove nothing and are only shown.
 - Explicitly rejected import relation suggestions are decisions, not cleanup
   tasks. Their exact directed relation is excluded from later inference when
   confirmed catalog endpoints can be resolved reliably. Unresolved import
@@ -50,6 +55,34 @@ unmapped files, and unresolved import or relation issues remain actionable.
   existing cover-selection priority and artifact handling without generating
   this warning. Historical import warnings remain stored, but refresh retires
   their active Workbench signals without deleting triage history.
+
+## Stack Suggestions
+
+A remix or version outside a stack is a Relation gap, not a duplicate. There are
+two kinds of evidence:
+
+- the version in the title, such as `(Pangaea Remix)` or `(Radio Edit)`, read by
+  the enabled parser rules; `(Original Mix)` and `(feat. X)` are not versions;
+- a credited remixer when the title names no version. The original has the same
+  title and no remixer.
+
+The original needs at least one shared main artist, the same rule as import
+matches. Without an original in the collection, or when the Track already
+belongs to a stack, there is no suggestion. An existing or explicitly rejected
+relation also prevents it. Several originals are listed, one per stack, and the
+user chooses; a single one is preselected. For Tracks without a title it is
+preselected only when it is the only one on the same release.
+
+Create stack, or Add to stack when a stack exists, opens the records next to each
+other with the relation type preselected and editable. Nothing is written until
+the user confirms. An original that is a member of another stack leads to the
+root of that stack. Confirmation uses the regular stack assignment and its server
+validation, and marks a standalone root as original. A remix that is itself the
+root of a stack keeps only the Open target action.
+
+The duplicate comparison offers the same step for a record that is a different
+version, such as a live take, which the detector cannot recognize. There the user
+chooses the relation type.
 
 ## Duplicate Track Review and Merge
 

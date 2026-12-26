@@ -90,8 +90,8 @@ public sealed partial class ReviewWorkbenchEndpointTests
         Assert.False(HasSignal(items, "wantedNotOwned", release));
     }
 
-    [Fact(DisplayName = "Relation gap suggestions require one compatible base and stop after an expected relation exists")]
-    public async Task Relation_gap_suggestions_require_one_compatible_base_and_stop_after_an_expected_relation_exists()
+    [Fact(DisplayName = "Relation gap suggestions require a compatible base and stop after an expected relation exists")]
+    public async Task Relation_gap_suggestions_require_a_compatible_base_and_stop_after_an_expected_relation_exists()
     {
         await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite);
         HttpClient client = await host.CreateAuthenticatedClientAsync();
@@ -104,7 +104,9 @@ public sealed partial class ReviewWorkbenchEndpointTests
         _ = Assert.Single(unique.RootElement.GetProperty("items").EnumerateArray());
         _ = await CreateAttributedTrackAsync(client, "Ceremony", "First Artist");
         using JsonDocument ambiguous = await GetJsonAsync(client, "/api/review-workbench/items?category=relationGaps", HttpStatusCode.OK);
-        Assert.Empty(ambiguous.RootElement.GetProperty("items").EnumerateArray());
+        JsonElement review = Assert.Single(ambiguous.RootElement.GetProperty("items").EnumerateArray()).GetProperty("stackReview");
+        Assert.Equal(3, review.GetProperty("tracks").GetArrayLength());
+        Assert.Equal(JsonValueKind.Null, review.GetProperty("suggestedOriginalTrackId").ValueKind);
         using JsonDocument relation = await SendJsonAsync(client.PostAsJsonAsync("/api/track-relations", new { sourceTrackId = variant, targetTrackId = original, type = "remixOf" }), HttpStatusCode.Created);
         using JsonDocument linked = await GetJsonAsync(client, "/api/review-workbench/items?category=relationGaps", HttpStatusCode.OK);
         Assert.Empty(linked.RootElement.GetProperty("items").EnumerateArray());

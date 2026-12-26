@@ -29,7 +29,7 @@ public sealed partial class ReviewWorkbenchEndpointTests
             "physicalWithoutDigital", "lossyWithoutLossless", "wantedNotOwned"];
         string[] actionable = ["duplicateReleases", "duplicateTracks", "duplicateDigitalFileIdentities",
             "ownedItemsMissingDigitalFormat", "digitalCopiesMissingLinkedFiles", "localAudioFilesMissingFormat",
-            "localAudioFilesUnmapped", "needsDigitization", "variantTitleWithoutRelation", "confirmedImportWarnings",
+            "localAudioFilesUnmapped", "needsDigitization", "variantTitleWithoutRelation", "remixWithoutStack", "confirmedImportWarnings",
             "duplicateImportOutcomes", "skippedRelationSuggestions"];
         await host.SeedReviewFocusIssuesAsync([.. optional.Concat(actionable).Select(subtype => ("missingMetadata", subtype, 1))]);
         using JsonDocument all = await GetJsonAsync(client, "/api/review-workbench/items?limit=100", HttpStatusCode.OK);

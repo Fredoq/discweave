@@ -48,6 +48,46 @@ public sealed class TrackStackGraph
         return HasPath(targetTrackId, sourceTrackId);
     }
 
+    /// <summary>
+    /// The end of the track's outgoing stack links, or the track itself when it has none.
+    /// An original wins when several ends exist. Null when the links only form a cycle.
+    /// </summary>
+    public Track? FindRoot(TrackId trackId)
+    {
+        HashSet<TrackId> visited = [];
+        Queue<TrackId> queue = [];
+        queue.Enqueue(trackId);
+        List<Track> roots = [];
+
+        while (queue.TryDequeue(out TrackId currentId))
+        {
+            if (!visited.Add(currentId))
+            {
+                continue;
+            }
+
+            if (!IsMember(currentId))
+            {
+                if (_tracksById.TryGetValue(currentId, out Track? root))
+                {
+                    roots.Add(root);
+                }
+
+                continue;
+            }
+
+            foreach (TrackRelation relation in _outgoing[currentId])
+            {
+                queue.Enqueue(relation.TargetTrackId);
+            }
+        }
+
+        return roots
+            .OrderByDescending(root => root.Metadata.IsOriginal)
+            .ThenBy(root => root.Id.Value)
+            .FirstOrDefault();
+    }
+
     public TrackStackProjection Project(Track original)
     {
         List<TrackStackMemberProjection> members = [];

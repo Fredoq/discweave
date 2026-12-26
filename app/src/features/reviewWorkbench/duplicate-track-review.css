@@ -93,3 +93,27 @@
   gap: 6px;
   align-items: center;
 }
+
+.duplicate-track-selection p {
+  margin: 0;
+  font-size: 13px;
+}
+
+.duplicate-track-selection .button {
+  justify-self: start;
+}
+
+.track-stack-review-types {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+}
+
+.track-stack-review-types legend {
+  padding: 0;
+  margin-bottom: 8px;
+  font-weight: 700;
+}
