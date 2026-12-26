@@ -129,6 +129,24 @@ it('shows server conflicts and never offers confirmation for a blocked plan', as
   expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
 })
 
+it('names the server failure when a preview request is refused', async () => {
+  const { fetch, user } = setup()
+  fetch.mockResolvedValueOnce(
+    response(
+      {
+        code: 'server.error',
+        message: 'An internal server error occurred',
+      },
+      500,
+    ),
+  )
+  await user.click(screen.getByRole('button', { name: 'Preview merge' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    'Merge preview could not be loaded. An internal server error occurred (HTTP 500). Try a new preview.',
+  )
+  expect(screen.getByRole('button', { name: 'Preview merge' })).toBeEnabled()
+})
+
 it('requires a new preview and new confirmation after a stale plan', async () => {
   const { fetch, user, onMerged } = setup()
   await review(user)

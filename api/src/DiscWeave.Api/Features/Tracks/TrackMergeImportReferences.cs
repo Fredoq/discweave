@@ -1,9 +1,7 @@
-using System.Text.Json;
 using DiscWeave.Domain.Imports;
 using DiscWeave.Domain.SharedKernel.Ids;
 using DiscWeave.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace DiscWeave.Api.Features.Tracks;
 
@@ -18,23 +16,20 @@ internal sealed class TrackMergeImportReferences
         IReadOnlySet<TrackId> duplicateIds,
         List<ReleaseImportDraft> drafts,
         List<ReleaseImportDraftTrack> rows,
-        List<ReleaseImportRelationSuggestion> suggestions,
-        IReadOnlyList<string> fingerprintInputs)
+        List<ReleaseImportRelationSuggestion> suggestions)
     {
         _duplicateIds = duplicateIds;
         _drafts = drafts;
         _rows = rows;
         _suggestions = suggestions;
-        FingerprintInputs = fingerprintInputs;
         ReferenceCount = rows.Count(row => IsDuplicate(row.SelectedTrackId)) +
             drafts.Sum(draft =>
                 draft.SelectedOriginalBinding.Match(binding => IsDuplicate(binding.SourceTrackId) ? 1 : 0, () => 0) +
                 draft.LocalProvenanceSelection.Match(selection => selection.SelectedTrackId.Match(id => IsDuplicate(id) ? 1 : 0, () => 0), () => 0)) +
-            suggestions.Sum(suggestion => CountReferences(suggestion.SuggestedPayload) + CountReferences(suggestion.ReviewedPayload));
+            suggestions.Sum(suggestion => CountReferences(suggestion, duplicateIds));
     }
 
     public int ReferenceCount { get; }
-    public IReadOnlyList<string> FingerprintInputs { get; }
 
     public static async Task<TrackMergeImportReferences> LoadAsync(
         DiscWeaveDbContext context,
@@ -43,24 +38,25 @@ internal sealed class TrackMergeImportReferences
         CancellationToken cancellationToken)
     {
         // Include confirmed and archived imports: their persisted foreign keys still matter.
-        List<ReleaseImportSession> sessions = await context.ReleaseImportSessions.Where(item => item.CollectionId == collectionId).ToListAsync(cancellationToken);
-        List<ReleaseImportDraft> drafts = await context.ReleaseImportDrafts.Where(item => item.CollectionId == collectionId).ToListAsync(cancellationToken);
         List<ReleaseImportDraftTrack> rows = await context.ReleaseImportDraftTracks.Where(item => item.CollectionId == collectionId).ToListAsync(cancellationToken);
         List<ReleaseImportRelationSuggestion> suggestions = await context.ReleaseImportRelationSuggestions.Where(item => item.CollectionId == collectionId).ToListAsync(cancellationToken);
-        List<string> fingerprintInputs = [];
-        foreach (object entity in sessions.Cast<object>().Concat(drafts).Concat(rows).Concat(suggestions))
-        {
-            EntityEntry entry = context.Entry(entity);
-            fingerprintInputs.Add(JsonSerializer.Serialize(new
-            {
-                Type = entry.Metadata.Name,
-                Properties = entry.Properties.OrderBy(property => property.Metadata.Name, StringComparer.Ordinal)
-                    .Select(property => new { property.Metadata.Name, Value = property.CurrentValue }).ToArray()
-            }));
-        }
 
-        fingerprintInputs.Sort(StringComparer.Ordinal);
-        return new TrackMergeImportReferences(duplicateIds, drafts, rows, suggestions, fingerprintInputs);
+        // Every draft keeps its cover bytes, so load only the drafts this merge can affect.
+        // A draft that starts or stops referencing a duplicate still changes the reviewed snapshot.
+        TrackId?[] duplicates = [.. duplicateIds.Select(id => (TrackId?)id)];
+        ReleaseImportDraftId[] referencingDraftIds =
+        [
+            .. rows.Where(row => row.SelectedTrackId is { } id && duplicateIds.Contains(id)).Select(row => row.DraftId)
+                .Concat(suggestions.Where(suggestion => CountReferences(suggestion, duplicateIds) > 0).Select(suggestion => suggestion.DraftId))
+                .Distinct()
+        ];
+        List<ReleaseImportDraft> drafts = await context.ReleaseImportDrafts
+            .Where(item => item.CollectionId == collectionId &&
+                (referencingDraftIds.Contains(item.Id) ||
+                    duplicates.Contains(EF.Property<TrackId?>(item, "_selectedTrackId")) ||
+                    duplicates.Contains(EF.Property<TrackId?>(item, "_bindingSourceTrackId"))))
+            .ToListAsync(cancellationToken);
+        return new TrackMergeImportReferences(duplicateIds, drafts, rows, suggestions);
     }
 
     public IReadOnlyList<TrackMergeConflictResponse> GetConflicts(TrackId keeperId)
@@ -120,15 +116,13 @@ internal sealed class TrackMergeImportReferences
         return id is { } value && _duplicateIds.Contains(value);
     }
 
-    private int CountReferences(ReleaseImportRelationSuggestionPayload payload)
+    private static int CountReferences(ReleaseImportRelationSuggestion suggestion, IReadOnlySet<TrackId> duplicateIds)
     {
-        return (IsDuplicateEndpoint(payload.Source) ? 1 : 0) + (IsDuplicateEndpoint(payload.Target) ? 1 : 0);
-    }
-
-    private bool IsDuplicateEndpoint(ReleaseImportRelationSuggestionEndpoint? endpoint)
-    {
-        return endpoint?.Kind == ReleaseImportRelationSuggestionEndpointKind.ExistingTrack &&
-            IsDuplicate(new TrackId(endpoint.TrackId));
+        ReleaseImportRelationSuggestionPayload suggested = suggestion.SuggestedPayload;
+        ReleaseImportRelationSuggestionPayload reviewed = suggestion.ReviewedPayload;
+        ReleaseImportRelationSuggestionEndpoint?[] endpoints = [suggested.Source, suggested.Target, reviewed.Source, reviewed.Target];
+        return endpoints.Count(endpoint => endpoint?.Kind == ReleaseImportRelationSuggestionEndpointKind.ExistingTrack &&
+            duplicateIds.Contains(new TrackId(endpoint.TrackId)));
     }
 
     private bool Collapses(ReleaseImportRelationSuggestionPayload payload, TrackId keeperId)

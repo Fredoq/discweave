@@ -113,6 +113,40 @@ public sealed class TrackMergeImportEndpointTests : IClassFixture<SqliteFixture>
         Assert.True(await host.WithTrackMergeContextAsync(context => context.Tracks.AnyAsync(track => track.Id == seed.Duplicate)));
     }
 
+    [Fact]
+    public async Task Track_merge_loads_only_the_import_drafts_that_reference_a_duplicate()
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite);
+        using HttpClient client = await host.CreateAuthenticatedClientAsync();
+        ImportMergeSeed seed = await SeedAsync(host, confirmed: true);
+        _ = await host.WithTrackMergeContextAsync(async context =>
+        {
+            byte[] cover = new byte[1024];
+            var draft = ReleaseImportDraft.CreateExternalMetadata(host.DefaultCollectionId, seed.Session, ReleaseImportDraftId.New());
+            draft.SetCoverArtifact(new ReleaseImportCoverArtifact("cover.jpg", ".jpg", "image/jpeg", cover.LongLength, cover));
+            _ = context.ReleaseImportDrafts.Add(draft);
+            return await context.SaveChangesAsync();
+        });
+
+        // Drafts store cover bytes, so loading unrelated ones makes the preview fail on large collections.
+        _ = await host.WithTrackMergeContextAsync(async context =>
+        {
+            TrackMergePlan plan = (await TrackMergePlan.LoadAsync(context, host.DefaultCollectionId, Request(seed), CancellationToken.None))!;
+            Assert.Empty(plan.Conflicts);
+            ReleaseImportDraft loaded = Assert.Single(context.ChangeTracker.Entries<ReleaseImportDraft>()).Entity;
+            Assert.Equal(seed.Draft, loaded.Id);
+            return true;
+        });
+
+        TrackMergeRequest request = Request(seed);
+        using HttpResponseMessage previewResponse = await client.PostAsJsonAsync("/api/tracks/merge/preview", request);
+        _ = previewResponse.EnsureSuccessStatusCode();
+        TrackMergePreviewResponse preview = (await previewResponse.Content.ReadFromJsonAsync<TrackMergePreviewResponse>())!;
+        using HttpResponseMessage response = await client.PostAsJsonAsync("/api/tracks/merge",
+            request with { PreviewToken = preview.PreviewToken, Confirmed = true });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
     private static TrackMergeRequest Request(ImportMergeSeed seed)
     {
         return new TrackMergeRequest

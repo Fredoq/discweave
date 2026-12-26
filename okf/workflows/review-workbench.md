@@ -98,6 +98,9 @@ dependency counts and conflicts. The displayed records and dependency state are
 bound to a signed, collection-scoped, ten-minute token. A change to the selection,
 metadata, dependencies or displayed identity requires a new preview and explicit
 confirmation. Previewing alone does not write catalog data or resolve the issue.
+Import drafts retain their cover images, so the preview reads only drafts that
+reference a selected duplicate; the size of the import history must not limit a
+merge. A preview that the server refuses shows the server's reason.
 
 Confirmation runs a dedicated merge in one serializable transaction. It relinks
 existing ReleaseTrack rows without changing IDs, positions, title overrides,
