@@ -22,6 +22,8 @@ service by default.
   in effect.
 - Avoid local login UI in baseline local mode.
 - Keep sidecar lifecycle behavior aligned with the Electron app.
+- Keep sidecar logs bounded: Electron caps `backend.log` and keeps one previous
+  file, and the API does not log routine database commands.
 - The sidecar owns the authoritative external metadata workflow. MusicBrainz
   supplies explicit Recording lineage plus bounded Work, release, and
   release-group evidence for deterministic original-track inference; Discogs
