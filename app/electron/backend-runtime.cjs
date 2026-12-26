@@ -5,6 +5,8 @@ const fsp = require('node:fs/promises')
 const net = require('node:net')
 const path = require('node:path')
 
+const { createBackendLog } = require('./backend-log.cjs')
+
 const loopbackHttpProtocol = 'http'
 
 async function createBackendRuntime(app) {
@@ -46,9 +48,7 @@ async function createBackendRuntime(app) {
 
   let processHandle = null
   if (executable) {
-    const log = fs.createWriteStream(path.join(logDir, 'backend.log'), {
-      flags: 'a',
-    })
+    const log = createBackendLog(path.join(logDir, 'backend.log'))
     processHandle = spawn(executable.command, executable.args, {
       cwd: path.dirname(executable.command),
       env: {
@@ -63,8 +63,8 @@ async function createBackendRuntime(app) {
       windowsHide: true,
     })
     status.pid = processHandle.pid ?? null
-    processHandle.stdout.pipe(log)
-    processHandle.stderr.pipe(log)
+    processHandle.stdout.on('data', log.write)
+    processHandle.stderr.on('data', log.write)
     let rejectStartupFailure = null
     const startupFailure = new Promise((_, reject) => {
       rejectStartupFailure = reject

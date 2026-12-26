@@ -24,7 +24,8 @@ DiscWeave desktop owns the local API sidecar lifecycle when the app is packaged 
 
 ## Logs and diagnostics
 
-- Sidecar stdout and stderr are appended to `logs/backend.log` under the DiscWeave data directory.
+- Sidecar stdout and stderr are appended to `logs/backend.log` under the DiscWeave data directory. The file is capped at 5 MB; the previous 5 MB are kept in `logs/backend.log.1`, and anything older is dropped.
+- The API logs database commands only at `Warning` and above, so routine SQL queries never reach the log.
 - Electron main writes desktop lifecycle events to `logs/desktop.log`.
 - Startup failures include the data directory, log directory, proxy port, backend status, and actionable next steps.
 

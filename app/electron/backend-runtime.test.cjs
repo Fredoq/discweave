@@ -20,6 +20,8 @@ const fs = require('node:fs')
 const http = require('node:http')
 const url = new URL(process.env.ASPNETCORE_URLS)
 fs.writeFileSync(process.env.DISCWEAVE_TEST_CWD_OUTPUT, process.cwd())
+console.log('fake backend stdout')
+console.error('fake backend stderr')
 const server = http.createServer((_request, response) => response.end('ok'))
 server.listen(Number(url.port), url.hostname)
 process.on('SIGTERM', () => server.close(() => process.exit(0)))
@@ -46,6 +48,12 @@ process.on('SIGTERM', () => server.close(() => process.exit(0)))
       await expect(fs.readFile(cwdOutputPath, 'utf8')).resolves.toBe(
         expectedCwd,
       )
+      const logPath = path.join(root, 'DiscWeave', 'logs', 'backend.log')
+      await vi.waitFor(async () => {
+        const log = await fs.readFile(logPath, 'utf8')
+        expect(log).toContain('fake backend stdout')
+        expect(log).toContain('fake backend stderr')
+      })
     } finally {
       runtime?.stop()
       restoreEnvironment('DISCWEAVE_API_EXECUTABLE', previousExecutable)
