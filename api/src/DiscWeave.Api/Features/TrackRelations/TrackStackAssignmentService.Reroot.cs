@@ -27,9 +27,9 @@ public sealed partial class TrackStackAssignmentService
 
         StackChange change = await LoadStackChangeAsync(
             context, collectionId, currentOriginal, newOriginal, relationTypeCode, cancellationToken);
-        if (change.Failure != TrackStackAssignmentFailure.None)
+        if (change.LoadFailure != TrackStackAssignmentFailure.None)
         {
-            return Failure(change.Failure);
+            return Failure(change.LoadFailure);
         }
 
         if (!currentOriginal.Metadata.IsOriginal || change.Graph.IsMember(currentOriginal.Id))

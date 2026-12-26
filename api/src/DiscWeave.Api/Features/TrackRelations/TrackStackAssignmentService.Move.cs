@@ -32,9 +32,9 @@ public sealed partial class TrackStackAssignmentService
 
         StackChange change = await LoadStackChangeAsync(
             context, collectionId, source, target, relationTypeCode, cancellationToken);
-        if (change.Failure != TrackStackAssignmentFailure.None)
+        if (change.LoadFailure != TrackStackAssignmentFailure.None)
         {
-            return Failure(change.Failure);
+            return Failure(change.LoadFailure);
         }
 
         TrackStackAssignmentFailure failure = true switch
@@ -108,7 +108,7 @@ public sealed partial class TrackStackAssignmentService
     }
 
     private sealed record StackChange(
-        TrackStackAssignmentFailure Failure,
+        TrackStackAssignmentFailure LoadFailure,
         string RelationType,
         string[] StackTypeCodes,
         TrackStackGraph Graph)
