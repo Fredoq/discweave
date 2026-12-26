@@ -4,6 +4,7 @@
 
 - Differing ratings no longer block a track merge: the user chooses the rating to
   keep in the merge preview. See
+  [Review Workbench](workflows/review-workbench.md).
 - Review Workbench can move a version together with its own stack into the stack
   of the original, and Dismiss is the only manual way to close an issue. See
   [Review Workbench](workflows/review-workbench.md).
