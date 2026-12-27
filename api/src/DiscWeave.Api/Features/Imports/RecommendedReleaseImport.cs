@@ -104,6 +104,15 @@ internal static class RecommendedReleaseImport
         Dictionary<TrackId, string> titles = await context.Tracks
             .Where(track => track.CollectionId == collectionId && trackIds.Contains(track.Id))
             .ToDictionaryAsync(track => track.Id, track => track.Title, cancellationToken);
+        // Confirmation renames linked tracks, which also changes the editions that contain them.
+        foreach (ReleaseImportDraftTrack track in tracks)
+        {
+            if (track is { TrackMode: ReleaseImportTrackMode.Link, SelectedTrackId: { } linkedId } && titles.ContainsKey(linkedId))
+            {
+                titles[linkedId] = track.Title;
+            }
+        }
+
         return DiscoverResolver.LocalKeys(releases, titles).Contains(candidateKey);
     }
 }

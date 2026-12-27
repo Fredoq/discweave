@@ -62,9 +62,8 @@ public static partial class ReleaseImportConfirmationPreflightService
             assignmentService,
             blockingErrors,
             cancellationToken);
-        // A recommended release is always added as its own edition, even when every track is linked.
         PreflightTarget target = isRecommendedRelease
-            ? new PreflightTarget(OutcomeNewRelease, null, null, PlansLocalFileWork: false)
+            ? await LoadRecommendedTargetAsync(context, draft, includedTracks, cancellationToken)
             : await LoadPreflightTargetAsync(
             context,
             collectionId,
@@ -74,7 +73,7 @@ public static partial class ReleaseImportConfirmationPreflightService
             cancellationToken);
         if (blockingErrors.Count > 0)
         {
-            target = target with { ReviewOutcome = OutcomeBlocked };
+            target = target with { ReviewOutcome = OutcomeBlocked, LinkedFiles = null };
         }
         TrackPlanBuildResult trackPlanBuild = await BuildTrackPlansAsync(
             context,
@@ -107,7 +106,7 @@ public static partial class ReleaseImportConfirmationPreflightService
             [
                 .. Actions(summary),
                 .. isRecommendedRelease && blockingErrors.Count == 0
-                    ? await CollectionItemActionsAsync(context, draft, includedTracks, cancellationToken)
+                    ? CollectionItemActions(draft, target)
                     : []
             ],
             [.. trackPlanBuild.Plans.OrderBy(track => track.Position ?? 9999).ThenBy(track => track.Title)],

@@ -94,13 +94,14 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
         IReadOnlyList<ExternalMetadataReleaseTrack>? tracklist = null,
         IReadOnlyList<ExternalMetadataSource>? relatedSources = null,
         IReadOnlyList<string>? formats = null, IReadOnlyList<string>? artists = null,
-        IReadOnlyList<ExternalMetadataReleaseCredit>? credits = null)
+        IReadOnlyList<ExternalMetadataReleaseCredit>? credits = null,
+        IReadOnlyList<ExternalMetadataArtistReference>? artistReferences = null)
     {
         ExternalMetadataReleaseDetail detail = new(
             new ExternalMetadataSource("discogs", resourceType, id, url, "Discogs"), title,
             artists ?? ["A test artist"], 2005, null, ["Test label"], formats ?? ["CD"], "album", [],
             tracklist ?? [new ExternalMetadataReleaseTrack("A recording", "1", TimeSpan.FromSeconds(180), [], "1", null)],
-            [], null, [], credits ?? [], relatedSources: relatedSources);
+            [], null, [], credits ?? [], artistReferences, relatedSources);
         return new FakeExternalMetadataProvider("discogs")
         {
             ReleaseDetailResult = new ExternalMetadataResult<ExternalMetadataReleaseDetail>(detail)

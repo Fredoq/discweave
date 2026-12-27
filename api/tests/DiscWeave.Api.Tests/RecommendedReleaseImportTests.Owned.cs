@@ -29,9 +29,11 @@ public sealed partial class RecommendedReleaseImportTests
 
         draft["collectionItemIntent"] = new JsonObject { ["kind"] = "newOwned", ["medium"] = mediumIntent };
         string route = $"/api/imports/{session["id"]}/drafts/{draft["id"]}";
-        string plan = (await PostAsync(client, $"{route}/confirmation-preflight", draft)).ToJsonString();
-        Assert.Contains("Add owned copy to collection", plan);
-        Assert.Equal(fileCount > 0, plan.Contains("Use files of linked tracks", StringComparison.Ordinal));
+        JsonNode plan = await PostAsync(client, $"{route}/confirmation-preflight", draft);
+        Assert.Contains(medium == "digital" ? "Create digital owned item" : "Add owned copy to collection", plan.ToJsonString());
+        Assert.Equal(medium == "digital" ? 1 : 0, plan["summary"]!["newDigitalOwnedItems"]!.GetValue<int>());
+        Assert.Equal(fileCount, plan["summary"]!["newDigitalTrackFileLinks"]!.GetValue<int>());
+        Assert.Equal(fileCount, plan["tracks"]!.AsArray().Count(track => track!["fileLinkAction"]!.GetValue<string>() == "create"));
         using HttpResponseMessage save = await client.PutAsJsonAsync(route, draft);
         Assert.True(save.IsSuccessStatusCode, await save.Content.ReadAsStringAsync());
         _ = await PostAsync(client, $"{route}/confirm", null);

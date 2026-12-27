@@ -15,6 +15,7 @@ internal sealed partial class ApiTestHost
         Guid releaseMbid,
         Guid recordingMbid,
         Guid trackMbid,
+        OwnershipStatus status = OwnershipStatus.Owned,
         CancellationToken cancellationToken = default)
     {
         await using AsyncServiceScope scope = _factory.Services.CreateAsyncScope();
@@ -52,7 +53,7 @@ internal sealed partial class ApiTestHost
             DefaultCollectionId,
             OwnedItemId.New(),
             release.Id,
-            OwnershipStatus.Owned,
+            status,
             DigitalFile.Create());
         _ = context.Releases.Add(release);
         _ = context.Tracks.Add(track);
@@ -70,6 +71,7 @@ internal sealed partial class ApiTestHost
         Guid releaseMbid,
         Guid recordingMbid,
         Guid trackMbid,
+        bool addsToCollection = false,
         CancellationToken cancellationToken = default)
     {
         await using AsyncServiceScope scope = _factory.Services.CreateAsyncScope();
@@ -82,13 +84,10 @@ internal sealed partial class ApiTestHost
         ReleaseImportDraftTrack track = await context.ReleaseImportDraftTracks.SingleAsync(
             candidate => candidate.CollectionId == DefaultCollectionId && candidate.Id == new ReleaseImportDraftTrackId(draftTrackId),
             cancellationToken);
-        _ = sourceTrackId;
-        _ = releaseMbid;
-        _ = recordingMbid;
-        _ = trackMbid;
-        _ = track;
-        draft.SetExternalCollectionItemIntent(
-            ReleaseImportCollectionItemIntent.NewWanted.WithMedium(ReleaseImportMediumIntent.Digital.Create()));
+        _ = (sourceTrackId, releaseMbid, recordingMbid, trackMbid, track);
+        draft.SetExternalCollectionItemIntent(addsToCollection
+            ? ReleaseImportCollectionItemIntent.NewOwned.WithMedium(ReleaseImportMediumIntent.Digital.Create())
+            : ReleaseImportCollectionItemIntent.NewWanted.WithMedium(ReleaseImportMediumIntent.Digital.Create()));
         _ = await context.SaveChangesAsync(cancellationToken);
     }
 

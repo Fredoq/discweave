@@ -56,6 +56,10 @@ export function LabelsWorkspace({
     () => [...labels, ...manualLabels],
     [labels, manualLabels],
   )
+  const linkedView: LabelView =
+    new URLSearchParams(locationSearch).get('view') === 'discogs'
+      ? 'discogs'
+      : 'collection'
   const labelSummaries = useMemo(
     () => buildLabelSummaries(allLabels, releases, ownedItems),
     [allLabels, ownedItems, releases],
@@ -206,12 +210,8 @@ export function LabelsWorkspace({
         ) : null}
         {selectedLabel ? (
           <LabelDetailPanel
-            key={`detail-${selectedLabel.id}`}
-            initialView={
-              new URLSearchParams(locationSearch).get('view') === 'discogs'
-                ? 'discogs'
-                : 'collection'
-            }
+            key={`detail-${selectedLabel.id}-${linkedView}`}
+            initialView={linkedView}
             label={selectedLabel}
             onNavigateToUrl={onNavigateToUrl}
             onDelete={() => handleDeleteLabel(selectedLabel.id)}

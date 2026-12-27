@@ -72,11 +72,48 @@ public sealed partial class RecommendedReleaseImportTests
         file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
         using var form = new MultipartFormDataContent { { file, "file", "cover.png" } };
         using HttpResponseMessage upload = await client.PostAsync($"{route}/cover-artwork", form);
-        Assert.True(upload.IsSuccessStatusCode, await upload.Content.ReadAsStringAsync());
+        string cover = await upload.Content.ReadAsStringAsync();
+        Assert.True(upload.IsSuccessStatusCode, cover);
+        JsonObject draft = session["drafts"]![0]!.AsObject();
+        draft["externalReviewRevision"] = JsonNode.Parse(cover)!["externalReviewRevision"]!.DeepClone();
+        draft["title"] = "Edited around the cover";
+        using HttpResponseMessage save = await client.PutAsJsonAsync(route, draft);
+        Assert.True(save.IsSuccessStatusCode, await save.Content.ReadAsStringAsync());
         using HttpResponseMessage confirm = await client.PostAsync($"{route}/confirm", null);
         Assert.Equal(HttpStatusCode.OK, confirm.StatusCode);
         string releases = await client.GetStringAsync("/api/releases");
         Assert.NotNull(JsonNode.Parse(releases)!["items"]![0]!["coverImage"]);
+    }
+
+    [Fact]
+    public async Task Recommended_album_keeps_its_artist_when_some_tracks_have_other_artists()
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
+            services => FakeExternalMetadataProvider.Register(services, Provider(formats: ["File"],
+                artists: ["Shed"], artistReferences: [new ExternalMetadataArtistReference("Shed", ArtistSource("14"))],
+                tracklist:
+                [
+                    new ExternalMetadataReleaseTrack("Own", "1", null, [], null, null),
+                    new ExternalMetadataReleaseTrack("With a guest", "2", null, ["Shed", "Phon.o"], null, null,
+                        [new ExternalMetadataArtistReference("Shed", ArtistSource("14")),
+                            new ExternalMetadataArtistReference("Phon.o", ArtistSource("12"))]),
+                    Track("By a namesake", "3", "Shed", "15")
+                ])));
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        JsonObject draft = (await CreateDraftAsync(client))["drafts"]![0]!.AsObject();
+
+        Assert.False(draft["isVariousArtists"]!.GetValue<bool>());
+        Assert.Equal(["Shed"], Names(draft));
+        Assert.Equal([true, true, false],
+            draft["tracks"]!.AsArray().Select(track => track!["inheritReleaseArtistCredits"]!.GetValue<bool>()));
+        Assert.Empty(Names(draft["tracks"]![0]!));
+        Assert.Equal(["Phon.o"], Names(draft["tracks"]![1]!));
+        Assert.Equal(["Shed"], Names(draft["tracks"]![2]!));
+
+        static string[] Names(JsonNode node)
+        {
+            return [.. node["artistCredits"]!.AsArray().Select(credit => credit!["name"]!.GetValue<string>())];
+        }
     }
 
     private static async Task<string> CreateTrackAsync(HttpClient client, string title, string artist)

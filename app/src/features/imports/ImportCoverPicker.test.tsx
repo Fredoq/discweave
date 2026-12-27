@@ -68,7 +68,10 @@ describe('import cover picker', () => {
       screen.getByRole('button', { name: 'Use back.jpg as cover' }),
     )
     await waitFor(() =>
-      expect(callbacks.onSelection).toHaveBeenLastCalledWith(back.sourcePath),
+      expect(callbacks.onSelection).toHaveBeenLastCalledWith(
+        back.sourcePath,
+        undefined,
+      ),
     )
     expect(screen.getByRole('img', { name: 'Selected cover' })).toHaveAttribute(
       'src',
@@ -76,7 +79,7 @@ describe('import cover picker', () => {
     )
     await user.click(screen.getByRole('button', { name: 'No cover' }))
     await waitFor(() =>
-      expect(callbacks.onSelection).toHaveBeenLastCalledWith(null),
+      expect(callbacks.onSelection).toHaveBeenLastCalledWith(null, undefined),
     )
     expect(screen.getByText('No cover selected.')).toBeVisible()
     expect(fetch.mock.calls[1][1]?.body).toBe(
@@ -114,7 +117,7 @@ describe('import cover picker', () => {
       new File(['bytes'], 'upload.webp', { type: 'image/webp' }),
     )
     await waitFor(() =>
-      expect(callbacks.onSelection).toHaveBeenCalledWith(null),
+      expect(callbacks.onSelection).toHaveBeenCalledWith(null, undefined),
     )
     expect(fetch.mock.calls[1][1]?.body).toBeInstanceOf(FormData)
     expect(screen.getByText('upload.webp')).toBeVisible()
@@ -147,7 +150,10 @@ describe('import cover picker', () => {
       screen.getByRole('button', { name: 'Use back.jpg as cover' }),
     )
     await waitFor(() =>
-      expect(callbacks.onSelection).toHaveBeenCalledWith(back.sourcePath),
+      expect(callbacks.onSelection).toHaveBeenCalledWith(
+        back.sourcePath,
+        undefined,
+      ),
     )
   })
   it('reloads a saved preview and does not invent previews for names-only scans', async () => {
@@ -252,7 +258,7 @@ describe('import cover picker', () => {
       await save.promise
     })
     expect(callbacks.onSelection).not.toHaveBeenCalled()
-    expect(latest).toHaveBeenCalledWith(back.sourcePath)
+    expect(latest).toHaveBeenCalledWith(back.sourcePath, undefined)
   })
   it('offers retry after load errors and respects read-only drafts', async () => {
     vi.stubGlobal(

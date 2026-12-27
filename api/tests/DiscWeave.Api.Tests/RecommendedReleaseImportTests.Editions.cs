@@ -57,4 +57,23 @@ public sealed partial class RecommendedReleaseImportTests
         using HttpResponseMessage confirm = await client.PostAsync($"{route}/confirm", null);
         Assert.Equal(skipsRemix ? HttpStatusCode.BadRequest : HttpStatusCode.OK, confirm.StatusCode);
     }
+
+    [Fact]
+    public async Task Recommended_release_is_blocked_when_renaming_a_linked_track_makes_editions_equal()
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
+            services => FakeExternalMetadataProvider.Register(services, Provider(formats: ["File"], relatedSources:
+                [new ExternalMetadataSource("discogs", "master", "99", "https://www.discogs.com/master/99", "Discogs")])));
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        string trackId = await CreateTrackAsync(client, "A recording (Remix)", "A test artist");
+        await host.SeedRecommendedMasterEditionAsync(true, trackId);
+        JsonObject session = await CreateDraftAsync(client);
+        JsonObject draft = session["drafts"]![0]!.AsObject();
+        draft["tracks"]![0]!["trackMode"] = "link";
+        draft["tracks"]![0]!["selectedTrackId"] = trackId;
+
+        JsonNode plan = await PostAsync(client, $"/api/imports/{session["id"]}/drafts/{draft["id"]}/confirmation-preflight", draft);
+
+        Assert.Contains("import.recommended_release_already_cataloged", plan["blockingErrors"]!.ToJsonString());
+    }
 }

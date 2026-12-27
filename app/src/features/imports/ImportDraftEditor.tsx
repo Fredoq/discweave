@@ -311,7 +311,10 @@ export function DraftEditor({
               setCoverPendingDraftId(pending ? draft.id : null)
               onCoverPendingChange?.(pending)
             }}
-            onSelection={(coverPath) => onChange({ ...draft, coverPath })}
+            onSelection={(
+              coverPath,
+              externalReviewRevision = draft.externalReviewRevision,
+            ) => onChange({ ...draft, coverPath, externalReviewRevision })}
           />
         ) : null}
         <ReleaseIssuesList

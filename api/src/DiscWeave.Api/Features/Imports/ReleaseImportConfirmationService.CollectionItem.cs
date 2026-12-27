@@ -61,7 +61,10 @@ public sealed partial class ReleaseImportConfirmationService
         }
     }
 
-    /// <summary>Adds a copy unless the release already has one of the same medium.</summary>
+    /// <summary>
+    /// Adds a copy unless the release already has one of the same medium. An owned copy
+    /// takes the place of a wanted one.
+    /// </summary>
     private static async Task<OwnedItem?> AddCollectionItemAsync(
         DiscWeaveDbContext context,
         Release release,
@@ -78,10 +81,22 @@ public sealed partial class ReleaseImportConfirmationService
             .Where(item => item.CollectionId == release.CollectionId &&
                 EF.Property<ReleaseId>(item, "_releaseId") == release.Id)
             .ToArrayAsync(cancellationToken);
-        if (existingItems.Any(item => item.Holding.Medium.Code == catalogMedium.Code &&
-            item.Holding.Medium.Description == catalogMedium.Description))
+        OwnedItem[] sameMediumItems =
+        [
+            .. existingItems.Where(item => item.Holding.Medium.Code == catalogMedium.Code &&
+                item.Holding.Medium.Description == catalogMedium.Description)
+        ];
+        if (sameMediumItems.Length > 0)
         {
-            return null;
+            if (status != OwnershipStatus.Owned ||
+                sameMediumItems.Any(item => item.Holding.Status != OwnershipStatus.Wanted))
+            {
+                return null;
+            }
+
+            OwnedItem wantedItem = sameMediumItems[0];
+            wantedItem.UpdateHolding(wantedItem.Holding.WithStatus(OwnershipStatus.Owned));
+            return wantedItem;
         }
 
         var item = OwnedItem.Create(release.CollectionId, OwnedItemId.New(), release.Id, status, catalogMedium);
@@ -97,7 +112,11 @@ public sealed partial class ReleaseImportConfirmationService
     {
         LinkedTrackFiles files = await LinkedTrackFiles.LoadAsync(
             context, release.CollectionId, [.. release.Tracklist.Select(row => row.TrackId)], cancellationToken);
-        foreach (ReleaseTrack row in release.Tracklist)
+        ReleaseTrackId[] linkedRowIds = await context.DigitalTrackFileLinks
+            .Where(link => link.CollectionId == release.CollectionId && link.DigitalOwnedItemId == digitalOwnedItemId)
+            .Select(link => link.ReleaseTrackId)
+            .ToArrayAsync(cancellationToken);
+        foreach (ReleaseTrack row in release.Tracklist.Where(row => !linkedRowIds.Contains(row.Id)))
         {
             if (files.Find(row.TrackId) is { } fileId)
             {

@@ -32,7 +32,7 @@ internal sealed partial class RecommendedReleaseDraftFields
         _release = release;
         _dictionary = dictionary;
         _artistsByName = artistsByName;
-        _isVariousArtists = HasOtherTrackArtists(release);
+        _isVariousArtists = HasNoReleaseArtist(release);
     }
 
     public static async Task<RecommendedReleaseDraftFields> LoadAsync(
@@ -94,15 +94,13 @@ internal sealed partial class RecommendedReleaseDraftFields
     public DraftTrackEditableFields ToTrackFields(ExternalMetadataReleaseTrack source, int index)
     {
         ExternalMetadataReleaseDraftTrackResponse track = _release.Tracklist[index];
-        HashSet<string> releaseArtists =
-        [
-            .. _release.ArtistCredits.Select(credit => Normalize(credit.Name))
-        ];
+        bool inheritsReleaseArtists = InheritsReleaseArtists(track);
         ReleaseImportArtistCredit[] credits =
         [
-            .. track.ArtistCredits.SelectMany(ToCredits)
-                .Where(credit => _isVariousArtists || credit.Role != MainArtistRole ||
-                    !releaseArtists.Contains(Normalize(credit.Name)))
+            .. track.ArtistCredits
+                .Where(credit => !inheritsReleaseArtists || credit.Role != MainArtistRole ||
+                    !_release.ArtistCredits.Any(artist => IsSameArtist(artist, credit)))
+                .SelectMany(ToCredits)
         ];
 
         return new DraftTrackEditableFields(
@@ -114,7 +112,7 @@ internal sealed partial class RecommendedReleaseDraftFields
             _release.Year,
             [.. credits.Select(credit => credit.Name)],
             credits,
-            !_isVariousArtists,
+            inheritsReleaseArtists,
             [.. credits.Select(credit => credit.ArtistId).OfType<Guid>()],
             ReleaseImportTrackMode.Create,
             null,
@@ -174,17 +172,36 @@ internal sealed partial class RecommendedReleaseDraftFields
             (Normalize(entry.Code) == key || Normalize(entry.Name) == key))?.Code ?? value.Trim();
     }
 
-    private static bool HasOtherTrackArtists(ExternalMetadataReleaseDraftResponse release)
+    /// <summary>Discogs names no artist, or "Various", when the tracks do not share one.</summary>
+    private static bool HasNoReleaseArtist(ExternalMetadataReleaseDraftResponse release)
     {
-        HashSet<string> releaseArtists = [.. release.ArtistCredits.Select(credit => Normalize(credit.Name))];
-        return release.Tracklist.Any(track =>
-        {
-            HashSet<string> trackArtists =
-            [
-                .. track.ArtistCredits.Where(credit => credit.Role == MainArtistRole).Select(credit => Normalize(credit.Name))
-            ];
-            return trackArtists.Count > 0 && !trackArtists.SetEquals(releaseArtists);
-        });
+        return release.ArtistCredits.Count == 0
+            ? release.Tracklist.Any(track => track.ArtistCredits.Any(credit => credit.Role == MainArtistRole))
+            : release.ArtistCredits.All(credit => Normalize(credit.Name) is "various" or "variousartists");
+    }
+
+    /// <summary>
+    /// A track without its own artists has the release ones. A track that names all of them
+    /// inherits them too, so only its guests stay as separate credits.
+    /// </summary>
+    private bool InheritsReleaseArtists(ExternalMetadataReleaseDraftTrackResponse track)
+    {
+        ExternalMetadataReleaseDraftArtistCreditResponse[] trackArtists =
+        [
+            .. track.ArtistCredits.Where(credit => credit.Role == MainArtistRole)
+        ];
+        return !_isVariousArtists && (trackArtists.Length == 0 ||
+            _release.ArtistCredits.All(artist => trackArtists.Any(credit => IsSameArtist(artist, credit))));
+    }
+
+    /// <summary>Discogs has different artists of one name, so known identifiers decide.</summary>
+    private static bool IsSameArtist(
+        ExternalMetadataReleaseDraftArtistCreditResponse left,
+        ExternalMetadataReleaseDraftArtistCreditResponse right)
+    {
+        return Normalize(left.Name) == Normalize(right.Name) &&
+            (left.ExternalSource is null || right.ExternalSource is null ||
+                left.ExternalSource.ExternalId == right.ExternalSource.ExternalId);
     }
 
     /// <summary>Splits "Remix, Producer [Additional, Vocals]" on commas outside brackets.</summary>

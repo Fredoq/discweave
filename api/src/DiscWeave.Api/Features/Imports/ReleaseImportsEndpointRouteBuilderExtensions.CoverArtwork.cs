@@ -204,6 +204,6 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
             : snapshot.Warnings;
         return new ImportCoverArtworkResponse(selected,
             [.. snapshot.Candidates.Select(item => new ImportCoverImageResponse(item.Id, item.FileName, item.ContentType,
-                item.SizeBytes, $"{url}/candidates/{item.Id}", item.SourcePath))], CanEditCover(draft), warnings);
+                item.SizeBytes, $"{url}/candidates/{item.Id}", item.SourcePath))], CanEditCover(draft), warnings, draft.ExternalReviewRevision);
     }
 }

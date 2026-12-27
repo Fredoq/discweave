@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using DiscWeave.Application.Catalog.OriginalDiscovery;
 using DiscWeave.Application.ExternalMetadata;
+using DiscWeave.Domain.Collection;
 using DiscWeave.Domain.SharedKernel.Ids;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -81,8 +82,10 @@ public sealed class ExternalReleaseImportConfirmationTests : IClassFixture<Sqlit
         Assert.Equal(1, releaseSources);
     }
 
-    [Fact]
-    public async Task Reusing_existing_release_preserves_release_track_and_digital_file_link()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Reusing_existing_release_preserves_release_track_and_digital_file_link(bool ownsWantedCopy)
     {
         var releaseMbid = Guid.Parse("77777777-7777-7777-7777-777777777777");
         var recordingMbid = Guid.Parse("88888888-8888-8888-8888-888888888888");
@@ -101,7 +104,8 @@ public sealed class ExternalReleaseImportConfirmationTests : IClassFixture<Sqlit
         HttpClient client = await host.CreateAuthenticatedClientAsync();
         Guid sourceTrackId = await CreateSourceTrackAsync(client);
         (Guid releaseId, _, Guid releaseTrackId, Guid ownedItemId) =
-            await host.SeedExternalReleaseWithTrackAsync(releaseMbid, recordingMbid, trackMbid);
+            await host.SeedExternalReleaseWithTrackAsync(releaseMbid, recordingMbid, trackMbid,
+                    ownsWantedCopy ? OwnershipStatus.Wanted : OwnershipStatus.Owned);
         DigitalFileSeed linkedFile = await host.SeedDigitalTrackFileLinkAsync(
             releaseId,
             ownedItemId,
@@ -134,7 +138,8 @@ public sealed class ExternalReleaseImportConfirmationTests : IClassFixture<Sqlit
             sourceTrackId,
             releaseMbid,
             recordingMbid,
-            trackMbid);
+            trackMbid,
+            addsToCollection: ownsWantedCopy);
 
         using HttpResponseMessage confirm = await client.PostAsync(
             $"/api/imports/{sessionId}/drafts/{draftId}/confirm",
@@ -143,10 +148,13 @@ public sealed class ExternalReleaseImportConfirmationTests : IClassFixture<Sqlit
         Assert.True(
             confirm.StatusCode == HttpStatusCode.OK,
             $"{confirm.StatusCode}: {await confirm.Content.ReadAsStringAsync()}");
-        DigitalTrackFileLinkSnapshot preservedLink = Assert.Single(await host.DigitalTrackFileLinksAsync());
-        Assert.Equal(linkedFile.LinkId, preservedLink.Id);
+        DigitalTrackFileLinkSnapshot preservedLink = Assert.Single(
+            await host.DigitalTrackFileLinksAsync(), link => link.Id == linkedFile.LinkId);
         Assert.Equal(linkedFile.LocalAudioFileId, preservedLink.LocalAudioFileId);
         Assert.Equal(releaseTrackId, preservedLink.ReleaseTrackId);
+        JsonElement item = Assert.Single((await client.GetFromJsonAsync<JsonElement>("/api/owned-items"))
+            .GetProperty("items").EnumerateArray());
+        Assert.Equal("owned", item.GetProperty("status").GetString());
     }
 
     private static async Task<Guid> CreateSourceTrackAsync(HttpClient client)

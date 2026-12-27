@@ -30,18 +30,23 @@ async function wantedDraft(): Promise<ReleaseImportDraft> {
   }
 }
 
-function renderEditor(initial: ReleaseImportDraft, onConfirm = vi.fn()) {
+const noArtwork = {
+  selected: null,
+  candidates: [],
+  canEdit: true,
+  warnings: [],
+}
+
+function renderEditor(
+  initial: ReleaseImportDraft,
+  onConfirm = vi.fn(),
+  onSave: (draft: ReleaseImportDraft) => void = vi.fn(),
+  artwork: (method?: string) => object = () => noArtwork,
+) {
   vi.stubGlobal(
     'fetch',
-    vi.fn<Window['fetch']>(() =>
-      Promise.resolve(
-        h.jsonResponse({
-          selected: null,
-          candidates: [],
-          canEdit: true,
-          warnings: [],
-        }),
-      ),
+    vi.fn<Window['fetch']>((_, init) =>
+      Promise.resolve(h.jsonResponse(artwork(init?.method))),
     ),
   )
   function Editor() {
@@ -58,7 +63,7 @@ function renderEditor(initial: ReleaseImportDraft, onConfirm = vi.fn()) {
         releaseTypeOptions={h.defaultCatalogDictionaries.releaseType}
         validationMessage={draftValidationMessage(draft)}
         onChange={setDraft}
-        onSave={vi.fn()}
+        onSave={() => onSave(draft)}
         onConfirm={onConfirm}
         onSkip={vi.fn()}
       />
@@ -103,6 +108,42 @@ describe('Wanted release draft', () => {
     expect(
       h.screen.getByRole('button', { name: 'Add to collection' }),
     ).toBeEnabled()
+  })
+
+  it('saves with the revision that a new cover gave the draft', async () => {
+    const user = h.userEvent.setup()
+    const onSave = vi.fn<(draft: ReleaseImportDraft) => void>()
+    const cover = {
+      id: 'front',
+      fileName: 'front.png',
+      contentType: 'image/png',
+      sizeBytes: 1024,
+      url: '/api/front',
+      sourcePath: null,
+    }
+    renderEditor(
+      { ...(await wantedDraft()), externalReviewRevision: 1 },
+      vi.fn(),
+      onSave,
+      (method) => ({
+        selected: method === 'PUT' ? cover : null,
+        candidates: [cover],
+        canEdit: true,
+        warnings: [],
+        externalReviewRevision: method === 'PUT' ? 2 : 1,
+      }),
+    )
+
+    await user.type(h.screen.getByRole('textbox', { name: 'Title' }), ' edited')
+    await user.click(
+      await h.screen.findByRole('button', { name: 'Use front.png as cover' }),
+    )
+    await h.screen.findByText('Cover saved to this draft.')
+    await user.click(h.screen.getByRole('button', { name: 'Save' }))
+
+    const saved = onSave.mock.calls[0][0]
+    expect(saved.externalReviewRevision).toBe(2)
+    expect(saved.title).toMatch(/ edited$/)
   })
 
   it('links back to the label catalog that opened the draft', async () => {

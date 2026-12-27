@@ -257,4 +257,30 @@ describe('App label collection overview', () => {
       ).toBeInTheDocument(),
     )
   })
+
+  it('restores the Discogs catalog of the same label from history', async () => {
+    window.history.pushState(
+      {},
+      '',
+      '/labels?label=archive-editions&view=discogs',
+    )
+    h.seedCatalogForTests(labelCollectionFixture)
+    h.render(<h.App />)
+    const user = h.userEvent.setup()
+    const view = (name: string) =>
+      h.within(panel()).getByRole('button', { name })
+    expect(view('Discogs catalog')).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(
+      h.screen.getByRole('button', { name: /^Archive Editions/ }),
+    )
+    await user.click(view('Collection'))
+    h.act(() => {
+      window.history.back()
+    })
+
+    await h.waitFor(() =>
+      expect(view('Discogs catalog')).toHaveAttribute('aria-pressed', 'true'),
+    )
+  })
 })
