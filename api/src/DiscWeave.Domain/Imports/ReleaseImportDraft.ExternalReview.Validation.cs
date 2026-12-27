@@ -138,6 +138,7 @@ public sealed partial class ReleaseImportDraft
         return intent switch
         {
             ReleaseImportCollectionItemIntent.NewWanted wanted => wanted.Medium.HasValue,
+            ReleaseImportCollectionItemIntent.NewOwned owned => owned.Medium.HasValue,
             ReleaseImportCollectionItemIntent.ReuseExisting reuse when currentReuseMedium is not null =>
                 reuse.MatchesCurrentMedium(currentReuseMedium),
             _ => false
@@ -180,6 +181,9 @@ public sealed partial class ReleaseImportDraft
         {
             (ReleaseImportCollectionItemIntent.NewWanted left,
                 ReleaseImportCollectionItemIntent.NewWanted right) =>
+                HasSameMedium(left.Medium, right.Medium),
+            (ReleaseImportCollectionItemIntent.NewOwned left,
+                ReleaseImportCollectionItemIntent.NewOwned right) =>
                 HasSameMedium(left.Medium, right.Medium),
             (ReleaseImportCollectionItemIntent.ReuseExisting left,
                 ReleaseImportCollectionItemIntent.ReuseExisting right) =>

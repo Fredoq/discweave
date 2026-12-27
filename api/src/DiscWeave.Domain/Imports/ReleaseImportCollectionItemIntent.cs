@@ -32,6 +32,28 @@ public abstract class ReleaseImportCollectionItemIntent
         }
     }
 
+    /// <summary>The collector already has the release, so a new owned copy is recorded.</summary>
+    public sealed class NewOwned : ReleaseImportCollectionItemIntent
+    {
+        private NewOwned(IOptionalValue<ReleaseImportMediumIntent> medium)
+        {
+            Medium = medium;
+        }
+
+        public IOptionalValue<ReleaseImportMediumIntent> Medium { get; }
+
+        public static NewOwned WithoutMedium()
+        {
+            return new NewOwned(Optional.Missing<ReleaseImportMediumIntent>());
+        }
+
+        public static NewOwned WithMedium(ReleaseImportMediumIntent medium)
+        {
+            ArgumentNullException.ThrowIfNull(medium);
+            return new NewOwned(Optional.From(medium));
+        }
+    }
+
     public sealed class ReuseExisting : ReleaseImportCollectionItemIntent
     {
         private ReuseExisting(OwnedItemId ownedItemId, ReleaseImportMediumIntent expectedMedium)

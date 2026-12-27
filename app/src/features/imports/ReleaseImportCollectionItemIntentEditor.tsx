@@ -2,9 +2,13 @@ import type {
   ReleaseImportCollectionItemIntentDto,
   ReleaseImportMediumIntentDto,
 } from '../catalog/catalogApi'
+import './import-track-target.css'
 
 type Props = Readonly<{
-  wantedOnly?: boolean
+  /** A Discogs release is always a new copy: wanted, or already owned. */
+  newCopyOnly?: boolean
+  linkedTrackCount?: number
+  trackCount?: number
   intent: ReleaseImportCollectionItemIntentDto | null | undefined
   onChange: (intent: ReleaseImportCollectionItemIntentDto) => void
 }>
@@ -20,26 +24,63 @@ const mediumKinds = [
 export function ReleaseImportCollectionItemIntentEditor({
   intent,
   onChange,
-  wantedOnly = false,
+  newCopyOnly = false,
+  linkedTrackCount = 0,
+  trackCount = 0,
 }: Props) {
   const current = intent ?? { kind: 'newWanted' as const, medium: null }
   const medium =
-    current.kind === 'newWanted' ? current.medium : current.expectedMedium
+    current.kind === 'reuseExisting' ? current.expectedMedium : current.medium
 
   return (
     <section className="release-form-section imports-release-section">
       <div className="release-form-section-header">
         <div>
-          <h3>{wantedOnly ? 'Wanted' : 'Collection item'}</h3>
+          <h3>{newCopyOnly ? 'Add to' : 'Collection item'}</h3>
           <p>
-            {wantedOnly
-              ? 'The medium you want to collect.'
+            {newCopyOnly
+              ? 'Choose where the release goes and on which medium.'
               : 'Choose whether the release is wanted or reuses an owned copy.'}
           </p>
         </div>
       </div>
+      {newCopyOnly && current.kind !== 'reuseExisting' ? (
+        <fieldset className="import-track-target">
+          <legend className="visually-hidden">Add release to</legend>
+          <div className="import-track-target-options">
+            <label className="import-track-target-option">
+              <input
+                checked={current.kind === 'newWanted'}
+                name="import-collection-status"
+                type="radio"
+                onChange={() => onChange({ ...current, kind: 'newWanted' })}
+              />
+              <span className="import-track-target-copy">
+                <strong>Wanted</strong>
+                <small>You do not have this release yet</small>
+              </span>
+            </label>
+            <label className="import-track-target-option">
+              <input
+                checked={current.kind === 'newOwned'}
+                name="import-collection-status"
+                type="radio"
+                onChange={() => onChange({ ...current, kind: 'newOwned' })}
+              />
+              <span className="import-track-target-copy">
+                <strong>Collection</strong>
+                <small>
+                  You already have it. {linkedTrackCount} of {trackCount} tracks
+                  are linked to your collection; a digital copy uses their
+                  files.
+                </small>
+              </span>
+            </label>
+          </div>
+        </fieldset>
+      ) : null}
       <div className="imports-release-grid">
-        {wantedOnly ? null : (
+        {newCopyOnly ? null : (
           <label className="settings-control">
             <span>Collection action</span>
             <select
@@ -61,7 +102,7 @@ export function ReleaseImportCollectionItemIntentEditor({
             </select>
           </label>
         )}
-        {!wantedOnly && current.kind === 'reuseExisting' ? (
+        {!newCopyOnly && current.kind === 'reuseExisting' ? (
           <label className="settings-control">
             <span>Owned item ID</span>
             <input
@@ -79,7 +120,7 @@ export function ReleaseImportCollectionItemIntentEditor({
             value={medium?.kind ?? ''}
             onChange={(event) => {
               const nextMedium = createMedium(event.currentTarget.value)
-              if (current.kind === 'newWanted') {
+              if (current.kind !== 'reuseExisting') {
                 onChange({ ...current, medium: nextMedium })
               } else if (nextMedium) {
                 onChange({ ...current, expectedMedium: nextMedium })
@@ -180,7 +221,7 @@ function updateMedium(
   onChange: Props['onChange'],
   medium: ReleaseImportMediumIntentDto,
 ) {
-  if (intent.kind === 'newWanted') {
+  if (intent.kind !== 'reuseExisting') {
     onChange({ ...intent, medium })
   } else {
     onChange({ ...intent, expectedMedium: medium })

@@ -10,7 +10,7 @@ export function ImportDraftHeader({
     <div className="detail-header">
       <h2>{draft.title}</h2>
       {draft.isRecommendedRelease ? (
-        <WantedDraftSummary draft={draft} />
+        <DiscogsDraftSummary draft={draft} />
       ) : (
         <p>
           {draft.sourceKind === 'externalMetadata'
@@ -22,7 +22,7 @@ export function ImportDraftHeader({
   )
 }
 
-function WantedDraftSummary({
+function DiscogsDraftSummary({
   draft,
 }: Readonly<{ draft: ReleaseImportDraft }>) {
   const source = draft.externalSources?.find(
@@ -38,8 +38,10 @@ function WantedDraftSummary({
     <>
       <p>
         {draft.status === 'confirmed'
-          ? 'Added to Wanted.'
-          : 'Wanted release prefilled from Discogs. Your edits are kept.'}
+          ? draft.collectionItemIntent?.kind === 'newOwned'
+            ? 'Added to collection.'
+            : 'Added to Wanted.'
+          : 'Prefilled from Discogs. Your edits are kept.'}
       </p>
       {discogsUrl || labelId ? (
         <p className="imports-wanted-links">

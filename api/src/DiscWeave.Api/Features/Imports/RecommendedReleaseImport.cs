@@ -69,9 +69,10 @@ internal static class RecommendedReleaseImport
         }
 
         if (draft.CollectionItemIntent is not PresentOptionalValue<ReleaseImportCollectionItemIntent> intent ||
-            intent.Value is not ReleaseImportCollectionItemIntent.NewWanted wanted || !wanted.Medium.HasValue)
+            intent.Value is not (ReleaseImportCollectionItemIntent.NewWanted { Medium.HasValue: true } or
+                ReleaseImportCollectionItemIntent.NewOwned { Medium.HasValue: true }))
         {
-            throw new DomainException("release_import.collection_item_medium_required", "Select a Wanted medium before confirmation");
+            throw new DomainException("release_import.collection_item_medium_required", "Select a medium before confirmation");
         }
 
         foreach (ReleaseImportProviderReference source in draft.ExternalSources)

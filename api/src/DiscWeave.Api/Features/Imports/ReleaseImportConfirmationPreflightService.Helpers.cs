@@ -138,14 +138,12 @@ public static partial class ReleaseImportConfirmationPreflightService
     }
 
     private static List<ReleaseImportConfirmationActionResponse> Actions(
-        ReleaseImportConfirmationSummaryResponse summary,
-        bool addsWantedItem)
+        ReleaseImportConfirmationSummaryResponse summary)
     {
         List<ReleaseImportConfirmationActionResponse> actions = [];
         Add(actions, "release", ActionCreate, summary.NewReleases, "Create release");
         Add(actions, "release", ActionReuse, summary.ReusedReleases, "Reuse release");
         Add(actions, "release", ActionUpdate, summary.UpdatedReleases, "Update release tracklist");
-        Add(actions, "wantedItem", ActionCreate, addsWantedItem ? 1 : 0, "Add release to Wanted");
         Add(actions, TrackEntity, ActionCreate, summary.NewTracks, "Create tracks");
         Add(actions, TrackEntity, ActionReuse, summary.ReusedTracks, "Reuse matched tracks");
         Add(actions, TrackEntity, ActionReleaseOnly, summary.ReleaseOnlyTracks, "Create release-only tracklist rows");

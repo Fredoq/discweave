@@ -60,10 +60,11 @@ export function DiscoverReleaseDetail({
         disabled={pending || !sourceUrl}
         onClick={() => onAction('wanted')}
       >
-        Add to Wanted
+        Add release
       </button>
       <p className="discover-muted">
-        Opens the release in Imports, where you can edit it before confirming.
+        Opens the release in Imports, where you can edit it and add it to Wanted
+        or to your collection.
       </p>
       <div className="discover-actions discover-feedback">
         <button

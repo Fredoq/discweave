@@ -116,7 +116,10 @@ export type ReleaseImportMediumIntentDto =
   | { kind: 'other'; name: string }
 
 export type ReleaseImportCollectionItemIntentDto =
-  | { kind: 'newWanted'; medium: ReleaseImportMediumIntentDto | null }
+  | {
+      kind: 'newWanted' | 'newOwned'
+      medium: ReleaseImportMediumIntentDto | null
+    }
   | {
       kind: 'reuseExisting'
       ownedItemId: string
@@ -302,6 +305,7 @@ export type ReleaseImportConfirmationAction = {
     | 'track'
     | 'digitalOwnedItem'
     | 'wantedItem'
+    | 'ownedItem'
     | 'localAudioFile'
     | 'digitalTrackFileLink'
   action: 'create' | 'reuse' | 'update' | 'relink' | 'skip' | 'releaseOnly'

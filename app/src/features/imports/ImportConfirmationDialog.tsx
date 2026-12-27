@@ -5,6 +5,7 @@ import type {
   ReleaseImportDraft,
 } from '../catalog/catalogApi'
 import { ImportRelationSuggestionsSummary } from './ImportRelationSuggestionsSummary'
+import { addReleaseLabel } from './importHelpers'
 import { loadStagedLocalEdits } from './importLocalEdits'
 
 type ImportConfirmationDialogProps = Readonly<{
@@ -36,9 +37,7 @@ export function ImportConfirmationDialog({
   const headingId = 'import-confirmation-dialog-title'
   const summary = preflight.summary
   const hasFiles = draft.sourceKind !== 'externalMetadata'
-  const confirmLabel = draft.isRecommendedRelease
-    ? 'Add to Wanted'
-    : 'Confirm import'
+  const confirmLabel = addReleaseLabel(draft) ?? 'Confirm import'
   const stagedFileCount = loadStagedLocalEdits(draft.id).length
 
   return (

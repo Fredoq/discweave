@@ -49,6 +49,9 @@ public sealed partial class ReleaseImportDraft
             "newWanted" => _intentMediumKind is null
                 ? ReleaseImportCollectionItemIntent.NewWanted.WithoutMedium()
                 : ReleaseImportCollectionItemIntent.NewWanted.WithMedium(RehydrateMedium()),
+            "newOwned" => _intentMediumKind is null
+                ? ReleaseImportCollectionItemIntent.NewOwned.WithoutMedium()
+                : ReleaseImportCollectionItemIntent.NewOwned.WithMedium(RehydrateMedium()),
             "reuseExisting" => ReleaseImportCollectionItemIntent.ReuseExisting.Create(
                 _reuseOwnedItemId ?? throw CorruptExternalReviewState(),
                 RehydrateMedium()),
@@ -92,6 +95,11 @@ public sealed partial class ReleaseImportDraft
                 _collectionItemIntentKind = "newWanted";
                 _reuseOwnedItemId = null;
                 _ = wanted.Medium.Match(PersistMedium, () => true);
+                break;
+            case ReleaseImportCollectionItemIntent.NewOwned owned:
+                _collectionItemIntentKind = "newOwned";
+                _reuseOwnedItemId = null;
+                _ = owned.Medium.Match(PersistMedium, () => true);
                 break;
             case ReleaseImportCollectionItemIntent.ReuseExisting reuse:
                 _collectionItemIntentKind = "reuseExisting";

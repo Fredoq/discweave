@@ -19,6 +19,8 @@ export function ExternalCollectionSection({
   if (draft.sourceKind !== 'externalMetadata' || draft.selectedOriginalBinding)
     return null
 
+  const included = draft.tracks.filter((track) => !track.isSkipped)
+
   return (
     <>
       {draft.isRecommendedRelease ? null : (
@@ -35,7 +37,11 @@ export function ExternalCollectionSection({
       )}
       <ReleaseImportCollectionItemIntentEditor
         intent={draft.collectionItemIntent}
-        wantedOnly={draft.isRecommendedRelease}
+        newCopyOnly={draft.isRecommendedRelease}
+        linkedTrackCount={
+          included.filter((track) => track.selectedTrackId).length
+        }
+        trackCount={included.length}
         onChange={(collectionItemIntent) =>
           onChange({ ...draft, collectionItemIntent })
         }

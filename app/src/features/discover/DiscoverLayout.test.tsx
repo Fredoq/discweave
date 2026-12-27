@@ -85,7 +85,7 @@ describe('Discover archive layout', () => {
     expect(within(detail).getByText('Numbers.')).toBeVisible()
     expect(within(detail).getByText('CD')).toBeVisible()
     await user.click(
-      within(detail).getByRole('button', { name: 'Add to Wanted' }),
+      within(detail).getByRole('button', { name: 'Add release' }),
     )
     expect(onAction).toHaveBeenCalledWith(release, 'wanted')
     expect(release).toEqual(original)
@@ -110,7 +110,7 @@ describe('Discover archive layout', () => {
       name: 'Recommended release details',
     })
     const metadata = within(detail).getByText('Genres')
-    for (const name of ['Add to Wanted', 'Not interested', 'Already know']) {
+    for (const name of ['Add release', 'Not interested', 'Already know']) {
       const button = within(detail).getByRole('button', { name })
       expect(
         button.compareDocumentPosition(metadata) &

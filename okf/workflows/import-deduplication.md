@@ -243,15 +243,19 @@ medium-specific. An accepted Required original relation is validated and
 applied in the same transaction as Release, Track, provenance, and Wanted
 effects; a rejected relation leaves the independent import valid.
 
-Add to Wanted, from a label's Discogs catalog or from Discover, creates such a
+Add release, from a label's Discogs catalog or from Discover, creates such a
 draft and opens it in the normal import editor. Discogs only prefills it: title,
 date, artists, labels, genres, cover, and tracks stay editable, and the
 collector's edits win over the provider, so confirmation does not contact
 Discogs again. The verified release identity itself cannot be changed. Rows
 become new catalog Tracks by default and get the same Track matches and relation
 suggestions as a folder import; a row can instead be linked, kept release-only,
-or skipped. A new Track simply has no file. Wanted is a status of the release's
-Owned Item, not of its Tracks. The medium is preselected when every recognized
+or skipped. A new Track simply has no file. The collector chooses whether the
+release goes to Wanted, the default, or to the collection as an Owned copy, for
+example when all of its Tracks are already there. An Owned digital copy uses the
+files that linked Tracks have on other releases, the largest one when a Track
+has several; it creates no audio files. Wanted and Owned are statuses of the
+release's Owned Item, not of its Tracks. The medium is preselected when every recognized
 Discogs format maps to one medium. An artist name is linked to the only
 collection artist with exactly that name unless that artist is recorded as a
 different Discogs artist. Confirmation always creates a separate edition and is

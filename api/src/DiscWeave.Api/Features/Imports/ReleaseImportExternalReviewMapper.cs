@@ -73,6 +73,10 @@ internal static class ReleaseImportExternalReviewMapper
                 intent.Medium is null
                     ? ReleaseImportCollectionItemIntent.NewWanted.WithoutMedium()
                     : ReleaseImportCollectionItemIntent.NewWanted.WithMedium(ToMedium(intent.Medium)),
+            "newOwned" when intent.OwnedItemId is null && intent.ExpectedMedium is null =>
+                intent.Medium is null
+                    ? ReleaseImportCollectionItemIntent.NewOwned.WithoutMedium()
+                    : ReleaseImportCollectionItemIntent.NewOwned.WithMedium(ToMedium(intent.Medium)),
             "reuseExisting" when intent.Medium is null && intent.OwnedItemId.HasValue && intent.ExpectedMedium is not null =>
                 ReleaseImportCollectionItemIntent.ReuseExisting.Create(
                     new OwnedItemId(intent.OwnedItemId.Value),
@@ -178,6 +182,13 @@ internal static class ReleaseImportExternalReviewMapper
             ReleaseImportCollectionItemIntent.NewWanted wanted => new ReleaseImportCollectionItemIntentDto(
                 "newWanted",
                 wanted.Medium is PresentOptionalValue<ReleaseImportMediumIntent> medium
+                    ? ToMediumDto(medium.Value)
+                    : null,
+                null,
+                null),
+            ReleaseImportCollectionItemIntent.NewOwned owned => new ReleaseImportCollectionItemIntentDto(
+                "newOwned",
+                owned.Medium is PresentOptionalValue<ReleaseImportMediumIntent> medium
                     ? ToMediumDto(medium.Value)
                     : null,
                 null,

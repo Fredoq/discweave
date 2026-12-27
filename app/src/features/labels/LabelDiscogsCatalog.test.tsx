@@ -218,7 +218,7 @@ describe('Discogs label catalog', () => {
       deferred<Awaited<ReturnType<typeof createRecommendedReleaseDraft>>>()
     vi.mocked(createRecommendedReleaseDraft).mockReturnValue(request.promise)
     const button = screen.getByRole('button', {
-      name: 'Add The Killer to Wanted',
+      name: 'Add release The Killer',
     })
     await user.dblClick(button)
     expect(createRecommendedReleaseDraft).toHaveBeenCalledTimes(1)
@@ -257,7 +257,7 @@ describe('Discogs label catalog', () => {
       deferred<Awaited<ReturnType<typeof createRecommendedReleaseDraft>>>()
     vi.mocked(createRecommendedReleaseDraft).mockReturnValue(request.promise)
     await user.click(
-      screen.getByRole('button', { name: 'Add The Killer to Wanted' }),
+      screen.getByRole('button', { name: 'Add release The Killer' }),
     )
     unmount()
     await act(() =>
@@ -278,7 +278,7 @@ describe('Discogs label catalog', () => {
     ).toHaveAttribute('href', '/releases?release=local-1')
     expect(
       screen.queryByRole('button', {
-        name: 'Add No number edition to Wanted',
+        name: 'Add release No number edition',
       }),
     ).not.toBeInTheDocument()
   })

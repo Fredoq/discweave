@@ -104,7 +104,12 @@ public static partial class ReleaseImportConfirmationPreflightService
             CanConfirm: blockingErrors.Count == 0,
             target.ReviewOutcome,
             summary,
-            Actions(summary, addsWantedItem: isRecommendedRelease && blockingErrors.Count == 0),
+            [
+                .. Actions(summary),
+                .. isRecommendedRelease && blockingErrors.Count == 0
+                    ? await CollectionItemActionsAsync(context, draft, includedTracks, cancellationToken)
+                    : []
+            ],
             [.. trackPlanBuild.Plans.OrderBy(track => track.Position ?? 9999).ThenBy(track => track.Title)],
             Issues(draft, allTracks),
             blockingErrors);
@@ -164,12 +169,12 @@ public static partial class ReleaseImportConfirmationPreflightService
             return;
         }
 
-        if (intent.Value is ReleaseImportCollectionItemIntent.NewWanted wanted &&
-            wanted.Medium is not PresentOptionalValue<ReleaseImportMediumIntent>)
+        if (intent.Value is ReleaseImportCollectionItemIntent.NewWanted { Medium.HasValue: false } or
+            ReleaseImportCollectionItemIntent.NewOwned { Medium.HasValue: false })
         {
             blockingErrors.Add(new ImportIssueResponse(
                 "release_import.collection_item_medium_required",
-                "A Wanted medium must be selected before confirmation",
+                "A medium must be selected before confirmation",
                 IssueSeverityError));
         }
     }

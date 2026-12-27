@@ -92,6 +92,19 @@ describe('Wanted release draft', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1)
   })
 
+  it('can go straight to the collection and keeps the chosen medium', async () => {
+    const user = h.userEvent.setup()
+    renderEditor(await wantedDraft())
+
+    await user.selectOptions(h.screen.getByLabelText('Medium'), 'digital')
+    await user.click(h.screen.getByRole('radio', { name: /Collection/ }))
+
+    expect(h.screen.getByLabelText('Medium')).toHaveValue('digital')
+    expect(
+      h.screen.getByRole('button', { name: 'Add to collection' }),
+    ).toBeEnabled()
+  })
+
   it('links back to the label catalog that opened the draft', async () => {
     window.history.replaceState(
       {},

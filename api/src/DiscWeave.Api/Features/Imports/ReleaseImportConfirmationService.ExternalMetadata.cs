@@ -141,67 +141,6 @@ public sealed partial class ReleaseImportConfirmationService
         _ = selectedTrack;
     }
 
-    private static async Task MaterializeExternalCollectionItemAsync(
-        DiscWeaveDbContext context,
-        CollectionId collectionId,
-        Release release,
-        ReleaseImportDraft draft,
-        CancellationToken cancellationToken)
-    {
-        if (draft.CollectionItemIntent is not PresentOptionalValue<ReleaseImportCollectionItemIntent> intent)
-        {
-            throw new DomainException(
-                "release_import.collection_item_required",
-                "External imports require a collection-item intent");
-        }
-
-        switch (intent.Value)
-        {
-            case ReleaseImportCollectionItemIntent.NewWanted wanted:
-                ReleaseImportMediumIntent mediumIntent = wanted.Medium is PresentOptionalValue<ReleaseImportMediumIntent> medium
-                    ? medium.Value
-                    : throw new DomainException(
-                        "release_import.collection_item_medium_required",
-                        "A Wanted medium must be selected before confirmation");
-                IMedium catalogMedium = ToCatalogMedium(mediumIntent);
-                OwnedItem[] existingItems = await context.OwnedItems
-                    .Where(item => item.CollectionId == collectionId &&
-                        EF.Property<ReleaseId>(item, "_releaseId") == release.Id)
-                    .ToArrayAsync(cancellationToken);
-                if (existingItems.Any(item => item.Holding.Medium.Code == catalogMedium.Code &&
-                    item.Holding.Medium.Description == catalogMedium.Description))
-                {
-                    return;
-                }
-
-                _ = context.OwnedItems.Add(OwnedItem.Create(
-                    collectionId,
-                    OwnedItemId.New(),
-                    release.Id,
-                    OwnershipStatus.Wanted,
-                    catalogMedium));
-                return;
-            case ReleaseImportCollectionItemIntent.ReuseExisting reuse:
-                OwnedItem item = await context.OwnedItems.SingleOrDefaultAsync(
-                    candidate => candidate.CollectionId == collectionId && candidate.Id == reuse.OwnedItemId,
-                    cancellationToken) ?? throw new DomainException(
-                        "release_import.reuse_owned_item_not_found",
-                        "The selected collection item was not found");
-                if (item.ReleaseId != release.Id || !reuse.MatchesCurrentMedium(item.Holding.Medium))
-                {
-                    throw new DomainException(
-                        "release_import.reuse_owned_item_invalid",
-                        "The selected collection item does not match the confirmed release and medium");
-                }
-
-                return;
-            default:
-                throw new DomainException(
-                    "release_import.collection_item_required",
-                    "External imports require a supported collection-item intent");
-        }
-    }
-
     private static Release? ResolveSelectedRelease(
         ReleaseImportDraft draft,
         IReadOnlyList<Release> matches)

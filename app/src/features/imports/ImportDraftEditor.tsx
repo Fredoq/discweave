@@ -23,6 +23,7 @@ import {
   localDraftLookupTracks,
   draftActionsDisabled,
   showOriginalReleaseReview,
+  addReleaseLabel,
   supportsCoverSelection,
   coverSearchSeed,
   dateInputValue,
@@ -557,8 +558,7 @@ export function DraftEditor({
             type="button"
             onClick={onConfirm}
           >
-            <Check size={16} />{' '}
-            {draft.isRecommendedRelease ? 'Add to Wanted' : 'Confirm'}
+            <Check size={16} /> {addReleaseLabel(draft) ?? 'Confirm'}
           </button>
         </div>
       </div>

@@ -206,9 +206,11 @@ export function useLabelDiscogs(
         draft: draft.id,
         fromLabel: labelId,
       })
-      setNotice('Check the release in Imports, then add it to Wanted.')
+      setNotice(
+        'Check the release in Imports, then add it to Wanted or to your collection.',
+      )
       onNavigate(`/imports?${params.toString()}`)
-    }, 'The release could not be opened. Retry, or check Imports for a draft already created. Nothing has been added to Wanted.')
+    }, 'The release could not be opened. Retry, or check Imports for a draft already created. Nothing has been added yet.')
 
   function cancel() {
     active.current?.abort()
