@@ -51,31 +51,6 @@ public sealed partial class RecommendedReleaseImportTests
         Assert.Contains("read_only", await response.Content.ReadAsStringAsync());
     }
 
-    [Fact]
-    public async Task Recommended_release_preflight_fails_when_provider_deletes_the_release()
-    {
-        FakeExternalMetadataProvider provider = Provider();
-        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
-            services => FakeExternalMetadataProvider.Register(services, provider));
-        HttpClient client = await host.CreateAuthenticatedClientAsync();
-        JsonObject session = await CreateDraftAsync(client);
-        JsonObject draft = session["drafts"]![0]!.AsObject();
-        draft["collectionItemIntent"] = new JsonObject
-        {
-            ["kind"] = "newWanted",
-            ["medium"] = new JsonObject { ["kind"] = "digital" }
-        };
-        provider.ReleaseDetailResult = new ExternalMetadataResult<ExternalMetadataReleaseDetail>(
-            new ExternalMetadataError(ExternalMetadataErrorKind.NotFound, "external_metadata.not_found", "Release was deleted"));
-        using HttpResponseMessage response = await client.PostAsJsonAsync(
-            $"/api/imports/{session["id"]}/drafts/{draft["id"]}/confirmation-preflight", draft);
-        string payload = await response.Content.ReadAsStringAsync();
-        Assert.True(response.IsSuccessStatusCode, payload);
-        JsonObject preflight = JsonNode.Parse(payload)!.AsObject();
-        Assert.False(preflight["canConfirm"]!.GetValue<bool>());
-        Assert.Contains("external_metadata.not_found", payload);
-    }
-
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

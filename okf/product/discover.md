@@ -101,9 +101,9 @@ catalog-verified before display.
 
 ## Review and Listening
 
-A recommendation is read-only. Adding it to Wanted opens a persisted import
-review, requires an explicit medium and confirmation, and revalidates provider
-provenance. It creates no fake local audio or original-track relationship.
+A recommendation is read-only. Adding it to Wanted opens a persisted, editable
+import draft and requires a medium and confirmation. It creates no fake local
+audio. See [Import Deduplication](../workflows/import-deduplication.md).
 
 Discogs links identify verified provider releases. Apple Music is a clearly
 labelled search fallback, not an asserted canonical match or a promise that the

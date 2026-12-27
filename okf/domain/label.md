@@ -61,8 +61,9 @@ editions, and release histories often define what a collector owns.
   statuses derived from recorded collection items, not from metadata alone.
 - Different editions are not automatically merged. Catalog browsing does not
   write releases, change files, or synchronize a Discogs account's wantlist.
-  Review for Wanted reuses the explicit import-review workflow, including medium
-  selection and final confirmation.
+  Add to Wanted opens the release as an editable import draft and requires a
+  medium and final confirmation. The draft links back to the label catalog. See
+  [Import Deduplication](../workflows/import-deduplication.md).
 - Label choice and prefix preferences are local, collection-scoped settings
   stored separately from the SQLite archive. They do not require a database
   upgrade and are not part of the portable catalog export. No credentials are

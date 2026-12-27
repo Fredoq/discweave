@@ -351,6 +351,12 @@ export function showOriginalReleaseReview(
   )
 }
 
+export function supportsCoverSelection(draft: ReleaseImportDraft) {
+  return (
+    draft.sourceKind === 'localFiles' || Boolean(draft.isRecommendedRelease)
+  )
+}
+
 export function localDraftLookupTracks(draft: ReleaseImportDraft) {
   if (draft.sourceKind !== 'localFiles') return undefined
   return draft.tracks

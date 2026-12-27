@@ -154,7 +154,7 @@ describe('Discover workspace', () => {
     const { user, onNavigate } = await renderReady()
     await user.click(screen.getByRole('button', { name: 'Generate 10' }))
     await user.click(
-      await screen.findByRole('button', { name: 'Review for Wanted' }),
+      await screen.findByRole('button', { name: 'Add to Wanted' }),
     )
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][0]).toBe(
@@ -184,10 +184,10 @@ describe('Discover workspace', () => {
     const { user } = await renderReady()
     await user.click(screen.getByRole('button', { name: 'Generate 10' }))
     await user.click(
-      await screen.findByRole('button', { name: 'Review for Wanted' }),
+      await screen.findByRole('button', { name: 'Add to Wanted' }),
     )
     expect(await screen.findByRole('alert')).toHaveTextContent('check Imports')
-    await user.click(screen.getByRole('button', { name: 'Review for Wanted' }))
+    await user.click(screen.getByRole('button', { name: 'Add to Wanted' }))
     expect(fetchMock.mock.calls[0][1]?.body).toBe(
       fetchMock.mock.calls[1][1]?.body,
     )

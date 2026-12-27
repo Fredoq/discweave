@@ -301,6 +301,7 @@ export type ReleaseImportConfirmationAction = {
     | 'release'
     | 'track'
     | 'digitalOwnedItem'
+    | 'wantedItem'
     | 'localAudioFile'
     | 'digitalTrackFileLink'
   action: 'create' | 'reuse' | 'update' | 'relink' | 'skip' | 'releaseOnly'

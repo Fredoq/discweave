@@ -4,6 +4,7 @@ using DiscWeave.Application.Errors;
 using DiscWeave.Domain.Imports;
 using DiscWeave.Domain.SharedKernel.Errors;
 using DiscWeave.Domain.SharedKernel.Ids;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace DiscWeave.Api.Features.Imports;
 
@@ -39,24 +40,28 @@ public sealed partial class ExternalReleaseDraftService
         }
 
         ExternalMetadataReleaseDetail release = result.Value;
+        RecommendedReleaseDraftFields fields = await RecommendedReleaseDraftFields.LoadAsync(
+            _context, collectionId, release, cancellationToken);
         var draft = ReleaseImportDraft.CreateExternalMetadata(collectionId, session.Id,
-            ReleaseImportDraftId.New(), ToDraftFields(release), ReleaseImportLocalProvenanceSelection.Empty());
+            ReleaseImportDraftId.New(), fields.ToDraftFields(release), ReleaseImportLocalProvenanceSelection.Empty());
         draft.UnionAuthoritativeExternalSources(RecommendedReleaseImport.Sources(release));
-        draft.SetExternalCollectionItemIntent(ReleaseImportCollectionItemIntent.NewWanted.WithoutMedium());
+        draft.SetExternalCollectionItemIntent(InferUnambiguousWantedIntent(release.Formats));
         _ = _context.ReleaseImportSessions.Add(session);
         _ = _context.ReleaseImportDrafts.Add(draft);
         for (int index = 0; index < release.Tracklist.Count; index++)
         {
             var track = ReleaseImportDraftTrack.CreateExternalMetadata(collectionId, draft.Id,
-                ReleaseImportDraftTrackId.New(), ToTrackFields(release.Tracklist[index], index + 1,
-                    release.Year, ReleaseImportTrackMode.ReleaseOnly, null, false));
+                ReleaseImportDraftTrackId.New(), fields.ToTrackFields(release.Tracklist[index], index));
             _ = _context.ReleaseImportDraftTracks.Add(track);
         }
 
         session.UpdateCounts(1, release.Tracklist.Count, 0, 0, now);
         try
         {
+            await using IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
             _ = await _context.SaveChangesAsync(cancellationToken);
+            await ReleaseImportRelationSuggestionService.GenerateAsync(_context, collectionId, session.Id, cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return session;
         }
         catch (ResourceConflictException exception) when (exception.Conflict == ResourceConflictException.IntegrityConstraint)

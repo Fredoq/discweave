@@ -35,12 +35,13 @@ public static partial class ReleaseImportConfirmationPreflightService
         ReleaseImportDraftTrack[] includedTracks = [.. allTracks.Where(track => !track.IsSkipped)];
         ReleaseImportDraftTrack[] skippedTracks = [.. allTracks.Where(track => track.IsSkipped)];
         List<ImportIssueResponse> blockingErrors = BlockingErrors(draft, includedTracks);
-        if (RecommendedReleaseImport.IsRecommendedRelease(draftContext.Session, draft))
+        bool isRecommendedRelease = RecommendedReleaseImport.IsRecommendedRelease(draftContext.Session, draft);
+        if (isRecommendedRelease)
         {
             try
             {
                 await RecommendedReleaseImport.ValidateAsync(draftContext.Session, draft, allTracks,
-                    bindingValidator, context, cancellationToken);
+                    context, cancellationToken);
             }
             catch (DomainException exception)
             {
@@ -61,7 +62,10 @@ public static partial class ReleaseImportConfirmationPreflightService
             assignmentService,
             blockingErrors,
             cancellationToken);
-        PreflightTarget target = await LoadPreflightTargetAsync(
+        // A recommended release is always added as its own edition, even when every track is linked.
+        PreflightTarget target = isRecommendedRelease
+            ? new PreflightTarget(OutcomeNewRelease, null, null, PlansLocalFileWork: false)
+            : await LoadPreflightTargetAsync(
             context,
             collectionId,
             draft,
@@ -100,7 +104,7 @@ public static partial class ReleaseImportConfirmationPreflightService
             CanConfirm: blockingErrors.Count == 0,
             target.ReviewOutcome,
             summary,
-            Actions(summary),
+            Actions(summary, addsWantedItem: isRecommendedRelease && blockingErrors.Count == 0),
             [.. trackPlanBuild.Plans.OrderBy(track => track.Position ?? 9999).ThenBy(track => track.Title)],
             Issues(draft, allTracks),
             blockingErrors);

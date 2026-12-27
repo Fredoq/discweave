@@ -30,18 +30,16 @@ export function ReleaseImportCollectionItemIntentEditor({
     <section className="release-form-section imports-release-section">
       <div className="release-form-section-header">
         <div>
-          <h3>Collection item</h3>
+          <h3>{wantedOnly ? 'Wanted' : 'Collection item'}</h3>
           <p>
             {wantedOnly
-              ? 'Choose the medium you want to collect. Nothing is owned or downloaded.'
+              ? 'The medium you want to collect.'
               : 'Choose whether the release is wanted or reuses an owned copy.'}
           </p>
         </div>
       </div>
       <div className="imports-release-grid">
-        {wantedOnly ? (
-          <p>Add release to Wanted</p>
-        ) : (
+        {wantedOnly ? null : (
           <label className="settings-control">
             <span>Collection action</span>
             <select

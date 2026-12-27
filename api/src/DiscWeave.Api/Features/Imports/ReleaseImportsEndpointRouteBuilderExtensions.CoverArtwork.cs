@@ -181,7 +181,7 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
 
     private static bool CanEditCover(ReleaseImportDraft draft)
     {
-        return draft.SourceKind == ReleaseImportSourceKind.LocalFiles &&
+        return draft.SupportsCoverSelection &&
             draft.Status is ReleaseImportDraftStatus.NeedsReview or ReleaseImportDraftStatus.Ready;
     }
 

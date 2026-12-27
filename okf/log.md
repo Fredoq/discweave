@@ -2,6 +2,10 @@
 
 ## 2026-12-27
 
+- Add to Wanted, from Labels and Discover, opens an editable import draft instead
+  of a separate review screen. The collector's edits win over Discogs, and tracks
+  are matched against the collection as in a folder import. See
+  [Import Deduplication](workflows/import-deduplication.md).
 - Tracks marked as having no title are never duplicate candidates. See
   [Review Workbench](workflows/review-workbench.md).
 

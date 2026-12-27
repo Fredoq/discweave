@@ -91,9 +91,9 @@ export function LabelDiscogsReleaseList({
                     className="button button-secondary"
                     disabled={busy}
                     onClick={() => onWanted(item.externalId)}
-                    aria-label={`Review ${item.title} for Wanted`}
+                    aria-label={`Add ${item.title} to Wanted`}
                   >
-                    Review for Wanted
+                    Add to Wanted
                   </button>
                 ) : null}
               </td>

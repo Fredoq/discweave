@@ -1,9 +1,28 @@
 using DiscWeave.Domain.Imports;
+using DiscWeave.Domain.SharedKernel.Optional;
 
 namespace DiscWeave.Api.Features.Imports;
 
 public sealed partial class ExternalReleaseDraftService
 {
+    /// <summary>Leaves the medium open when the release combines different media, such as CD and vinyl.</summary>
+    private static ReleaseImportCollectionItemIntent.NewWanted InferUnambiguousWantedIntent(
+        IReadOnlyList<string> formats)
+    {
+        ReleaseImportCollectionItemIntent.NewWanted[] intents =
+        [
+            .. formats.Select(format => InferWantedIntent([format])).Where(intent => intent.Medium.HasValue)
+        ];
+        int mediumTypes = intents
+            .Select(intent => intent.Medium)
+            .OfType<PresentOptionalValue<ReleaseImportMediumIntent>>()
+            .Select(medium => medium.Value.GetType())
+            .Distinct()
+            .Count();
+
+        return mediumTypes == 1 ? intents[0] : ReleaseImportCollectionItemIntent.NewWanted.WithoutMedium();
+    }
+
     private static ReleaseImportCollectionItemIntent.NewWanted InferWantedIntent(
         IReadOnlyList<string> formats)
     {

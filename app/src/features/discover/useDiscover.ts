@@ -138,9 +138,7 @@ export function useDiscover(
       session: session.id,
       draft: draft.id,
     })
-    setNotice(
-      'Review the release and choose a medium in Imports before adding it to Wanted.',
-    )
+    setNotice('Check the release in Imports, then add it to Wanted.')
     onNavigateToUrl(`/imports?${params.toString()}`)
   }
 

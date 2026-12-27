@@ -1,0 +1,9 @@
+.imports-wanted-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+
+.imports-wanted-links .detail-link {
+  font-size: 13px;
+}

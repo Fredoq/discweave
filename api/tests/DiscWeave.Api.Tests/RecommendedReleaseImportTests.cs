@@ -15,9 +15,9 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
     }
 
     [Fact]
-    public async Task Recommended_release_requires_medium_and_confirms_only_wanted_without_original_relations()
+    public async Task Recommended_release_requires_medium_and_confirms_wanted_with_new_catalog_tracks()
     {
-        FakeExternalMetadataProvider provider = Provider();
+        FakeExternalMetadataProvider provider = Provider(formats: ["Box Set"]);
         await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
             services => FakeExternalMetadataProvider.Register(services, provider));
         HttpClient client = await host.CreateAuthenticatedClientAsync();
@@ -25,7 +25,7 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
         JsonObject draft = session["drafts"]![0]!.AsObject();
         Assert.Null(draft["selectedOriginalBinding"]);
         Assert.Empty(session["relationSuggestions"]!.AsArray());
-        Assert.Equal("releaseOnly", draft["tracks"]![0]!["trackMode"]!.GetValue<string>());
+        Assert.Equal("create", draft["tracks"]![0]!["trackMode"]!.GetValue<string>());
         Assert.Equal(ExternalMetadataRequestFreshness.Authoritative, provider.LastReleaseFreshness);
         string route = $"/api/imports/{session["id"]}/drafts/{draft["id"]}";
         using HttpResponseMessage missingMedium = await client.PostAsync($"{route}/confirm", null);
@@ -44,7 +44,7 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
         Assert.True(replay.IsSuccessStatusCode);
         (int releases, int tracks, int wanted, int relations, bool _, int _, int _) = await host.GetExternalCatalogStateAsync();
         Assert.Equal(1, releases);
-        Assert.Equal(0, tracks);
+        Assert.Equal(1, tracks);
         Assert.Equal(1, wanted);
         Assert.Equal(0, relations);
     }
@@ -80,34 +80,6 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
         Assert.Contains("import.recommended_release_invalid", await response.Content.ReadAsStringAsync());
     }
 
-    [Fact]
-    public async Task Recommended_release_revalidates_metadata_before_confirmation_and_keeps_catalog_unchanged_on_failure()
-    {
-        FakeExternalMetadataProvider provider = Provider();
-        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
-            services => FakeExternalMetadataProvider.Register(services, provider));
-        HttpClient client = await host.CreateAuthenticatedClientAsync();
-        JsonObject session = await CreateDraftAsync(client);
-        JsonObject draft = session["drafts"]![0]!.AsObject();
-        string route = $"/api/imports/{session["id"]}/drafts/{draft["id"]}";
-        draft["collectionItemIntent"] = new JsonObject
-        {
-            ["kind"] = "newWanted",
-            ["medium"] = new JsonObject { ["kind"] = "digital" }
-        };
-        using HttpResponseMessage save = await client.PutAsJsonAsync(route, draft);
-        Assert.True(save.IsSuccessStatusCode);
-        provider.ReleaseDetailResult = Provider(title: "Changed release").ReleaseDetailResult;
-        using HttpResponseMessage confirm = await client.PostAsync($"{route}/confirm", null);
-        Assert.Equal(HttpStatusCode.BadRequest, confirm.StatusCode);
-        Assert.Contains("import.recommended_release_changed", await confirm.Content.ReadAsStringAsync());
-        (int releases, int tracks, int wanted, int relations, bool _, int _, int _) = await host.GetExternalCatalogStateAsync();
-        Assert.Equal(0, releases);
-        Assert.Equal(0, tracks);
-        Assert.Equal(0, wanted);
-        Assert.Equal(0, relations);
-    }
-
     private static async Task<JsonObject> CreateDraftAsync(HttpClient client)
     {
         using HttpResponseMessage response = await client.PostAsJsonAsync("/api/imports/recommended-release-drafts",
@@ -120,13 +92,15 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
     private static FakeExternalMetadataProvider Provider(string resourceType = "release", string id = "12345",
         string url = "https://www.discogs.com/release/12345", string title = "A verified release",
         IReadOnlyList<ExternalMetadataReleaseTrack>? tracklist = null,
-        IReadOnlyList<ExternalMetadataSource>? relatedSources = null)
+        IReadOnlyList<ExternalMetadataSource>? relatedSources = null,
+        IReadOnlyList<string>? formats = null, IReadOnlyList<string>? artists = null,
+        IReadOnlyList<ExternalMetadataReleaseCredit>? credits = null)
     {
         ExternalMetadataReleaseDetail detail = new(
             new ExternalMetadataSource("discogs", resourceType, id, url, "Discogs"), title,
-            ["A test artist"], 2005, null, ["Test label"], ["CD"], "album", [],
+            artists ?? ["A test artist"], 2005, null, ["Test label"], formats ?? ["CD"], "album", [],
             tracklist ?? [new ExternalMetadataReleaseTrack("A recording", "1", TimeSpan.FromSeconds(180), [], "1", null)],
-            [], null, [], [], relatedSources: relatedSources);
+            [], null, [], credits ?? [], relatedSources: relatedSources);
         return new FakeExternalMetadataProvider("discogs")
         {
             ReleaseDetailResult = new ExternalMetadataResult<ExternalMetadataReleaseDetail>(detail)

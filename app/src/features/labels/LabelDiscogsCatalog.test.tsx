@@ -218,7 +218,7 @@ describe('Discogs label catalog', () => {
       deferred<Awaited<ReturnType<typeof createRecommendedReleaseDraft>>>()
     vi.mocked(createRecommendedReleaseDraft).mockReturnValue(request.promise)
     const button = screen.getByRole('button', {
-      name: 'Review The Killer for Wanted',
+      name: 'Add The Killer to Wanted',
     })
     await user.dblClick(button)
     expect(createRecommendedReleaseDraft).toHaveBeenCalledTimes(1)
@@ -229,9 +229,9 @@ describe('Discogs label catalog', () => {
       } as Awaited<ReturnType<typeof createRecommendedReleaseDraft>>),
     )
     expect(onNavigate).toHaveBeenCalledWith(
-      '/imports?session=session-1&draft=draft-1',
+      '/imports?session=session-1&draft=draft-1&fromLabel=label-1',
     )
-    expect(screen.getByText(/choose a medium in Imports/)).toBeVisible()
+    expect(screen.getByText(/Check the release in Imports/)).toBeVisible()
   })
   it('ignores late pages after cancellation and keeps the existing catalog', async () => {
     const { user } = await ready()
@@ -257,7 +257,7 @@ describe('Discogs label catalog', () => {
       deferred<Awaited<ReturnType<typeof createRecommendedReleaseDraft>>>()
     vi.mocked(createRecommendedReleaseDraft).mockReturnValue(request.promise)
     await user.click(
-      screen.getByRole('button', { name: 'Review The Killer for Wanted' }),
+      screen.getByRole('button', { name: 'Add The Killer to Wanted' }),
     )
     unmount()
     await act(() =>
@@ -278,7 +278,7 @@ describe('Discogs label catalog', () => {
     ).toHaveAttribute('href', '/releases?release=local-1')
     expect(
       screen.queryByRole('button', {
-        name: 'Review No number edition for Wanted',
+        name: 'Add No number edition to Wanted',
       }),
     ).not.toBeInTheDocument()
   })
