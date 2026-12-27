@@ -7,5 +7,6 @@ public sealed record TrackMergePreviewResponse(
     IReadOnlyList<TrackResponse> Records,
     TrackMergeCountsResponse Counts,
     IReadOnlyList<TrackMergeConflictResponse> Conflicts,
+    IReadOnlyList<TrackMergeRatingChoiceResponse> RatingChoices,
     string MetadataPolicy,
     bool CanMerge);

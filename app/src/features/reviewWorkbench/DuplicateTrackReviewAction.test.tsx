@@ -407,6 +407,7 @@ it('locks dismissal, selection and record navigation during confirmed merge, the
         metadataPolicy: 'keepKeeper',
         canMerge: true,
         conflicts: [],
+        ratingChoices: [],
         counts: {
           releaseAppearances: 1,
           linkedFiles: 1,
@@ -487,6 +488,7 @@ it('discards a pending preview when closed and reopens without confirmation', as
           metadataPolicy: 'keepKeeper',
           canMerge: true,
           conflicts: [],
+          ratingChoices: [],
           counts: {},
         }),
       ),
@@ -515,6 +517,7 @@ it('updates only selected cards from the signed preview while retaining keeper a
         metadataPolicy: 'keepKeeper',
         canMerge: true,
         conflicts: [],
+        ratingChoices: [],
         counts: {},
         records: [
           track(ids[0], { title: 'Fresh keeper', durationSeconds: 300 }),

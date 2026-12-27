@@ -2,7 +2,11 @@ import { useRef, useState } from 'react'
 import type { ReviewWorkbenchStackReview } from './reviewWorkbenchApi'
 import { TrackReviewDialogShell } from './TrackReviewDialogShell'
 import { TrackStackReviewForm } from './TrackStackReviewForm'
-import { stackActionLabel, stackOriginals } from './trackStackReview'
+import {
+  stackActionLabel,
+  stackMembersToMove,
+  stackOriginals,
+} from './trackStackReview'
 import { useTrackReviewRecords } from './useTrackReviewRecords'
 
 type Props = Readonly<{
@@ -32,7 +36,10 @@ export function TrackStackReviewDialog({
 
   return (
     <TrackReviewDialogShell
-      title={stackActionLabel(stackOriginals(review, sourceTrackId))}
+      title={stackActionLabel(
+        stackOriginals(review, sourceTrackId),
+        stackMembersToMove(review, sourceTrackId).length > 0,
+      )}
       closeLabel="Close"
       busy={saving}
       recordCount={ids.length}

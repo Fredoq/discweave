@@ -29,8 +29,7 @@ public sealed partial class ReviewWorkbenchEndpointTests
             "physicalWithoutDigital", "lossyWithoutLossless", "wantedNotOwned"];
         string[] actionable = ["duplicateReleases", "duplicateTracks", "duplicateDigitalFileIdentities",
             "ownedItemsMissingDigitalFormat", "digitalCopiesMissingLinkedFiles", "localAudioFilesMissingFormat",
-            "localAudioFilesUnmapped", "needsDigitization", "variantTitleWithoutRelation", "remixWithoutStack", "confirmedImportWarnings",
-            "duplicateImportOutcomes", "skippedRelationSuggestions"];
+            "localAudioFilesUnmapped", "needsDigitization", "variantTitleWithoutRelation", "remixWithoutStack"];
         await host.SeedReviewFocusIssuesAsync([.. optional.Concat(actionable).Select(subtype => ("missingMetadata", subtype, 1))]);
         using JsonDocument all = await GetJsonAsync(client, "/api/review-workbench/items?limit=100", HttpStatusCode.OK);
         using JsonDocument explicitAll = await GetJsonAsync(client, "/api/review-workbench/items?focus=all&limit=100", HttpStatusCode.OK);
@@ -58,8 +57,7 @@ public sealed partial class ReviewWorkbenchEndpointTests
             ("missingMetadata", "localAudioFilesMissingFormat", 120),
             ("formatGaps", "needsDigitization", 4),
             ("relationGaps", "variantTitleWithoutRelation", 3),
-            ("duplicateCandidates", "duplicateTracks", 2),
-            ("importCleanup", "confirmedImportWarnings", 1));
+            ("duplicateCandidates", "duplicateTracks", 3));
         using JsonDocument first = await GetJsonAsync(client, "/api/review-workbench/items?focus=actionable&category=missingMetadata&limit=100", HttpStatusCode.OK);
         using JsonDocument next = await GetJsonAsync(client, "/api/review-workbench/items?focus=actionable&category=missingMetadata&limit=100&offset=100", HttpStatusCode.OK);
         Assert.Equal(120, first.RootElement.GetProperty("total").GetInt32());
@@ -70,12 +68,11 @@ public sealed partial class ReviewWorkbenchEndpointTests
         Assert.Empty(first.RootElement.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("stableKey").GetString())
             .Intersect(next.RootElement.GetProperty("items").EnumerateArray().Select(item => item.GetProperty("stableKey").GetString())));
         JsonElement counts = first.RootElement.GetProperty("categoryCounts");
-        Assert.Equal(5, counts.EnumerateObject().Count());
+        Assert.Equal(4, counts.EnumerateObject().Count());
         Assert.Equal(120, counts.GetProperty("missingMetadata").GetInt32());
         Assert.Equal(4, counts.GetProperty("formatGaps").GetInt32());
         Assert.Equal(3, counts.GetProperty("relationGaps").GetInt32());
-        Assert.Equal(2, counts.GetProperty("duplicateCandidates").GetInt32());
-        Assert.Equal(1, counts.GetProperty("importCleanup").GetInt32());
+        Assert.Equal(3, counts.GetProperty("duplicateCandidates").GetInt32());
         string key = first.RootElement.GetProperty("items")[0].GetProperty("stableKey").GetString()!;
         using JsonDocument dismissed = await SendJsonAsync(client.PatchAsJsonAsync($"/api/review-workbench/items/{key}/state", new { state = "dismissed" }), HttpStatusCode.OK);
         using JsonDocument state = await GetJsonAsync(client, "/api/review-workbench/items?focus=actionable&state=dismissed&category=formatGaps&offset=100", HttpStatusCode.OK);

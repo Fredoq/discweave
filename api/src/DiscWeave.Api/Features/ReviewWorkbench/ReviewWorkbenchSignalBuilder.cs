@@ -100,11 +100,6 @@ public static partial class ReviewWorkbenchSignalBuilder
             stacks,
             new RelationFileEvidence(releaseTracks, localAudioFiles, digitalTrackFileLinks),
             cancellationToken));
-        signals.AddRange(await ImportCleanupSignalsAsync(
-            context, collectionId, releaseTitles, trackTitles,
-            releases.Where(release => release.Summary.Metadata.ReleaseDate.HasValue)
-                .Select(release => release.Id).ToHashSet(),
-            cancellationToken));
 
         return [.. signals.OrderBy(signal => signal.Category, StringComparer.Ordinal)
             .ThenBy(signal => signal.Subtype, StringComparer.Ordinal)

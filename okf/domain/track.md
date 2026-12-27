@@ -80,6 +80,8 @@ and the legacy Relations workspace remain available.
   Track with at least one transitive stack member. Original discovery is a
   distinct confirmation path that may explicitly promote an eligible
   standalone target while creating the relation.
+- A root with members joins another stack only through an explicit stack move,
+  which takes all its members along and leaves one original in the stack.
 - Destination discovery is collection-scoped and independent of the Tracks
   workspace's current scroll position, filters, and visible page. A match on a
   stack member identifies its root as the destination.

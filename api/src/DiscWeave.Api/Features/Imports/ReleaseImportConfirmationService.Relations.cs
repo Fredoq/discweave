@@ -213,9 +213,11 @@ public sealed partial class ReleaseImportConfirmationService
                     "track_relation.stack_target_not_standalone",
                     "Target track belongs to another stack"),
             TrackStackAssignmentFailure.CurrentOriginalNotRoot or
-                TrackStackAssignmentFailure.NewOriginalOutsideStack =>
+                TrackStackAssignmentFailure.NewOriginalOutsideStack or
+                TrackStackAssignmentFailure.SourceNotRoot or
+                TrackStackAssignmentFailure.SourceMembersChanged =>
                 throw new InvalidOperationException(
-                    "Stack re-root failures cannot occur during import confirmation"),
+                    "Stack re-root and move failures cannot occur during import confirmation"),
             TrackStackAssignmentFailure.None =>
                 throw new InvalidOperationException(
                     "A successful required relation validation cannot be mapped to an error"),

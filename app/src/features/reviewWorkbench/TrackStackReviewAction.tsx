@@ -3,6 +3,7 @@ import type { ReviewWorkbenchItem } from './reviewWorkbenchApi'
 import { TrackStackReviewDialog } from './TrackStackReviewDialog'
 import {
   stackActionLabel,
+  stackMembersToMove,
   stackOriginals,
   stackReviewTrackIds,
   stackSuggestion,
@@ -25,7 +26,10 @@ export function TrackStackReviewAction({
   const buttonRef = useRef<HTMLButtonElement>(null)
   if (!suggestion) return null
   const { review, sourceTrackId } = suggestion
-  const label = stackActionLabel(stackOriginals(review, sourceTrackId))
+  const label = stackActionLabel(
+    stackOriginals(review, sourceTrackId),
+    stackMembersToMove(review, sourceTrackId).length > 0,
+  )
   return (
     <>
       <button

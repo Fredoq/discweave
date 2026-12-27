@@ -58,6 +58,7 @@ public sealed partial class TrackMergeEndpointTests(SqliteFixture sqlite) : ICla
     [InlineData("title")]
     [InlineData("duration")]
     [InlineData("rating")]
+    [InlineData("criterion")]
     [InlineData("file")]
     [InlineData("playlist")]
     [InlineData("relation")]
@@ -87,6 +88,11 @@ public sealed partial class TrackMergeEndpointTests(SqliteFixture sqlite) : ICla
                 RatingValue value = await context.RatingValues.SingleAsync(value => EF.Property<TrackId?>(value, "_targetTrackId") == seed.Duplicate);
                 value.UpdateRating(Rating.FromValue(2));
             }
+            else if (change == "criterion")
+            {
+                RatingCriterion criterion = await context.RatingCriteria.SingleAsync(criterion => criterion.Code == "merge-test");
+                criterion.Update("Changed criterion", [RatingTargetType.Track], criterion.SortOrder, isActive: true);
+            }
             else if (change == "file")
             {
                 LocalAudioFile file = await context.LocalAudioFiles.SingleAsync();
@@ -111,26 +117,6 @@ public sealed partial class TrackMergeEndpointTests(SqliteFixture sqlite) : ICla
         using HttpResponseMessage response = await ConfirmAsync(client, seed, preview.PreviewToken);
         Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.Contains("track_merge.preview_stale", await response.Content.ReadAsStringAsync(), StringComparison.Ordinal);
-        Assert.True(await host.WithTrackMergeContextAsync(context => context.Tracks.AnyAsync(track => track.Id == seed.Duplicate)));
-    }
-
-    [Fact]
-    public async Task Conflicting_rating_values_block_both_preview_confirmation_and_mutation()
-    {
-        await using ApiTestHost host = await ApiTestHost.CreateAsync(sqlite);
-        HttpClient client = await host.CreateAuthenticatedClientAsync();
-        Seed seed = await SeedAsync(host);
-        _ = await host.WithTrackMergeContextAsync(async context =>
-        {
-            RatingValue value = await context.RatingValues.SingleAsync(value => EF.Property<TrackId?>(value, "_targetTrackId") == seed.Duplicate);
-            value.UpdateRating(Rating.FromValue(1));
-            return await context.SaveChangesAsync();
-        });
-        TrackMergePreviewResponse preview = await PreviewAsync(client, seed);
-        Assert.False(preview.CanMerge);
-        Assert.Contains(preview.Conflicts, conflict => conflict.Code == "track_merge.rating_conflict");
-        using HttpResponseMessage response = await ConfirmAsync(client, seed, preview.PreviewToken);
-        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
         Assert.True(await host.WithTrackMergeContextAsync(context => context.Tracks.AnyAsync(track => track.Id == seed.Duplicate)));
     }
 

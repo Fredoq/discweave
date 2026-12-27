@@ -9,16 +9,17 @@ namespace DiscWeave.Api.Features.Tracks;
 
 internal sealed partial class TrackMergePlan
 {
-    public async Task ApplyAsync(DiscWeaveDbContext context, CancellationToken cancellationToken)
+    public async Task ApplyAsync(DiscWeaveDbContext context, IReadOnlyList<TrackMergeRatingSelection> ratingSelections, CancellationToken cancellationToken)
     {
-        if (Conflicts.Count > 0 || context.Database.CurrentTransaction is null)
+        if (Conflicts.Count > 0 || !AcceptsRatingSelections(ratingSelections) || context.Database.CurrentTransaction is null)
         {
-            throw new InvalidOperationException("Track merge requires a conflict-free plan and an active transaction");
+            throw new InvalidOperationException("Track merge requires a conflict-free plan, a choice for every differing rating and an active transaction");
         }
 
         Credit[][] creditGroups = GroupCredits();
         RatingValue[][] ratingGroups = GroupRatings();
         TrackRelation[][] relationGroups = GroupRelations();
+        ApplyRatingSelections(ratingGroups, ratingSelections);
 
         // Remove only semantically redundant dependents before updating unique identities.
         // All three save stages remain inside the caller's transaction, including search rebuilds.

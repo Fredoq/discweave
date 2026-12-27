@@ -20,6 +20,7 @@ internal sealed partial class TrackMergePlan
     private readonly Playlist[] _playlists;
     private readonly Credit[] _credits;
     private readonly RatingValue[] _ratings;
+    private readonly RatingCriterion[] _ratingCriteria;
     private readonly TrackRelation[] _relations;
     private readonly IReadOnlyList<string> _stackTypes;
 
@@ -32,10 +33,12 @@ internal sealed partial class TrackMergePlan
         _playlists = dependencies.Playlists;
         _credits = dependencies.Credits;
         _ratings = dependencies.Ratings;
+        _ratingCriteria = dependencies.RatingCriteria;
         _relations = dependencies.Relations;
         _stackTypes = dependencies.StackTypes;
         Imports = dependencies.Imports;
         Conflicts = FindConflicts();
+        RatingChoices = FindRatingChoices();
         Counts = new TrackMergeCountsResponse(
             _releaseRows.Count(row => row.TrackId is { } id && duplicates.Contains(id)), dependencies.LinkedFiles,
             _playlists.Sum(playlist => playlist.Entries.Count(IsDuplicateEntry)),
@@ -48,6 +51,7 @@ internal sealed partial class TrackMergePlan
     public TrackMergeImportReferences Imports { get; }
     public TrackMergeCountsResponse Counts { get; }
     public IReadOnlyList<TrackMergeConflictResponse> Conflicts { get; }
+    public IReadOnlyList<TrackMergeRatingChoiceResponse> RatingChoices { get; }
     public Track[] SelectedTracks => [.. _tracks.Where(track => IsSelected(track.Id)).OrderBy(track => track.Id == _keeper.Id ? 0 : 1).ThenBy(track => track.Id.Value)];
 
     public static async Task<TrackMergePlan?> LoadAsync(DiscWeaveDbContext context, CollectionId collectionId,
@@ -68,6 +72,7 @@ internal sealed partial class TrackMergePlan
         Playlist[] playlists = await context.Playlists.Where(playlist => playlist.CollectionId == collectionId).ToArrayAsync(cancellationToken);
         Credit[] credits = await context.Credits.Where(credit => credit.CollectionId == collectionId).ToArrayAsync(cancellationToken);
         RatingValue[] ratings = await context.RatingValues.Where(rating => rating.CollectionId == collectionId).ToArrayAsync(cancellationToken);
+        RatingCriterion[] ratingCriteria = await context.RatingCriteria.Where(criterion => criterion.CollectionId == collectionId).ToArrayAsync(cancellationToken);
         TrackRelation[] relations = await context.TrackRelations.Where(relation => relation.CollectionId == collectionId).ToArrayAsync(cancellationToken);
         TrackStackSettings? settings = await context.TrackStackSettings.SingleOrDefaultAsync(item => item.CollectionId == collectionId, cancellationToken);
         CollectionDictionaryEntry[] types = await context.CollectionDictionaryEntries.Where(entry => entry.CollectionId == collectionId && entry.Kind == DictionaryKind.TrackRelationType).ToArrayAsync(cancellationToken);
@@ -82,6 +87,7 @@ internal sealed partial class TrackMergePlan
             Playlists = playlists,
             Credits = credits,
             Ratings = ratings,
+            RatingCriteria = ratingCriteria,
             Relations = relations,
             StackTypes = stackTypes,
             Imports = imports,
@@ -111,6 +117,7 @@ internal sealed partial class TrackMergePlan
         public required Playlist[] Playlists { get; init; }
         public required Credit[] Credits { get; init; }
         public required RatingValue[] Ratings { get; init; }
+        public required RatingCriterion[] RatingCriteria { get; init; }
         public required TrackRelation[] Relations { get; init; }
         public required IReadOnlyList<string> StackTypes { get; init; }
         public required TrackMergeImportReferences Imports { get; init; }

@@ -105,6 +105,40 @@ public sealed partial class ReviewWorkbenchEndpointTests
         Assert.Empty(await ReviewItemsAsync(client, "relationGaps"));
     }
 
+    [Fact(DisplayName = "A version with its own stack is offered with the members that move with it")]
+    public async Task A_version_with_its_own_stack_is_offered_with_the_members_that_move_with_it()
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        Guid original = await CreateCreditedTrackAsync(client, "Feel So Close", ["Calvin Harris"]);
+        Guid extended = await CreateCreditedTrackAsync(client, "Feel So Close (Extended Mix)", ["Calvin Harris"]);
+        Guid remix = await CreateCreditedTrackAsync(client, "Feel So Close", ["Calvin Harris"], "Benny Benassi");
+        await AddToStackAsync(client, remix, extended, "remixOf", markTargetAsOriginal: true);
+
+        JsonElement item = Assert.Single(await ReviewItemsAsync(client, "relationGaps"));
+        JsonElement review = item.GetProperty("stackReview");
+        Assert.Equal(extended, review.GetProperty("sourceTrackId").GetGuid());
+        Assert.Equal(original, review.GetProperty("suggestedOriginalTrackId").GetGuid());
+        JsonElement member = Assert.Single(review.GetProperty("sourceMembers").EnumerateArray());
+        Assert.Equal(remix, member.GetProperty("trackId").GetGuid());
+        Assert.Equal("remixOf", member.GetProperty("relationTypeCode").GetString());
+        Assert.Equal("Benny Benassi", member.GetProperty("remixers").GetString());
+
+        using JsonDocument moved = await SendJsonAsync(client.PostAsJsonAsync(
+            "/api/track-relations/stack/move",
+            new
+            {
+                sourceTrackId = extended,
+                targetTrackId = original,
+                type = "versionOf",
+                markTargetAsOriginal = true,
+                memberTrackIds = new[] { remix }
+            }), HttpStatusCode.OK);
+
+        Assert.Empty(await ReviewItemsAsync(client, "relationGaps"));
+        Assert.Empty(await ReviewItemsAsync(client, "duplicateCandidates"));
+    }
+
     [Fact(DisplayName = "Directly stacked tracks are not duplicates of each other but stay comparable with other copies")]
     public async Task Directly_stacked_tracks_are_not_duplicates_of_each_other()
     {

@@ -1,9 +1,41 @@
 import type { TrackDto } from '../catalog/api/catalogTypes'
-import type { TrackMergeSelection } from './trackMergeApi'
+import type { TrackMergePreview, TrackMergeSelection } from './trackMergeApi'
+import { validRatingChoices } from './trackMergeRatingChoices'
+
+export function validMergePreview(
+  result: TrackMergePreview,
+  selection: TrackMergeSelection,
+) {
+  return (
+    validPreviewRecords(result.records, selection) &&
+    validRatingChoices(result.ratingChoices, selection) &&
+    typeof result.previewToken === 'string' &&
+    result.previewToken !== '' &&
+    typeof result.canMerge === 'boolean' &&
+    Array.isArray(result.conflicts) &&
+    result.conflicts.every(
+      (conflict) =>
+        typeof conflict?.code === 'string' &&
+        typeof conflict.message === 'string',
+    ) &&
+    Boolean(result.counts) &&
+    Object.values(result.counts).every(
+      (count) => Number.isInteger(count) && count >= 0,
+    ) &&
+    result.metadataPolicy === 'keepKeeper' &&
+    result.keeperTrackId === selection.keeperTrackId &&
+    sortedIds(result.duplicateTrackIds) ===
+      sortedIds(selection.duplicateTrackIds)
+  )
+}
+
+function sortedIds(ids: string[]) {
+  return [...ids].sort((left, right) => left.localeCompare(right)).join(',')
+}
 
 // The confirmation must display the exact records signed into the preview,
 // never fall back to older comparison cards for an incomplete response.
-export function validPreviewRecords(
+function validPreviewRecords(
   value: unknown,
   selection: TrackMergeSelection,
 ): value is TrackDto[] {

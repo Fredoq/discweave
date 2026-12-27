@@ -42,7 +42,7 @@ public static partial class ReviewWorkbenchEndpointRouteBuilderExtensions
         return new ReviewWorkbenchItemResponse
         {
             StableKey = state.StableKey,
-            Category = state.Category,
+            Category = CategoryName(state),
             Subtype = state.Subtype,
             Focus = FocusName(state.Subtype),
             Title = state.Title,
@@ -86,7 +86,7 @@ public static partial class ReviewWorkbenchEndpointRouteBuilderExtensions
         return new ReviewWorkbenchItemResponse
         {
             StableKey = state.StableKey,
-            Category = state.Category,
+            Category = CategoryName(state),
             Subtype = state.Subtype,
             Focus = FocusName(state.Subtype),
             Title = state.Title,
@@ -98,6 +98,24 @@ public static partial class ReviewWorkbenchEndpointRouteBuilderExtensions
             UpdatedAt = state.UpdatedAt,
             NavigationTarget = FirstNavigationTarget(targets)
         };
+    }
+
+    /// <summary>Unmapped files stored before the import category was removed keep their old category.</summary>
+    private static string CategoryName(CollectionReviewIssueState state)
+    {
+        return state.Subtype == ReviewWorkbenchSubtypes.LocalAudioFilesUnmapped
+            ? ReviewWorkbenchCategories.MissingMetadata
+            : state.Category;
+    }
+
+    /// <summary>The queue covers the collection only, so stored import notices stay out of it in every state.</summary>
+    private static IQueryable<CollectionReviewIssueState> QueueStates(
+        DiscWeaveDbContext context,
+        CollectionId collectionId)
+    {
+        return context.CollectionReviewIssueStates
+            .Where(state => state.CollectionId == collectionId &&
+                state.SourceDetector != ReviewWorkbenchSourceDetectors.ImportReview);
     }
 
     private static ReviewWorkbenchNavigationTarget? FirstNavigationTarget(IReadOnlyList<ReviewWorkbenchSignalTarget> targets)
@@ -157,8 +175,7 @@ public static partial class ReviewWorkbenchEndpointRouteBuilderExtensions
         CollectionId collectionId,
         CancellationToken cancellationToken)
     {
-        CollectionReviewIssueState[] states = await context.CollectionReviewIssueStates
-            .Where(item => item.CollectionId == collectionId)
+        CollectionReviewIssueState[] states = await QueueStates(context, collectionId)
             .ToArrayAsync(cancellationToken);
 
         return Summary(states.Select(ItemFromState));

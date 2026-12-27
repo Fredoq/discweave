@@ -14,6 +14,9 @@ public sealed record ReviewWorkbenchStackReview
     /// <summary>The only safe original. Null when the user has to choose.</summary>
     public Guid? SuggestedOriginalTrackId { get; init; }
 
+    /// <summary>The members that move together with the source when it is the root of its own stack.</summary>
+    public IReadOnlyList<StackMember> SourceMembers { get; init; } = [];
+
     public required IReadOnlyList<RelationTypeOption> RelationTypes { get; init; }
 
     public required IReadOnlyList<StackTrack> Tracks { get; init; }
@@ -24,6 +27,9 @@ public sealed record ReviewWorkbenchStackReview
     /// <param name="CanJoinStack">Whether the track is outside every stack and can be added to one.</param>
     /// <param name="Root">The track that new members are linked to. Null when its links form a cycle.</param>
     public sealed record StackTrack(Guid TrackId, bool CanJoinStack, StackRoot? Root);
+
+    /// <summary>A member of the source stack. The remixers are null when none are credited.</summary>
+    public sealed record StackMember(Guid TrackId, string Title, string RelationTypeCode, string? Remixers);
 
     public sealed record StackRoot(Guid TrackId, string Title, bool IsOriginal, bool HasMembers);
 }

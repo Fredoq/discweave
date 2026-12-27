@@ -177,12 +177,6 @@ public static partial class ReviewWorkbenchSignalBuilder
                 Id = id,
                 Path = $"/collection/items/{id:D}"
             },
-            ReviewWorkbenchTargetKinds.ImportSession => new ReviewWorkbenchNavigationTarget
-            {
-                Kind = ReviewWorkbenchTargetKinds.ImportSession,
-                Id = id,
-                Path = "/imports"
-            },
             _ => null
         };
     }

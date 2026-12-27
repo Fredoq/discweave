@@ -6,7 +6,6 @@ export type ReviewWorkbenchCategory =
   | 'missingMetadata'
   | 'formatGaps'
   | 'relationGaps'
-  | 'importCleanup'
 
 export type ReviewWorkbenchFocus = 'actionable' | 'optional' | 'all'
 
@@ -18,7 +17,7 @@ export type ReviewWorkbenchState =
 
 export type ReviewWorkbenchStateFilter = ReviewWorkbenchState | 'active'
 
-export type ReviewWorkbenchUpdateState = 'dismissed' | 'resolved' | 'reopened'
+export type ReviewWorkbenchUpdateState = 'dismissed' | 'reopened'
 
 export type ReviewWorkbenchNavigationTarget = {
   id: string
@@ -47,10 +46,19 @@ export type ReviewWorkbenchStackTrack = Readonly<{
   root?: ReviewWorkbenchStackRoot | null
 }>
 
+export type ReviewWorkbenchStackMember = Readonly<{
+  trackId: string
+  title: string
+  relationTypeCode: string
+  remixers?: string | null
+}>
+
 export type ReviewWorkbenchStackReview = Readonly<{
   sourceTrackId?: string | null
   suggestedRelationTypeCode?: string | null
   suggestedOriginalTrackId?: string | null
+  /** Members that move with a source that is the root of its own stack. */
+  sourceMembers?: readonly ReviewWorkbenchStackMember[]
   relationTypes: readonly Readonly<{ code: string; name: string }>[]
   tracks: readonly ReviewWorkbenchStackTrack[]
 }>
@@ -99,7 +107,6 @@ export const emptyReviewWorkbenchCategoryCounts: ReviewWorkbenchCategoryCounts =
     missingMetadata: 0,
     formatGaps: 0,
     relationGaps: 0,
-    importCleanup: 0,
   }
 
 export type ReviewWorkbenchListResponse = {

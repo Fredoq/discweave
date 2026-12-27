@@ -5,11 +5,17 @@ export type TrackMergeSelection = {
   keeperTrackId: string
   duplicateTrackIds: string[]
 }
+export type TrackMergeRatingChoice = {
+  criterionId: string
+  criterionName: string
+  options: { value: number; isStandout: boolean; trackIds: string[] }[]
+}
 export type TrackMergePreview = TrackMergeSelection & {
   records: TrackDto[]
   previewToken: string
   metadataPolicy: 'keepKeeper'
   canMerge: boolean
+  ratingChoices: TrackMergeRatingChoice[]
   conflicts: { code: string; message: string }[]
   counts: Record<
     | 'releaseAppearances'
@@ -29,7 +35,10 @@ export function previewTrackMerge(selection: TrackMergeSelection) {
     selection,
   )
 }
-export function confirmTrackMerge(preview: TrackMergePreview) {
+export function confirmTrackMerge(
+  preview: TrackMergePreview,
+  keptRatings: Readonly<Record<string, string>>,
+) {
   return sendJson<{ keeperTrackId: string; mergedTrackIds: string[] }>(
     '/api/tracks/merge',
     'POST',
@@ -38,6 +47,10 @@ export function confirmTrackMerge(preview: TrackMergePreview) {
       duplicateTrackIds: preview.duplicateTrackIds,
       previewToken: preview.previewToken,
       confirmed: true,
+      ratingSelections: preview.ratingChoices.map(({ criterionId }) => ({
+        criterionId,
+        trackId: keptRatings[criterionId],
+      })),
     },
   )
 }
