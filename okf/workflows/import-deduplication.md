@@ -255,8 +255,9 @@ Owned Item, not of its Tracks. The medium is preselected when every recognized
 Discogs format maps to one medium. An artist name is linked to the only
 collection artist with exactly that name unless that artist is recorded as a
 different Discogs artist. Confirmation always creates a separate edition and is
-blocked when the same Discogs release, or an edition of the same master with the
-same tracklist, is already in the collection.
+blocked when the same Discogs release is already in the collection, or when an
+edition of the same master has the same title and the same remixes and versions;
+skipped rows do not count.
 
 Accepted parser-generated BestEffort relation suggestions preserve their
 reviewed source and target endpoints. Confirmation and preflight use the same

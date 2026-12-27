@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using DiscWeave.Api.Features.ExternalMetadata;
 using DiscWeave.Application.ExternalMetadata;
 using DiscWeave.Domain.Catalog;
@@ -14,7 +15,7 @@ namespace DiscWeave.Api.Features.Imports;
 /// Prefills an editable import draft from a Discogs release, the way applying a
 /// Discogs release to a folder import does.
 /// </summary>
-internal sealed class RecommendedReleaseDraftFields
+internal sealed partial class RecommendedReleaseDraftFields
 {
     private const string MainArtistRole = "mainArtist";
 
@@ -187,37 +188,13 @@ internal sealed class RecommendedReleaseDraftFields
     }
 
     /// <summary>Splits "Remix, Producer [Additional, Vocals]" on commas outside brackets.</summary>
-    private static List<string> SplitRoles(string roles)
+    private static string[] SplitRoles(string roles)
     {
-        List<string> parts = [];
-        int depth = 0;
-        int start = 0;
-        for (int index = 0; index <= roles.Length; index++)
-        {
-            char character = index == roles.Length ? ',' : roles[index];
-            if (character is '[' or '(')
-            {
-                depth++;
-            }
-            else if (character is ']' or ')' && depth > 0)
-            {
-                depth--;
-            }
-
-            if (index == roles.Length || (character == ',' && depth == 0))
-            {
-                string part = roles[start..index].Trim();
-                if (part.Length > 0)
-                {
-                    parts.Add(part);
-                }
-
-                start = index + 1;
-            }
-        }
-
-        return parts;
+        return [.. RoleSeparator().Split(roles).Select(role => role.Trim()).Where(role => role.Length > 0)];
     }
+
+    [GeneratedRegex(@",(?![^\[\]()]*[\])])")]
+    private static partial Regex RoleSeparator();
 
     // Letters of every alphabet count, so two Cyrillic names never look equal.
     private static string Normalize(string value)

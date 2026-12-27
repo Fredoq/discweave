@@ -2,7 +2,6 @@ using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.Imports;
 using DiscWeave.Domain.SharedKernel.Ids;
 using DiscWeave.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace DiscWeave.Api.Features.Imports;
 
@@ -16,10 +15,7 @@ public sealed partial class ReleaseImportConfirmationService
         ReleaseImportDraftTrack[] tracks,
         CancellationToken cancellationToken)
     {
-        ReleaseImportDraftTrack[] allTracks = await context.ReleaseImportDraftTracks
-            .Where(track => track.CollectionId == collectionId && track.DraftId == draft.Id)
-            .ToArrayAsync(cancellationToken);
-        await RecommendedReleaseImport.ValidateAsync(session, draft, allTracks, context, cancellationToken);
+        await RecommendedReleaseImport.ValidateAsync(session, draft, tracks, context, cancellationToken);
         IReadOnlyList<ExternalSourceReference> sources = ReleaseImportProviderReferenceCatalogMapper.ToCatalog(
             draft.ExternalSources, _timeProvider.GetUtcNow());
         Dictionary<ReleaseImportDraftTrackId, TrackId> resolvedTrackIds = CreateSelectedTrackMap(tracks);

@@ -40,7 +40,7 @@ public static partial class ReleaseImportConfirmationPreflightService
         {
             try
             {
-                await RecommendedReleaseImport.ValidateAsync(draftContext.Session, draft, allTracks,
+                await RecommendedReleaseImport.ValidateAsync(draftContext.Session, draft, includedTracks,
                     context, cancellationToken);
             }
             catch (DomainException exception)
