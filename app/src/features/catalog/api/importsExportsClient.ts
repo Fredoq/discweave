@@ -18,6 +18,7 @@ import type {
   ImportPatternRequest,
   ImportPatternTestResult,
   ImportSessionFilter,
+  ImportWantedMatch,
   ReleaseDto,
   ReleaseImportConfirmationPreflight,
   ReleaseImportDraft,
@@ -400,12 +401,30 @@ export async function selectExternalTrackProvenance(
 export async function preflightImportDraftConfirmation(
   sessionId: string,
   draft: ReleaseImportDraft,
+  wantedReleaseId?: string | null,
 ) {
   return sendJson<ReleaseImportConfirmationPreflight>(
-    `/api/imports/${sessionId}/drafts/${draft.id}/confirmation-preflight`,
+    `/api/imports/${sessionId}/drafts/${draft.id}/confirmation-preflight${wantedReleaseQuery(wantedReleaseId)}`,
     'POST',
     importDraftUpdatePayload(draft),
   )
+}
+
+export async function findImportWantedMatches(
+  sessionId: string,
+  draft: ReleaseImportDraft,
+) {
+  return sendJson<ImportWantedMatch[]>(
+    `/api/imports/${sessionId}/drafts/${draft.id}/wanted-matches`,
+    'POST',
+    importDraftUpdatePayload(draft),
+  )
+}
+
+function wantedReleaseQuery(wantedReleaseId?: string | null) {
+  return wantedReleaseId
+    ? `?wantedReleaseId=${encodeURIComponent(wantedReleaseId)}`
+    : ''
 }
 
 export async function updateImportRelationSuggestion(
@@ -438,9 +457,13 @@ export async function updateImportRelationSuggestion(
   )
 }
 
-export async function confirmImportDraft(sessionId: string, draftId: string) {
+export async function confirmImportDraft(
+  sessionId: string,
+  draftId: string,
+  wantedReleaseId?: string | null,
+) {
   return postEmpty<ReleaseImportSession>(
-    `/api/imports/${sessionId}/drafts/${draftId}/confirm`,
+    `/api/imports/${sessionId}/drafts/${draftId}/confirm${wantedReleaseQuery(wantedReleaseId)}`,
   )
 }
 

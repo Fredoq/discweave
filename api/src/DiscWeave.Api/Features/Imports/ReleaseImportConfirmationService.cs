@@ -46,11 +46,12 @@ public sealed partial class ReleaseImportConfirmationService
         Guid draftId,
         DiscWeaveDbContext context,
         CollectionId collectionId,
+        Guid? wantedReleaseId,
         CancellationToken cancellationToken)
     {
         await using IAsyncDisposable mutationLock = await AcquireDraftMutationLockAsync(collectionId, sessionId, draftId, cancellationToken);
 
-        return await ConfirmCoreAsync(sessionId, draftId, context, collectionId, cancellationToken);
+        return await ConfirmCoreAsync(sessionId, draftId, context, collectionId, wantedReleaseId, cancellationToken);
     }
 
     private async Task<ReleaseImportSession?> ConfirmCoreAsync(
@@ -58,6 +59,7 @@ public sealed partial class ReleaseImportConfirmationService
         Guid draftId,
         DiscWeaveDbContext context,
         CollectionId collectionId,
+        Guid? wantedReleaseId,
         CancellationToken cancellationToken)
     {
         await using Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction transaction =
@@ -117,6 +119,32 @@ public sealed partial class ReleaseImportConfirmationService
 
         Dictionary<ReleaseImportDraftTrackId, TrackId> resolvedTrackIdsByDraftTrackId = CreateSelectedTrackMap(tracks);
         Dictionary<ReleaseImportDraftTrackId, ReleaseTrackId> resolvedReleaseTrackIdsByDraftTrackId = [];
+        if (wantedReleaseId is { } selectedWantedReleaseId)
+        {
+            WantedReleaseTarget target = await WantedReleaseImport.LoadTargetAsync(
+                context, collectionId, draft, selectedWantedReleaseId, tracks, cancellationToken);
+            await AddToWantedReleaseAsync(
+                new TrackMaterializationScope(context, collectionId, draft, new ImportArtistSourceResolutionCache()),
+                target,
+                tracks,
+                new ResolvedTrackMaps(resolvedTrackIdsByDraftTrackId, resolvedReleaseTrackIdsByDraftTrackId),
+                catalogExternalSources,
+                cancellationToken);
+            AppendDraftIssues(draft, await AddAcceptedTrackRelationsAsync(
+                context,
+                collectionId,
+                session.Id,
+                draft,
+                resolvedTrackIdsByDraftTrackId,
+                cancellationToken));
+            draft.Confirm(target.Release.Id);
+            await UpdateSessionStatusAsync(context, session, draft, cancellationToken);
+            _ = await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+
+            return session;
+        }
+
         Release? existingRelease = await FindExistingReleaseForSelectedTracksAsync(context, collectionId, draft, tracks, cancellationToken);
         if (existingRelease is not null)
         {

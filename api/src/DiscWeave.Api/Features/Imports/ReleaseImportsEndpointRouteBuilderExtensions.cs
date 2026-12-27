@@ -57,6 +57,8 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
         _ = group.MapDelete("/{sessionId:guid}", DeleteImportAsync).WithName("DeleteReleaseImport");
         _ = group.MapPost("/{sessionId:guid}/drafts/{draftId:guid}/confirmation-preflight", PreflightDraftConfirmationAsync)
             .WithName("PreflightReleaseImportDraftConfirmation");
+        _ = group.MapPost("/{sessionId:guid}/drafts/{draftId:guid}/wanted-matches", FindWantedMatchesAsync)
+            .WithName("FindReleaseImportWantedMatches");
         _ = group.MapPost("/{sessionId:guid}/loose-file-drafts", CreateLooseFileDraftAsync).WithName("CreateReleaseImportDraftFromLooseFiles");
         _ = group.MapPost("/{sessionId:guid}/loose-file-attachments", AttachLooseFilesToReleaseAsync).WithName("AttachReleaseImportLooseFilesToRelease");
         _ = group.MapPost("/{sessionId:guid}/loose-file-trash", MarkLooseFilesTrashedAsync).WithName("MarkReleaseImportLooseFilesTrashed");
@@ -172,6 +174,7 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
         ICurrentCollection currentCollection,
         TrackStackAssignmentService assignmentService,
         IExternalReleaseBindingValidator bindingValidator,
+        Guid? wantedReleaseId,
         CancellationToken cancellationToken)
     {
         ReleaseImportDraft? draft = await FindDraftAsync(context, currentCollection.CollectionId, sessionId, draftId, cancellationToken);
@@ -190,6 +193,7 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
                 currentCollection.CollectionId,
                 assignmentService,
                 bindingValidator,
+                wantedReleaseId,
                 cancellationToken);
             return response is null
                 ? ReleaseImportDraftNotFound()
@@ -207,11 +211,13 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
         ReleaseImportConfirmationService confirmation,
         DiscWeaveDbContext context,
         ICurrentCollection currentCollection,
+        Guid? wantedReleaseId,
         CancellationToken cancellationToken)
     {
         try
         {
-            ReleaseImportSession? session = await confirmation.ConfirmAsync(sessionId, draftId, context, currentCollection.CollectionId, cancellationToken);
+            ReleaseImportSession? session = await confirmation.ConfirmAsync(
+                sessionId, draftId, context, currentCollection.CollectionId, wantedReleaseId, cancellationToken);
             return session is null
                 ? ReleaseImportDraftNotFound()
                 : Results.Ok(await ReleaseImportResponseMapper.ToDetailResponseAsync(session, context, currentCollection.CollectionId, cancellationToken));

@@ -267,6 +267,18 @@ or when an edition of the same master has the same title and the same remixes an
 versions; skipped rows do not count, and titles are compared as they will be after
 linked Tracks are renamed.
 
+When files are imported later, the editor offers the Wanted release they belong
+to. A release is offered when it has the same Discogs release, or the same title
+together with a shared main artist or at least half of the files matching its
+tracks. The offer is preselected when a digital copy is wanted; the collector
+can always choose a separate release. Each file goes to one tracklist row, found
+by its linked Track, then by title, then by the same number and nearly the same
+length. A matched row keeps its Track, title, and credits. A file without a row
+adds one, and a release-only row receives the new Track. The Wanted release
+keeps its details; only a missing cover and missing external sources come from
+the import. Confirmation changes the wanted digital copy to Owned, or adds an
+Owned digital copy and leaves a wanted physical copy as it is.
+
 Accepted parser-generated BestEffort relation suggestions preserve their
 reviewed source and target endpoints. Confirmation and preflight use the same
 stack eligibility rule: for a configured stack relation type, a non-original

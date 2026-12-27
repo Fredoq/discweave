@@ -42,6 +42,8 @@ import { ImportRatingsRetry } from './ImportDraftRatings'
 import { OpenReleaseAfterConfirmToggle } from './OpenReleaseAfterConfirmToggle'
 import { ReleaseIssuesList } from './ImportReleaseIssuesList'
 import { ExternalCollectionSection } from './ExternalCollectionSection'
+import { ImportWantedReleaseSection } from './ImportWantedReleaseSection'
+import { useImportWantedMatches } from './useImportWantedMatches'
 import { ImportDraftHeader } from './ImportDraftHeader'
 import { ExternalOriginalReleaseReview } from './ExternalOriginalReleaseReview'
 import { TrackDraftList } from './TrackDraftList'
@@ -92,7 +94,7 @@ export function DraftEditor({
     confirmedMappingKeys?: readonly string[],
   ) => Promise<boolean>
   onSave: () => void
-  onConfirm: () => void
+  onConfirm: (wantedReleaseId?: string | null) => void
   onRebindDiscogs?: (
     request: Omit<
       ExternalDiscogsBindingRebindRequest,
@@ -113,6 +115,7 @@ export function DraftEditor({
   const [coverPendingDraftId, setCoverPendingDraftId] = useState<string | null>(
     null,
   )
+  const wanted = useImportWantedMatches(sessionId, draft)
   const coverPending = coverPendingDraftId === draft.id
   const actionsDisabled = draftActionsDisabled(
     draft,
@@ -301,6 +304,10 @@ export function DraftEditor({
             </label>
           </div>
         </section>
+        <ImportWantedReleaseSection
+          wanted={wanted}
+          disabled={actionsDisabled}
+        />
         {sessionId && supportsCoverSelection(draft) ? (
           <ImportCoverPicker
             sessionId={sessionId}
@@ -559,7 +566,7 @@ export function DraftEditor({
             className="button button-primary"
             disabled={!isValid || actionsDisabled}
             type="button"
-            onClick={onConfirm}
+            onClick={() => onConfirm(wanted.selectedId)}
           >
             <Check size={16} /> {addReleaseLabel(draft) ?? 'Confirm'}
           </button>

@@ -17,7 +17,7 @@ public static partial class ReleaseImportConfirmationPreflightService
             ? await LinkedTrackFiles.LoadAsync(
                 context, draft.CollectionId, [.. includedTracks.Select(track => track.SelectedTrackId)], cancellationToken)
             : null;
-        return new PreflightTarget(OutcomeNewRelease, null, null, PlansLocalFileWork: false, files);
+        return new PreflightTarget(OutcomeNewRelease, null, null, PlansLocalFileWork: false, LinkedFiles: files);
     }
 
     /// <summary>The copy a Discogs release adds. The summary already covers an owned digital one.</summary>

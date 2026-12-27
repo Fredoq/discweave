@@ -82,6 +82,9 @@ export function mockFetch(...responses: FetchMockResponse[]) {
         }),
       )
     }
+    // The editor also looks for Wanted releases on its own.
+    if (url.endsWith('/wanted-matches'))
+      return Promise.resolve(jsonResponse([]))
     return fetchMock(input, init)
   })
 

@@ -1,5 +1,4 @@
 using DiscWeave.Api.Features.TrackRelations;
-using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.Collection;
 using DiscWeave.Domain.Imports;
 using DiscWeave.Domain.SharedKernel.Ids;
@@ -19,6 +18,7 @@ public static partial class ReleaseImportConfirmationPreflightService
         CollectionId collectionId,
         TrackStackAssignmentService assignmentService,
         IExternalReleaseBindingValidator bindingValidator,
+        Guid? wantedReleaseId,
         CancellationToken cancellationToken)
     {
         var typedSessionId = new ReleaseImportSessionId(sessionId);
@@ -62,6 +62,20 @@ public static partial class ReleaseImportConfirmationPreflightService
             assignmentService,
             blockingErrors,
             cancellationToken);
+        WantedReleaseTarget? wantedRelease = null;
+        if (wantedReleaseId is { } selectedWantedReleaseId)
+        {
+            try
+            {
+                wantedRelease = await WantedReleaseImport.LoadTargetAsync(
+                    context, collectionId, draft, selectedWantedReleaseId, includedTracks, cancellationToken);
+            }
+            catch (DomainException exception)
+            {
+                blockingErrors.Add(new ImportIssueResponse(exception.Code, exception.Message, IssueSeverityError));
+            }
+        }
+
         PreflightTarget target = isRecommendedRelease
             ? await LoadRecommendedTargetAsync(context, draft, includedTracks, cancellationToken)
             : await LoadPreflightTargetAsync(
@@ -69,6 +83,7 @@ public static partial class ReleaseImportConfirmationPreflightService
             collectionId,
             draft,
             includedTracks,
+            wantedRelease,
             blockingErrors.Count > 0,
             cancellationToken);
         if (blockingErrors.Count > 0)
@@ -83,9 +98,9 @@ public static partial class ReleaseImportConfirmationPreflightService
             includedTracks,
             cancellationToken);
 
-        int reusedTracks = includedTracks.Count(track => track.TrackMode == ReleaseImportTrackMode.Link);
-        int newTracks = includedTracks.Count(track => track.TrackMode == ReleaseImportTrackMode.Create);
-        int releaseOnlyTracks = includedTracks.Count(track => track.TrackMode == ReleaseImportTrackMode.ReleaseOnly);
+        int reusedTracks = trackPlanBuild.Plans.Count(track => track.TrackAction == ActionReuse);
+        int newTracks = trackPlanBuild.Plans.Count(track => track.TrackAction == ActionCreate);
+        int releaseOnlyTracks = trackPlanBuild.Plans.Count(track => track.TrackAction == ActionReleaseOnly);
         ReleaseImportConfirmationSummaryResponse summary = Summary(new PreflightSummaryInputs(
             IncludedTrackCount: includedTracks.Length,
             SkippedTrackCount: skippedTracks.Length,
@@ -104,14 +119,15 @@ public static partial class ReleaseImportConfirmationPreflightService
             target.ReviewOutcome,
             summary,
             [
-                .. Actions(summary),
+                .. Actions(summary, ownsWantedItem: target.DigitalOwnedItem?.Holding.Status == OwnershipStatus.Wanted),
                 .. isRecommendedRelease && blockingErrors.Count == 0
                     ? CollectionItemActions(draft, target)
                     : []
             ],
             [.. trackPlanBuild.Plans.OrderBy(track => track.Position ?? 9999).ThenBy(track => track.Title)],
             Issues(draft, allTracks),
-            blockingErrors);
+            blockingErrors,
+            target.WantedRelease?.Release.Id.Value);
     }
 
     private static async Task AddExternalBindingBlockingErrorAsync(
@@ -247,48 +263,4 @@ public static partial class ReleaseImportConfirmationPreflightService
 
         return errors;
     }
-
-    private static async Task<PreflightTarget> LoadPreflightTargetAsync(
-        DiscWeaveDbContext context,
-        CollectionId collectionId,
-        ReleaseImportDraft draft,
-        ReleaseImportDraftTrack[] includedTracks,
-        bool isBlocked,
-        CancellationToken cancellationToken)
-    {
-        if (isBlocked)
-        {
-            return new PreflightTarget(
-                OutcomeBlocked,
-                null,
-                null,
-                draft.SourceKind == ReleaseImportSourceKind.LocalFiles);
-        }
-
-        Release? exactDuplicate = await ReleaseImportConfirmationService.FindExistingReleaseForSelectedTracksAsync(
-            context,
-            collectionId,
-            draft,
-            includedTracks,
-            cancellationToken);
-        Release? partialDuplicate = exactDuplicate is null
-            ? await ReleaseImportConfirmationService.FindPartialDuplicateReleaseAsync(
-                context,
-                collectionId,
-                draft,
-                includedTracks,
-                cancellationToken)
-            : null;
-        Release? targetRelease = exactDuplicate ?? partialDuplicate;
-        OwnedItem? digitalOwnedItem = targetRelease is null || draft.SourceKind != ReleaseImportSourceKind.LocalFiles
-            ? null
-            : await FindDigitalOwnedItemAsync(context, collectionId, targetRelease.Id, cancellationToken);
-
-        return new PreflightTarget(
-            Outcome(exactDuplicate, partialDuplicate, false),
-            targetRelease,
-            digitalOwnedItem,
-            draft.SourceKind == ReleaseImportSourceKind.LocalFiles);
-    }
-
 }

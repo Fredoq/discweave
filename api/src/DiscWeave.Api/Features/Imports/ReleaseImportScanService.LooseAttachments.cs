@@ -75,6 +75,12 @@ public static partial class ReleaseImportScanService
 
         if (existingItems.Length == 1)
         {
+            // Files are the digital copy, so it is no longer only wanted.
+            if (existingItems[0].Holding.Status == OwnershipStatus.Wanted)
+            {
+                existingItems[0].UpdateHolding(existingItems[0].Holding.WithStatus(OwnershipStatus.Owned));
+            }
+
             return existingItems[0];
         }
 

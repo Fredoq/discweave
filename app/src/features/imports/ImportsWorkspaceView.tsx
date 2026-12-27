@@ -476,14 +476,14 @@ function ImportsDetailColumn({
           pendingAction={pendingAction}
           onChange={actions.updateDraft}
           onApplyExternalDiscogsRelease={actions.applyExternalDiscogsRelease}
-          onConfirm={() => {
+          onConfirm={(wantedReleaseId) => {
             if (
               draft.sourceKind === 'externalMetadata' &&
               draft.selectedOriginalBinding
             ) {
               void actions.confirmExternalOriginalDraft()
             } else {
-              void actions.confirmDraft()
+              void actions.confirmDraft(wantedReleaseId)
             }
           }}
           onRebindDiscogs={(request) => {
