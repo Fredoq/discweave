@@ -158,7 +158,7 @@ export function ReleaseTrackDetail({
             handleDraftTrackTitleChange(selectedDraftTrack.id, value)
           }
         />
-        <label className="release-track-year-field">
+        <label>
           <span>Track year</span>
           <input
             aria-label="Track year"
@@ -173,11 +173,6 @@ export function ReleaseTrackDetail({
               )
             }
           />
-          {isTrackYearInherited ? (
-            <span className="release-track-year-hint">
-              Inherited from release year.
-            </span>
-          ) : null}
         </label>
         <TrackDurationFields
           durationParts={selectedDraftTrack.durationParts}
@@ -218,6 +213,11 @@ export function ReleaseTrackDetail({
             }
           />
         </label>
+        {isTrackYearInherited ? (
+          <p className="release-track-year-hint">
+            Track year is inherited from the release year.
+          </p>
+        ) : null}
       </div>
       {usesCatalogTrack ? (
         <TrackArtistEditor

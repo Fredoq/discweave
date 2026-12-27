@@ -3,7 +3,7 @@ type: Workflow
 title: Review Workbench
 description: A collection-scoped review queue that separates actionable signals from optional completeness and preserves triage decisions.
 tags: [workflow, review, collection, metadata]
-timestamp: 2026-12-26T00:00:00Z
+timestamp: 2026-12-27T00:00:00Z
 ---
 
 # Review Workbench
@@ -50,6 +50,9 @@ still apply.
   or catalog mutation occurs.
 - Track title candidates still require the same known main-artist identity.
   A title alone, including an unattributed title, is insufficient evidence.
+- Tracks marked as having no title are never duplicate candidates: the shared
+  `Untitled` placeholder is not evidence. `Untitled 1` is a real title and is
+  still compared.
 - Owned and Needs Digitization mean present possession. Wanted and Sold copies
   do not create condition, storage, linked-file, or physical coverage tasks,
   and do not satisfy possession coverage for another copy.
