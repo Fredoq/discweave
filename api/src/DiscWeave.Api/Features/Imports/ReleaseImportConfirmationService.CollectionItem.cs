@@ -86,15 +86,16 @@ public sealed partial class ReleaseImportConfirmationService
             .. existingItems.Where(item => item.Holding.Medium.Code == catalogMedium.Code &&
                 item.Holding.Medium.Description == catalogMedium.Description)
         ];
-        if (sameMediumItems.Length > 0)
+        // A sold copy is history, so it does not stand for an owned one.
+        if (status == OwnershipStatus.Owned
+            ? sameMediumItems.Any(item => item.Holding.Status is OwnershipStatus.Owned or OwnershipStatus.NeedsDigitization)
+            : sameMediumItems.Length > 0)
         {
-            if (status != OwnershipStatus.Owned ||
-                sameMediumItems.Any(item => item.Holding.Status != OwnershipStatus.Wanted))
-            {
-                return null;
-            }
+            return null;
+        }
 
-            OwnedItem wantedItem = sameMediumItems[0];
+        if (sameMediumItems.FirstOrDefault(item => item.Holding.Status == OwnershipStatus.Wanted) is { } wantedItem)
+        {
             wantedItem.UpdateHolding(wantedItem.Holding.WithStatus(OwnershipStatus.Owned));
             return wantedItem;
         }
