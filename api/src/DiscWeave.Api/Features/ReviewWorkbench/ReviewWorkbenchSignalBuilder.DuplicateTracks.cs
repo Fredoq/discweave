@@ -12,8 +12,9 @@ public static partial class ReviewWorkbenchSignalBuilder
         TrackStackContext stacks)
     {
         // Different remixers mean different recordings, so they are never duplicates.
+        // Tracks without a title share only the "Untitled" placeholder, which proves nothing.
         return tracks
-            .Where(track => track.Title.Trim().Length > 0)
+            .Where(track => !track.HasNoTitle && track.Title.Trim().Length > 0)
             .GroupBy(track => (
                 Artist: artistIdentities[track.Id.Value],
                 Title: NormalizeGroupKey(track.Title.Trim()),

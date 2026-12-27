@@ -174,6 +174,48 @@ public sealed partial class ReviewWorkbenchEndpointTests
         Assert.Equal(JsonValueKind.Null, item.GetProperty("stackReview").GetProperty("suggestedOriginalTrackId").ValueKind);
     }
 
+    [Fact(DisplayName = "Tracks without a title are never duplicate candidates")]
+    public async Task Tracks_without_a_title_are_never_duplicate_candidates()
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        foreach (string title in new[] { "Untitled", "Untitled", "[untitled]", "Untitled (Dub)", "Untitled (Dub)" })
+        {
+            _ = await CreateCreditedTrackAsync(client, title, ["Kassem Mosse"]);
+        }
+
+        Assert.Empty(await ReviewItemsAsync(client, "duplicateCandidates"));
+
+        Guid first = await CreateCreditedTrackAsync(client, "Untitled 1", ["Kassem Mosse"]);
+        Guid second = await CreateCreditedTrackAsync(client, "Untitled 1", ["Kassem Mosse"]);
+
+        JsonElement duplicate = Assert.Single(await ReviewItemsAsync(client, "duplicateCandidates"));
+        Assert.Equal(new[] { first, second }.Order(), TargetIds(duplicate).Order());
+    }
+
+    [Fact(DisplayName = "Marking tracks as having no title closes their open duplicate issue")]
+    public async Task Marking_tracks_as_having_no_title_closes_their_open_duplicate_issue()
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        Guid[] tracks =
+        [
+            await CreateCreditedTrackAsync(client, "No Name", ["Kassem Mosse"]),
+            await CreateCreditedTrackAsync(client, "No Name", ["Kassem Mosse"])
+        ];
+        _ = Assert.Single(await ReviewItemsAsync(client, "duplicateCandidates"));
+
+        object[] credits = [new { name = "Kassem Mosse", role = "mainArtist" }];
+        foreach (Guid track in tracks)
+        {
+            using JsonDocument marked = await SendJsonAsync(
+                client.PutAsJsonAsync($"/api/tracks/{track}", new { title = "No Name", hasNoTitle = true, credits }),
+                HttpStatusCode.OK);
+        }
+
+        Assert.Empty(await ReviewItemsAsync(client, "duplicateCandidates"));
+    }
+
     private static async Task<JsonElement[]> ReviewItemsAsync(HttpClient client, string category)
     {
         using JsonDocument list = await GetJsonAsync(client, $"/api/review-workbench/items?category={category}&limit=100", HttpStatusCode.OK);

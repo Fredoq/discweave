@@ -1,5 +1,10 @@
 # OKF Maintenance Log
 
+## 2026-12-27
+
+- Tracks marked as having no title are never duplicate candidates. See
+  [Review Workbench](workflows/review-workbench.md).
+
 ## 2026-12-26
 
 - Differing ratings no longer block a track merge: the user chooses the rating to
