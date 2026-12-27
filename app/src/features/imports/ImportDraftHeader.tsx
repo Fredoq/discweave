@@ -33,14 +33,14 @@ function DiscogsDraftSummary({
     ? safeDiscogsUrl(source.sourceUrl, source.externalId)
     : null
   const labelId = openedFromLabel(draft.id)
+  const addedTo =
+    draft.collectionItemIntent?.kind === 'newOwned' ? 'collection' : 'Wanted'
 
   return (
     <>
       <p>
         {draft.status === 'confirmed'
-          ? draft.collectionItemIntent?.kind === 'newOwned'
-            ? 'Added to collection.'
-            : 'Added to Wanted.'
+          ? `Added to ${addedTo}.`
           : 'Prefilled from Discogs. Your edits are kept.'}
       </p>
       {discogsUrl || labelId ? (

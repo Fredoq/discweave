@@ -31,6 +31,7 @@ export function ReleaseImportCollectionItemIntentEditor({
   const current = intent ?? { kind: 'newWanted' as const, medium: null }
   const medium =
     current.kind === 'reuseExisting' ? current.expectedMedium : current.medium
+  const collectionHint = `You already have it. ${linkedTrackCount} of ${trackCount} tracks are linked to your collection; a digital copy uses their files.`
 
   return (
     <section className="release-form-section imports-release-section">
@@ -50,6 +51,7 @@ export function ReleaseImportCollectionItemIntentEditor({
           <div className="import-track-target-options">
             <label className="import-track-target-option">
               <input
+                aria-label="Wanted, You do not have this release yet"
                 checked={current.kind === 'newWanted'}
                 name="import-collection-status"
                 type="radio"
@@ -62,6 +64,7 @@ export function ReleaseImportCollectionItemIntentEditor({
             </label>
             <label className="import-track-target-option">
               <input
+                aria-label={`Collection, ${collectionHint}`}
                 checked={current.kind === 'newOwned'}
                 name="import-collection-status"
                 type="radio"
@@ -69,11 +72,7 @@ export function ReleaseImportCollectionItemIntentEditor({
               />
               <span className="import-track-target-copy">
                 <strong>Collection</strong>
-                <small>
-                  You already have it. {linkedTrackCount} of {trackCount} tracks
-                  are linked to your collection; a digital copy uses their
-                  files.
-                </small>
+                <small>{collectionHint}</small>
               </span>
             </label>
           </div>
