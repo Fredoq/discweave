@@ -19,13 +19,12 @@ public static partial class ExportsEndpointRouteBuilderExtensions
     private static async Task<IResult> RestoreJsonAsync(
         ExportSnapshotResponse snapshot,
         HttpRequest request,
-        DiscWeaveDbContext context,
-        IUnitOfWork unitOfWork,
         ICurrentCollection currentCollection,
-        IDatabaseBackupService backups,
-        FollowedLabelsStore followedLabels,
+        [AsParameters] JsonRestoreServices services,
         CancellationToken cancellationToken)
     {
+        (DiscWeaveDbContext context, IUnitOfWork unitOfWork, IDatabaseBackupService backups, FollowedLabelsStore followedLabels) = services;
+
         if (!request.Headers.TryGetValue(RestoreConfirmationHeader, out Microsoft.Extensions.Primitives.StringValues confirmation) ||
             !confirmation.Contains(RestoreConfirmationValue, StringComparer.Ordinal))
         {
