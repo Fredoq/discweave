@@ -39,9 +39,12 @@ public static partial class ReleaseImportConfirmationPreflightService
             return ActionCreate;
         }
 
-        ReleaseTrack? releaseTrack = target.WantedRelease is { } wantedRelease
-            ? wantedRelease.KeptRow(draftTrack)
-            : draftTrack.SelectedTrackId is { } trackId ? ResolveReleaseTrack(target.Release, trackId, draftTrack) : null;
+        ReleaseTrack? releaseTrack = (target.WantedRelease, draftTrack.SelectedTrackId) switch
+        {
+            ({ } wantedRelease, _) => wantedRelease.KeptRow(draftTrack),
+            (null, { } trackId) => ResolveReleaseTrack(target.Release, trackId, draftTrack),
+            _ => null
+        };
         if (releaseTrack is null)
         {
             return ActionCreate;

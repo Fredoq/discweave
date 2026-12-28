@@ -90,7 +90,9 @@ export function ImportConfirmationDialog({
             The Wanted release keeps its details, tracks, and cover. A missing
             cover is taken from this import.
           </p>
-        ) : summary.reusedReleases > 0 || summary.updatedReleases > 0 ? (
+        ) : null}
+        {preflight.outcome !== 'wantedRelease' &&
+        (summary.reusedReleases > 0 || summary.updatedReleases > 0) ? (
           <p className="imports-status">
             The existing release cover will be kept. Change it in release detail
             after import.

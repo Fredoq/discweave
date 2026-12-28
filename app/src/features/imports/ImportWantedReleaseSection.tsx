@@ -37,6 +37,7 @@ export function ImportWantedReleaseSection({
           {wanted.matches.map((match) => (
             <label className="import-track-target-option" key={match.releaseId}>
               <input
+                aria-label={matchLabel(match)}
                 checked={wanted.selectedId === match.releaseId}
                 name="import-wanted-release"
                 type="radio"
@@ -51,20 +52,16 @@ export function ImportWantedReleaseSection({
                     </span>
                   ) : null}
                 </span>
-                <span>
-                  {[match.artistNames.join(', '), match.year]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </span>
+                <span>{matchFacts(match).join(' · ')}</span>
                 <small>
-                  {match.matchedTrackCount} of {match.includedTrackCount} files
-                  match its tracks. {copyChange(match)}
+                  {matchedFiles(match)} {copyChange(match)}
                 </small>
               </span>
             </label>
           ))}
           <label className="import-track-target-option">
             <input
+              aria-label="Separate release, Leaves the Wanted release as it is"
               checked={wanted.selectedId === null}
               name="import-wanted-release"
               type="radio"
@@ -79,6 +76,25 @@ export function ImportWantedReleaseSection({
       </fieldset>
     </section>
   )
+}
+
+function matchLabel(match: ImportWantedMatch) {
+  return [
+    match.title,
+    match.isSameDiscogsRelease ? 'Same Discogs release' : null,
+    ...matchFacts(match),
+    `${matchedFiles(match)} ${copyChange(match)}`,
+  ]
+    .filter(Boolean)
+    .join(', ')
+}
+
+function matchFacts(match: ImportWantedMatch) {
+  return [match.artistNames.join(', '), match.year].filter(Boolean)
+}
+
+function matchedFiles(match: ImportWantedMatch) {
+  return `${match.matchedTrackCount} of ${match.includedTrackCount} files match its tracks.`
 }
 
 function copyChange(match: ImportWantedMatch) {

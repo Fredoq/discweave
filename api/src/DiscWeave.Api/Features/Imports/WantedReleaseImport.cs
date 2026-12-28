@@ -170,9 +170,12 @@ internal static class WantedReleaseImport
     private static ReleaseRow ToRow(ReleaseTrack row, Dictionary<TrackId, Track> catalogTracks)
     {
         Track? track = row.TrackId is { } trackId ? catalogTracks.GetValueOrDefault(trackId) : null;
-        string? title = track is null
-            ? row.TitleOverride is PresentOptionalValue<string> rowTitle && !row.HasNoTitle ? rowTitle.Value : null
-            : track.HasNoTitle ? null : track.Title;
+        string? title = (track, row.TitleOverride) switch
+        {
+            ({ HasNoTitle: false }, _) => track.Title,
+            (null, PresentOptionalValue<string> rowTitle) when !row.HasNoTitle => rowTitle.Value,
+            _ => null
+        };
         TimeSpan? duration = (track?.Details ?? row.Details).Duration is PresentOptionalValue<TimeSpan> present
             ? present.Value
             : null;

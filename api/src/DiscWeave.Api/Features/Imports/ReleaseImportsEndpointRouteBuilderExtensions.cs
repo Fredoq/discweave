@@ -187,13 +187,11 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
         {
             await ApplyDraftUpdateAsync(request, draft, context, cancellationToken);
             ReleaseImportConfirmationPreflightResponse? response = await ReleaseImportConfirmationPreflightService.PreflightAsync(
-                sessionId,
-                draftId,
+                new ReleaseImportConfirmationSelection(sessionId, draftId, wantedReleaseId),
                 context,
                 currentCollection.CollectionId,
                 assignmentService,
                 bindingValidator,
-                wantedReleaseId,
                 cancellationToken);
             return response is null
                 ? ReleaseImportDraftNotFound()

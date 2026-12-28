@@ -273,10 +273,11 @@ together with a shared main artist or at least half of the files matching its
 tracks. The offer is preselected when a digital copy is wanted; the collector
 can always choose a separate release. Each file goes to one tracklist row, found
 by its linked Track, then by title, then by the same number and nearly the same
-length. A matched row keeps its Track, title, and credits. A file without a row
-adds one, and a release-only row receives the new Track. The Wanted release
-keeps its details; only a missing cover and missing external sources come from
-the import. Confirmation changes the wanted digital copy to Owned, or adds an
+length. A matched row keeps its Track, title, and credits, unless the collector
+linked the file to another Track; then only the row's Track changes. A file
+without a row adds one, and a release-only row receives the new Track. The Wanted
+release keeps its details; only a missing cover and missing external sources come
+from the import, and never those of a different edition. Confirmation changes the wanted digital copy to Owned, or adds an
 Owned digital copy and leaves a wanted physical copy as it is.
 
 Accepted parser-generated BestEffort relation suggestions preserve their

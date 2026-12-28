@@ -12,17 +12,15 @@ namespace DiscWeave.Api.Features.Imports;
 public static partial class ReleaseImportConfirmationPreflightService
 {
     public static async Task<ReleaseImportConfirmationPreflightResponse?> PreflightAsync(
-        Guid sessionId,
-        Guid draftId,
+        ReleaseImportConfirmationSelection selection,
         DiscWeaveDbContext context,
         CollectionId collectionId,
         TrackStackAssignmentService assignmentService,
         IExternalReleaseBindingValidator bindingValidator,
-        Guid? wantedReleaseId,
         CancellationToken cancellationToken)
     {
-        var typedSessionId = new ReleaseImportSessionId(sessionId);
-        var typedDraftId = new ReleaseImportDraftId(draftId);
+        var typedSessionId = new ReleaseImportSessionId(selection.SessionId);
+        var typedDraftId = new ReleaseImportDraftId(selection.DraftId);
         PreflightDraftContext? draftContext = await LoadPreflightDraftContextAsync(context, collectionId, typedSessionId, typedDraftId, cancellationToken);
         if (draftContext is null)
         {
@@ -63,7 +61,7 @@ public static partial class ReleaseImportConfirmationPreflightService
             blockingErrors,
             cancellationToken);
         WantedReleaseTarget? wantedRelease = null;
-        if (wantedReleaseId is { } selectedWantedReleaseId)
+        if (selection.WantedReleaseId is { } selectedWantedReleaseId)
         {
             try
             {

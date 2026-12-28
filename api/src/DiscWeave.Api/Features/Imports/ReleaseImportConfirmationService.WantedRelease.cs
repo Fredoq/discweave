@@ -37,9 +37,32 @@ public sealed partial class ReleaseImportConfirmationService
                 release.Summary.Metadata, release.Id, scope.CollectionId, scope.Draft, cancellationToken)));
         }
 
-        if (release.ExternalSources.Count == 0)
+        release.UnionExternalSources(MissingSources(release.ExternalSources, catalogExternalSources));
+    }
+
+    /// <summary>
+    /// Sources of a provider that names another edition than the release does are left out.
+    /// </summary>
+    private static ExternalSourceReference[] MissingSources(
+        IReadOnlyCollection<ExternalSourceReference> existing,
+        IReadOnlyList<ExternalSourceReference> imported)
+    {
+        HashSet<string> conflictingProviders =
+        [
+            .. imported
+                .Where(source => existing.Any(known => IsSameKind(known, source)) &&
+                    !existing.Any(known => IsSameKind(known, source) && known.ExternalId == source.ExternalId))
+                .Select(source => source.ProviderName)
+        ];
+        return
+        [
+            .. imported.Where(source => !conflictingProviders.Contains(source.ProviderName) &&
+                !existing.Any(known => IsSameKind(known, source)))
+        ];
+
+        static bool IsSameKind(ExternalSourceReference left, ExternalSourceReference right)
         {
-            release.ReplaceExternalSources(catalogExternalSources);
+            return left.ProviderName == right.ProviderName && left.ResourceType == right.ResourceType;
         }
     }
 
@@ -78,15 +101,24 @@ public sealed partial class ReleaseImportConfirmationService
                 Track track = await ResolveTrackAsync(scope.Context, scope.CollectionId, draftTrack, cancellationToken);
                 resolvedTracks.Add(new ResolvedDraftTrack(draftTrack, track));
                 resolvedTrackMaps.TrackIdsByDraftTrackId[draftTrack.Id] = track.Id;
-                row = ReleaseTrack.Create(track.Id, position);
+                if (replacedRow is { TrackId: not null })
+                {
+                    // The collector chose another track for this row; the rest of the row stays.
+                    replacedRow.RelinkTrack(track.Id);
+                    row = replacedRow;
+                }
+                else
+                {
+                    row = ReleaseTrack.Create(track.Id, position);
+                }
             }
 
-            if (replacedRow is not null)
+            if (replacedRow != row)
             {
-                _ = rows.Remove(replacedRow);
+                _ = replacedRow is not null && rows.Remove(replacedRow);
+                rows.Add(row);
             }
 
-            rows.Add(row);
             resolvedTrackMaps.ReleaseTrackIdsByDraftTrackId[draftTrack.Id] = row.Id;
             isChanged = true;
         }

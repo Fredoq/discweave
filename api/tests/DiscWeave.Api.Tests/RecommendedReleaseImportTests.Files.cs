@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 
 namespace DiscWeave.Api.Tests;
@@ -58,6 +59,51 @@ public sealed partial class RecommendedReleaseImportTests
         JsonNode items = JsonNode.Parse(await client.GetStringAsync("/api/owned-items"))!["items"]!;
         Assert.Equal(["cd wanted", "digital owned"],
             items.AsArray().Select(item => $"{item!["medium"]!["type"]} {item["status"]}").Order());
+    }
+
+    [Fact]
+    public async Task Files_linked_to_another_track_relink_the_wanted_row_and_add_missing_sources()
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
+            services => FakeExternalMetadataProvider.Register(services, Provider()));
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        await AddToWantedAsync(client);
+        string trackId = await CreateTrackAsync(client, "A recording (Club Mix)", "A test artist");
+        JsonObject session = await ScanAsync(client, "A verified release", ("A recording", "A test artist"));
+        JsonNode draft = session["drafts"]![0]!;
+        string route = $"/api/imports/{session["id"]}/drafts/{draft["id"]}";
+        JsonNode match = Assert.Single((await PostAsync(client, $"{route}/wanted-matches", draft)).AsArray())!;
+        string releaseRoute = $"/api/releases/{match["releaseId"]}";
+        JsonNode before = JsonNode.Parse(await client.GetStringAsync(releaseRoute))!;
+        draft["tracks"]![0]!["trackMode"] = "link";
+        draft["tracks"]![0]!["selectedTrackId"] = trackId;
+        const string musicBrainzId = "77777777-7777-7777-7777-777777777777";
+        draft["externalSources"] = new JsonArray(
+            Source("discogs", "999", "https://www.discogs.com/release/999"),
+            Source("musicbrainz", musicBrainzId, $"https://musicbrainz.org/release/{musicBrainzId}"));
+        using HttpResponseMessage save = await client.PutAsJsonAsync(route, draft);
+        Assert.True(save.IsSuccessStatusCode, await save.Content.ReadAsStringAsync());
+
+        _ = await PostAsync(client, $"{route}/confirm?wantedReleaseId={match["releaseId"]}", null);
+
+        JsonNode after = JsonNode.Parse(await client.GetStringAsync(releaseRoute))!;
+        JsonNode row = Assert.Single(after["tracklist"]!.AsArray())!;
+        Assert.Equal(before["tracklist"]![0]!["releaseTrackId"]!.GetValue<string>(), row["releaseTrackId"]!.GetValue<string>());
+        Assert.Equal(trackId, row["trackId"]!.GetValue<string>());
+        _ = Assert.Single(row["linkedLocalFiles"]!.AsArray());
+        Assert.Equal(["12345", musicBrainzId],
+            after["externalSources"]!.AsArray().Select(source => source!["externalId"]!.GetValue<string>()).Order());
+
+        static JsonObject Source(string provider, string id, string url)
+        {
+            return new JsonObject
+            {
+                ["providerCode"] = provider,
+                ["resourceType"] = "release",
+                ["externalId"] = id,
+                ["sourceUrl"] = url
+            };
+        }
     }
 
     [Fact]
