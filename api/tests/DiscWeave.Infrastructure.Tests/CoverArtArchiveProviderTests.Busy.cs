@@ -49,6 +49,20 @@ public sealed partial class CoverArtArchiveProviderTests
     }
 
     [Fact]
+    public async Task Covers_name_Internet_Archive_when_the_redirect_destination_declines()
+    {
+        var handler = new FakeHandler(request => request.RequestUri!.Host == "coverartarchive.org"
+            ? Redirect("https://archive.org/download/mbid-test/index.json")
+            : Busy(HttpStatusCode.ServiceUnavailable));
+
+        DomainException exception = await Assert.ThrowsAsync<DomainException>(() =>
+            RunAsync(handler, provider => provider.GetFrontCoversAsync(Edition, CancellationToken.None)));
+
+        Assert.StartsWith("Internet Archive is overloaded", exception.Message, StringComparison.Ordinal);
+        Assert.Equal(4, handler.Requests.Count);
+    }
+
+    [Fact]
     public async Task Search_waits_for_the_requested_retry_delay()
     {
         var time = new FakeTimeProvider();

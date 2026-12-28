@@ -35,7 +35,6 @@ public sealed partial class CoverArtArchiveProvider
             if (IsBusy(response.StatusCode))
             {
                 TimeSpan delay = BusyRetryDelay(response, uri, busyRetries++);
-                response.Dispose();
                 await Task.Delay(delay, _time, token).ConfigureAwait(false);
                 continue;
             }
@@ -54,16 +53,25 @@ public sealed partial class CoverArtArchiveProvider
         TimeSpan? requested = response.Headers.RetryAfter?.Delta
             ?? (response.Headers.RetryAfter?.Date is DateTimeOffset date ? date - _time.GetUtcNow() : null);
         var delay = TimeSpan.FromSeconds(Math.Clamp(requested?.TotalSeconds ?? (retry + 1), 1, 60));
-        bool isMusicBrainz = uri.Host.Equals("musicbrainz.org", StringComparison.OrdinalIgnoreCase);
-        if (isMusicBrainz)
+        if (uri.Host.Equals("musicbrainz.org", StringComparison.OrdinalIgnoreCase))
         {
             // Other MusicBrainz operations share the gate and must back off too.
             _gate.Defer(delay);
         }
         bool giveUp = retry >= _options.MaxRetries || requested > TimeSpan.FromSeconds(_options.MaxRetryAfterSeconds);
         return giveUp
-            ? throw Error("busy", $"{(isMusicBrainz ? "MusicBrainz" : "Cover Art Archive")} is overloaded or limiting requests right now")
+            ? throw Error("busy", $"{ServiceName(uri)} is overloaded or limiting requests right now")
             : delay;
+    }
+
+    private static string ServiceName(Uri uri)
+    {
+        return uri.IdnHost.ToUpperInvariant() switch
+        {
+            "MUSICBRAINZ.ORG" => "MusicBrainz",
+            "COVERARTARCHIVE.ORG" => "Cover Art Archive",
+            _ => "Internet Archive"
+        };
     }
 
     private static bool IsRedirect(HttpStatusCode status)

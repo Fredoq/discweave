@@ -83,8 +83,8 @@ A 429 or 503 response is retried up to `MusicBrainz:MaxRetries` times within the
 operation deadline. `Retry-After` is honored up to
 `MusicBrainz:MaxRetryAfterSeconds`; a longer wait fails immediately. Without the
 header, retries wait one and then two seconds. If the service still declines,
-the error names MusicBrainz or Cover Art Archive as overloaded or limiting
-requests.
+the error names the host that declined (MusicBrainz, Cover Art Archive, or
+Internet Archive) as overloaded or limiting requests.
 
 No background search or bulk artwork harvesting runs.
 
