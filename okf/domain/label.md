@@ -68,10 +68,19 @@ editions, and release histories often define what a collector owns.
   comparison assists search and candidate matching; it does not establish release
   identity. Keep suffixes and format markers. Do not infer releases from gaps in
   a numerical sequence or collapse records with absent catalog numbers.
-- An exact Discogs release ID identifies a recorded edition. Possible matches
-  require local evidence and remain explicitly uncertain. Unmatched means not
-  matched, not missing from the collection. Owned and Wanted are independent
-  statuses derived from recorded collection items, not from metadata alone.
+- An exact Discogs release ID identifies a recorded edition. A catalog number
+  match has the same artist, title, and number on this label but no recorded
+  Discogs identity.
+- A release on this label with the same artist and title under another number, or
+  without a recorded number, is shown as the same release under another number.
+  The collector can add the Discogs number to it and undo that, or add a separate
+  release. Nothing is added automatically: a single and an album can share a
+  title. A release explicitly marked as having no catalog number is not offered.
+- An added number goes after the recorded ones, because the first number is used
+  to name files. Adding a number does not link the release to that Discogs
+  edition: the recorded copy can be a different format.
+- Unmatched means not matched, not missing from the collection. Owned and Wanted
+  are independent statuses derived from recorded collection items, not from metadata alone.
 - Different editions are not automatically merged. Catalog browsing does not
   write releases, change files, or synchronize a Discogs account's wantlist.
   Add release opens the release as an editable import draft that goes to Wanted

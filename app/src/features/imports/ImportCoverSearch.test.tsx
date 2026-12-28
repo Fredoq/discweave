@@ -173,7 +173,9 @@ describe('external import covers', () => {
     render(<ImportCoverPicker {...callbacks} />)
     const user = await openSearch()
     await user.click(screen.getByRole('button', { name: 'Search editions' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Offline')
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Offline. Search again or choose the edition again to retry.',
+    )
     await user.click(screen.getByRole('button', { name: 'Search editions' }))
     await user.click(
       await screen.findByRole('button', { name: 'Show covers for Album' }),

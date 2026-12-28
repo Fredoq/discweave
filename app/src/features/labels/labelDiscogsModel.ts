@@ -12,6 +12,33 @@ export function hasCatalogNumber(value: string) {
     catalogSearchKey(value).length > 0 && value.trim().toLowerCase() !== 'none'
   )
 }
+// Mirrors the server's matching after one release gained a number, so loaded
+// pages stay in place instead of being requested from Discogs again.
+export function withAddedCatalogNumber(
+  items: LabelDiscogsRelease[],
+  releaseId: string,
+  catalogNumber: string,
+  catalogNumbers: string[],
+) {
+  const key = catalogSearchKey(catalogNumber)
+  return items.map((item): LabelDiscogsRelease => {
+    if (!item.matches.some((match) => match.releaseId === releaseId))
+      return item
+    const matches = item.matches.map((match) =>
+      match.releaseId === releaseId ? { ...match, catalogNumbers } : match,
+    )
+    if (
+      item.matchKind === 'otherNumber' &&
+      catalogSearchKey(item.catalogNumber) === key
+    )
+      return {
+        ...item,
+        matchKind: 'catalogNumber',
+        matches: matches.filter((match) => match.releaseId === releaseId),
+      }
+    return { ...item, matches }
+  })
+}
 export function suggestedCatalogPrefix(value: string) {
   if (!hasCatalogNumber(value)) return ''
   const key = catalogSearchKey(value)

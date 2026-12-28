@@ -14,12 +14,14 @@ export function LabelDiscogsCatalog({
   labelId,
   labelName,
   onNavigate,
+  onCatalogChanged = () => {},
 }: Readonly<{
   labelId: string
   labelName: string
   onNavigate: (url: string) => boolean
+  onCatalogChanged?: () => void
 }>) {
-  const catalog = useLabelDiscogs(labelId, onNavigate)
+  const catalog = useLabelDiscogs(labelId, onNavigate, onCatalogChanged)
   const [query, setQuery] = useState('')
   const [chooserOpen, setChooserOpen] = useState(false)
   const [prefixOpen, setPrefixOpen] = useState(false)
@@ -216,6 +218,7 @@ export function LabelDiscogsCatalog({
             items={visible}
             busy={catalog.pending}
             onWanted={(id) => void catalog.wanted(id)}
+            onAddNumber={(target) => void catalog.addNumber(target)}
           />
           {!catalog.pending && catalog.page && visible.length === 0 ? (
             <p className="label-discogs-empty">
