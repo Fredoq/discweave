@@ -29,6 +29,7 @@ type LabelsWorkspaceProps = {
   labels: LabelRecord[]
   locationSearch?: string
   onAddLabel?: (label: LabelRecord) => void
+  onCatalogChanged?: () => void
   onDeleteLabel?: (labelId: string) => void
   onNavigateToUrl?: (url: string) => boolean
   onManualEntryClose?: () => void
@@ -42,6 +43,7 @@ export function LabelsWorkspace({
   labels,
   locationSearch = window.location.search,
   onAddLabel,
+  onCatalogChanged,
   onDeleteLabel,
   onManualEntryClose = () => {},
   onNavigateToUrl = navigateLabelCatalog,
@@ -213,6 +215,7 @@ export function LabelsWorkspace({
             key={`detail-${selectedLabel.id}-${linkedView}`}
             initialView={linkedView}
             label={selectedLabel}
+            onCatalogChanged={onCatalogChanged}
             onNavigateToUrl={onNavigateToUrl}
             onDelete={() => handleDeleteLabel(selectedLabel.id)}
             onEdit={() => handleEditLabel(selectedLabel.id)}
@@ -290,12 +293,14 @@ export function LabelEntryForm({
 function LabelDetailPanel({
   initialView,
   label,
+  onCatalogChanged,
   onNavigateToUrl,
   onDelete,
   onEdit,
 }: Readonly<{
   initialView: LabelView
   label: LabelSummary
+  onCatalogChanged?: () => void
   onNavigateToUrl: (url: string) => boolean
   onDelete: () => void
   onEdit: () => void
@@ -372,6 +377,7 @@ function LabelDetailPanel({
           labelId={label.id}
           labelName={label.name}
           onNavigate={onNavigateToUrl}
+          onCatalogChanged={onCatalogChanged}
         />
       ) : (
         <div className="labels-collection-content">

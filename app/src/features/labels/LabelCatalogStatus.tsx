@@ -6,6 +6,7 @@ export function LabelCatalogFeedback({
   hidden,
 }: Readonly<{ catalog: ReturnType<typeof useLabelDiscogs>; hidden: boolean }>) {
   if (hidden) return null
+  const { addedNumber } = catalog
   return (
     <>
       {catalog.error ? (
@@ -32,6 +33,21 @@ export function LabelCatalogFeedback({
         <output className="label-discogs-feedback label-collection-note">
           {catalog.notice}
         </output>
+      ) : null}
+      {addedNumber ? (
+        <div className="label-discogs-feedback label-discogs-actions">
+          <output>
+            <strong>{addedNumber.catalogNumber}</strong> added to{' '}
+            <strong>{addedNumber.title}</strong>.
+          </output>
+          <button
+            type="button"
+            className="label-text-button"
+            onClick={() => void catalog.undoNumber(addedNumber)}
+          >
+            Undo
+          </button>
+        </div>
       ) : null}
       {catalog.pending ? (
         <div className="label-discogs-feedback label-discogs-actions">
@@ -100,10 +116,11 @@ export function LabelCatalogFooter({
         <summary>Understanding unmatched entries</summary>
         <p>
           An unmatched edition is not necessarily missing from your collection.
-          Possible matches need your review; no records are merged
-          automatically. Prefixes are inferred from loaded numbers, not official
-          series. Entries without a number remain available when all prefixes
-          are shown.
+          The same release under another number matches by artist and title on
+          this label, so check it before adding the number: a single and an
+          album can share a title. Nothing is added or merged automatically.
+          Prefixes are inferred from loaded numbers, not official series.
+          Entries without a number remain available when all prefixes are shown.
         </p>
       </details>
       <span className="label-discogs-attribution">

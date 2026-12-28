@@ -313,6 +313,7 @@ export function renderWorkspace(
           onNavigateToUrl={catalogState.onNavigateToUrl}
           locationSearch={catalogState.locationSearch}
           onAddLabel={catalogState.onAddLabel}
+          onCatalogChanged={catalogState.onCatalogChanged}
           onDeleteLabel={catalogState.onDeleteLabel}
           onManualEntryClose={onManualEntryClose}
           onUpdateLabel={catalogState.onUpdateLabel}

@@ -35,15 +35,16 @@ public sealed class LabelDiscogsCatalogMatcherTests
         var credit = Credit.Create(collection, CreditId.New(), CreditContributor.FromArtist(Person.Create(collection, ArtistId.New(), "Artist")), CreditTarget.ForRelease(release.Id), CreditRole.MainArtist);
         DiscogsLabelCatalogItem[] items = [new("123", "ABC001", "Artist", "Album", 2000, "LP"), new("124", "ABC002", "Artist", "Album", 2000, "LP")];
         LabelDiscogsCatalogItemResponse[] result = LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], []);
-        Assert.Equal("possible", result[0].MatchKind);
-        Assert.Equal("unmatched", result[1].MatchKind);
+        Assert.Equal("catalogNumber", result[0].MatchKind);
+        Assert.Equal("otherNumber", result[1].MatchKind);
+        Assert.Equal("abc 001", Assert.Single(Assert.Single(result[1].Matches).CatalogNumbers));
         Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(LabelId.New(), items, [release], [credit], [])[0].MatchKind);
         Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [])[0].MatchKind);
         Assert.Equal("abc 001", release.Labels[0].CatalogNumber.Match(value => value, () => ""));
     }
 
-    [Fact(DisplayName = "Artist suffixes and explicitly various artist releases remain only possible matches")]
-    public void Artist_suffixes_and_explicitly_various_artist_releases_remain_only_possible_matches()
+    [Fact(DisplayName = "Artist suffixes and explicitly various artist releases do not become edition matches")]
+    public void Artist_suffixes_and_explicitly_various_artist_releases_do_not_become_edition_matches()
     {
         var collection = CollectionId.New();
         var label = LabelId.New();
@@ -52,12 +53,29 @@ public sealed class LabelDiscogsCatalogMatcherTests
         var artist = Person.Create(collection, ArtistId.New(), "Artist");
         var credit = Credit.Create(collection, CreditId.New(), CreditContributor.FromArtist(artist), CreditTarget.ForRelease(release.Id), CreditRole.MainArtist);
         DiscogsLabelCatalogItem[] items = [new("123", "ABC001", "Artist (2)", "Album", 2000, "LP")];
-        Assert.Equal("possible", LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], [])[0].MatchKind);
+        Assert.Equal("catalogNumber", LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], [])[0].MatchKind);
         release.UpdateArtistDisplay(true);
         DiscogsLabelCatalogItem[] various = [new("124", "ABC001", "Various", "Album", 2000, "LP")];
-        Assert.Equal("possible", LabelDiscogsCatalogMatcher.Match(label, various, [release], [], [])[0].MatchKind);
+        Assert.Equal("catalogNumber", LabelDiscogsCatalogMatcher.Match(label, various, [release], [], [])[0].MatchKind);
         release.UpdateArtistDisplay(false);
         Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, various, [release], [], [])[0].MatchKind);
+    }
+
+    [Fact(DisplayName = "A release with an unrecorded number is offered but one marked as unnumbered is not")]
+    public void A_release_with_an_unrecorded_number_is_offered_but_one_marked_as_unnumbered_is_not()
+    {
+        var collection = CollectionId.New();
+        var label = LabelId.New();
+        var release = Release.Create(collection, ReleaseId.New(), "Album");
+        var credit = Credit.Create(collection, CreditId.New(), CreditContributor.FromArtist(Person.Create(collection, ArtistId.New(), "Artist")), CreditTarget.ForRelease(release.Id), CreditRole.MainArtist);
+        DiscogsLabelCatalogItem[] items = [new("123", "ABC001", "Artist", "Album", 2000, "LP"), new("124", "none", "Artist", "Album", 2000, "CD")];
+        release.UpdateLabels(false, [ReleaseLabel.Create(label, Optional.Missing<string>(), false)]);
+        LabelDiscogsCatalogItemResponse[] unrecorded = LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], []);
+        Assert.Equal("otherNumber", unrecorded[0].MatchKind);
+        Assert.Empty(Assert.Single(unrecorded[0].Matches).CatalogNumbers);
+        Assert.Equal("unmatched", unrecorded[1].MatchKind);
+        release.UpdateLabels(false, [ReleaseLabel.Create(label, Optional.Missing<string>(), true)]);
+        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], [])[0].MatchKind);
     }
 
     [Theory(DisplayName = "Unknown catalog numbers do not become identifiers")]

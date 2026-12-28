@@ -40,6 +40,27 @@ describe('Label Discogs transport', () => {
       }),
     )
   })
+  it('sends a catalog number and its undo for one release', async () => {
+    const response = { changed: true, catalogNumbers: ['50WCD06'] }
+    const fetch = vi
+      .fn()
+      .mockImplementation(() =>
+        Promise.resolve(new Response(JSON.stringify(response))),
+      )
+    vi.stubGlobal('fetch', fetch)
+    const signal = new AbortController().signal
+    await labelDiscogsApi.addNumber('a/b', 'release', '50WCD06', signal)
+    await labelDiscogsApi.undoNumber('a/b', 'release', '50WCD06', signal)
+    const init: unknown = expect.objectContaining({
+      method: 'POST',
+      signal,
+      body: JSON.stringify({ releaseId: 'release', catalogNumber: '50WCD06' }),
+    })
+    expect(fetch.mock.calls).toEqual([
+      ['/api/labels/a%2Fb/catalog-numbers', init],
+      ['/api/labels/a%2Fb/catalog-numbers/undo', init],
+    ])
+  })
   it('does not turn a missing catalog into a successful empty result', async () => {
     vi.stubGlobal(
       'fetch',

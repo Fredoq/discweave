@@ -16,6 +16,8 @@ vi.mock('./labelDiscogsApi', () => ({
     search: vi.fn(),
     save: vi.fn(),
     page: vi.fn(),
+    addNumber: vi.fn(),
+    undoNumber: vi.fn(),
   },
 }))
 vi.mock('../discover/discoverApi', () => ({
@@ -51,13 +53,14 @@ const page: LabelDiscogsPage = {
       title: 'Magazine compilation',
       year: 2013,
       format: 'CD',
-      matchKind: 'possible',
+      matchKind: 'catalogNumber',
       matches: [
         {
           releaseId: 'local-1',
           title: 'My compilation',
           inCollection: true,
           wanted: false,
+          catalogNumbers: ['GROOVE 141'],
         },
       ],
     },
@@ -75,6 +78,7 @@ const page: LabelDiscogsPage = {
           title: 'My file',
           inCollection: false,
           wanted: true,
+          catalogNumbers: [],
         },
       ],
     },
@@ -299,10 +303,10 @@ describe('Discogs label catalog', () => {
     )
     expect(onNavigate).not.toHaveBeenCalled()
   })
-  it('shows exact and possible matches separately without calling unmatched entries missing', async () => {
+  it('shows edition and catalog number matches separately without calling unmatched entries missing', async () => {
     await ready()
     expect(screen.getByText('Exact edition match')).toBeVisible()
-    expect(screen.getByText('Possible match')).toBeVisible()
+    expect(screen.getByText('Catalog number match')).toBeVisible()
     expect(screen.getByText('Unmatched', { exact: true })).toBeVisible()
     expect(
       screen.getByRole('link', { name: 'My compilation' }),

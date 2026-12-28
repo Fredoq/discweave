@@ -34,15 +34,7 @@ public static class LabelDiscogsCatalogMatcher
     private static LabelDiscogsCatalogItemResponse Map(DiscogsLabelCatalogItem item, LabelId labelId, IReadOnlyList<Release> releases,
         ILookup<ReleaseId, string> artists, ILookup<ReleaseId, OwnershipStatus> statuses)
     {
-        Release[] exact = [.. releases.Where(release => release.ExternalSources.Any(source =>
-            source.ProviderName == "discogs" && source.ResourceType == "release" && source.ExternalId == item.ExternalId))];
-        Release[] matches = exact.Length > 0 ? exact : [.. releases.Where(release => IsPossible(item, release, labelId, artists[release.Id]))];
-        string kind = (exact.Length > 0, matches.Length > 0) switch
-        {
-            (true, _) => "exact",
-            (_, true) => "possible",
-            _ => "unmatched"
-        };
+        (string kind, Release[] matches) = FindMatches(item, labelId, releases, artists);
         return new LabelDiscogsCatalogItemResponse
         {
             ExternalId = item.ExternalId,
@@ -54,18 +46,54 @@ public static class LabelDiscogsCatalogMatcher
             MatchKind = kind,
             Matches = [.. matches.OrderBy(release => release.Id.Value).Select(release => new LabelDiscogsCatalogMatch(
                 release.Id.Value, release.Summary.Title, statuses[release.Id].Any(status => status is OwnershipStatus.Owned or OwnershipStatus.NeedsDigitization),
-                statuses[release.Id].Contains(OwnershipStatus.Wanted)))]
+                statuses[release.Id].Contains(OwnershipStatus.Wanted), CatalogNumbers(release, labelId)))]
         };
     }
 
-    private static bool IsPossible(DiscogsLabelCatalogItem item, Release release, LabelId labelId, IEnumerable<string> artists)
+    private static (string Kind, Release[] Matches) FindMatches(DiscogsLabelCatalogItem item, LabelId labelId,
+        IReadOnlyList<Release> releases, ILookup<ReleaseId, string> artists)
     {
+        Release[] exact = [.. releases.Where(release => release.ExternalSources.Any(source =>
+            source.ProviderName == "discogs" && source.ResourceType == "release" && source.ExternalId == item.ExternalId))];
+        if (exact.Length > 0)
+        {
+            return ("exact", exact);
+        }
+
         string catalogKey = CatalogKey(item.CatalogNumber);
-        return catalogKey.Length > 0 && Normalize(item.Title).Length > 0 && Normalize(item.Artist).Length > 0 &&
+        Release[] sameTitle = catalogKey.Length == 0 ? [] :
+            [.. releases.Where(release => HasSameArtistAndTitle(item, release, artists[release.Id]))];
+        Release[] sameNumber = [.. sameTitle.Where(release =>
+            CatalogNumbers(release, labelId).Any(value => CatalogKey(value) == catalogKey))];
+        if (sameNumber.Length > 0)
+        {
+            return ("catalogNumber", sameNumber);
+        }
+
+        Release[] otherNumber = [.. sameTitle.Where(release => CanTakeCatalogNumber(release, labelId))];
+        return otherNumber.Length > 0 ? ("otherNumber", otherNumber) : ("unmatched", []);
+    }
+
+    private static bool HasSameArtistAndTitle(DiscogsLabelCatalogItem item, Release release, IEnumerable<string> artists)
+    {
+        return Normalize(item.Title).Length > 0 && Normalize(item.Artist).Length > 0 &&
             Normalize(release.Summary.Title) == Normalize(item.Title) && (release.IsVariousArtists ? Normalize(item.Artist) == "VARIOUS" :
-                artists.Any(artist => Normalize(DiscogsArtistNameCleaner.Clean(artist)) == Normalize(DiscogsArtistNameCleaner.Clean(item.Artist)))) &&
-            release.Labels.Any(label => label.LabelId == labelId && !label.HasNoCatalogNumber &&
-                label.CatalogNumber.Match(value => CatalogKey(value) == catalogKey, static () => false));
+                artists.Any(artist => Normalize(DiscogsArtistNameCleaner.Clean(artist)) == Normalize(DiscogsArtistNameCleaner.Clean(item.Artist))));
+    }
+
+    // A label entry explicitly marked as having no catalog number is the collector's own statement, not a gap to fill.
+    private static bool CanTakeCatalogNumber(Release release, LabelId labelId)
+    {
+        ReleaseLabel[] labels = [.. release.Labels.Where(label => label.LabelId == labelId)];
+        return labels.Length > 0 && !Array.Exists(labels, label => label.HasNoCatalogNumber);
+    }
+
+    public static string[] CatalogNumbers(Release release, LabelId labelId)
+    {
+        ArgumentNullException.ThrowIfNull(release);
+
+        return [.. release.Labels.Where(label => label.LabelId == labelId && label.CatalogNumber.HasValue)
+            .Select(label => label.CatalogNumber.Match(static value => value, static () => string.Empty))];
     }
 
     public static string CatalogKey(string value)

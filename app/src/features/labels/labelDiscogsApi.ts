@@ -17,12 +17,13 @@ export type LabelDiscogsRelease = {
   title: string
   year: number
   format: string
-  matchKind: 'exact' | 'possible' | 'unmatched'
+  matchKind: 'exact' | 'catalogNumber' | 'otherNumber' | 'unmatched'
   matches: {
     releaseId: string
     title: string
     inCollection: boolean
     wanted: boolean
+    catalogNumbers: string[]
   }[]
 }
 export type LabelDiscogsPage = {
@@ -34,7 +35,13 @@ export type LabelDiscogsPage = {
   discogsLabelId: string
   discogsLabelName: string
 }
+export type LabelCatalogNumberChange = {
+  changed: boolean
+  catalogNumbers: string[]
+}
 const base = (id: string) => `/api/labels/${encodeURIComponent(id)}/discogs`
+const numbers = (id: string) =>
+  `/api/labels/${encodeURIComponent(id)}/catalog-numbers`
 async function read<T>(path: string, signal: AbortSignal): Promise<T> {
   const response = await fetch(path, { credentials: 'include', signal })
   if (!response.ok) throw await CatalogApiError.fromResponse(response)
@@ -60,6 +67,30 @@ export const labelDiscogsApi = {
       `${base(id)}/preferences`,
       'PUT',
       { discogsLabelId, prefixes },
+      { signal },
+    ),
+  addNumber: (
+    id: string,
+    releaseId: string,
+    catalogNumber: string,
+    signal: AbortSignal,
+  ) =>
+    sendJson<LabelCatalogNumberChange>(
+      numbers(id),
+      'POST',
+      { releaseId, catalogNumber },
+      { signal },
+    ),
+  undoNumber: (
+    id: string,
+    releaseId: string,
+    catalogNumber: string,
+    signal: AbortSignal,
+  ) =>
+    sendJson<LabelCatalogNumberChange>(
+      `${numbers(id)}/undo`,
+      'POST',
+      { releaseId, catalogNumber },
       { signal },
     ),
   page: (id: string, page: number, signal: AbortSignal) =>
