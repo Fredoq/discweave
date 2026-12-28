@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRecommendedReleaseDraft } from '../discover/discoverApi'
 import { recommendedReleaseError } from '../discover/recommendedReleaseError'
+import { withAddedCatalogNumber } from './labelDiscogsModel'
 import {
   labelDiscogsApi,
   type DiscogsLabelCandidate,
@@ -9,9 +10,19 @@ import {
   type LabelDiscogsRelease,
 } from './labelDiscogsApi'
 
+type CatalogNumberTarget = {
+  releaseId: string
+  title: string
+  catalogNumber: string
+}
+type AddedCatalogNumber = CatalogNumberTarget & {
+  previousItems: LabelDiscogsRelease[]
+}
+
 export function useLabelDiscogs(
   labelId: string,
   onNavigate: (url: string) => boolean,
+  onCatalogChanged: () => void,
 ) {
   const [preferences, setPreferences] =
     useState<LabelDiscogsPreferences | null>(null)
@@ -25,6 +36,9 @@ export function useLabelDiscogs(
   const [error, setError] = useState('')
   const [failedReleaseId, setFailedReleaseId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
+  const [addedNumber, setAddedNumber] = useState<AddedCatalogNumber | null>(
+    null,
+  )
   const active = useRef<AbortController | null>(null)
   const mounted = useRef(false)
   const draftKeys = useRef(new Map<string, string>())
@@ -40,6 +54,7 @@ export function useLabelDiscogs(
     setError('')
     setFailedReleaseId(null)
     setNotice('')
+    setAddedNumber(null)
     try {
       await action(controller.signal)
       return mounted.current && !controller.signal.aborted
@@ -222,12 +237,49 @@ export function useLabelDiscogs(
       },
     )
 
+  const addNumber = (target: CatalogNumberTarget) =>
+    run(async (signal) => {
+      const { releaseId, catalogNumber } = target
+      const result = await labelDiscogsApi.addNumber(
+        labelId,
+        releaseId,
+        catalogNumber,
+        signal,
+      )
+      onCatalogChanged()
+      if (signal.aborted || !mounted.current) return
+      setItems(
+        withAddedCatalogNumber(
+          items,
+          releaseId,
+          catalogNumber,
+          result.catalogNumbers,
+        ),
+      )
+      if (result.changed) setAddedNumber({ ...target, previousItems: items })
+      else setNotice(`${catalogNumber} is already on ${target.title}.`)
+    }, 'The catalog number was not added. Reload the catalog and try again.')
+
+  const undoNumber = (added: AddedCatalogNumber) =>
+    run(async (signal) => {
+      await labelDiscogsApi.undoNumber(
+        labelId,
+        added.releaseId,
+        added.catalogNumber,
+        signal,
+      )
+      onCatalogChanged()
+      if (signal.aborted || !mounted.current) return
+      setItems(added.previousItems)
+      setNotice(`${added.catalogNumber} removed from ${added.title}.`)
+    }, 'The catalog number was not removed. You can remove it by editing the release.')
+
   function cancel() {
     active.current?.abort()
     active.current = null
     setPending(false)
     setNotice(
-      'Request cancelled. Saved preferences or review drafts may already exist; retry to check.',
+      'Request cancelled. Saved preferences, catalog numbers or review drafts may already exist; retry to check.',
     )
   }
 
@@ -243,6 +295,9 @@ export function useLabelDiscogs(
     error,
     failedReleaseId,
     notice,
+    addedNumber,
+    addNumber,
+    undoNumber,
     resetSearch: () => {
       setCandidates([])
       setSearchTotal(null)

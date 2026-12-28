@@ -153,7 +153,7 @@
   width: 23%;
 }
 .label-discogs-table th:last-child {
-  width: 168px;
+  width: 192px;
   text-align: right;
 }
 .label-discogs-table th:last-child,
@@ -183,10 +183,20 @@
 .label-discogs-row-action {
   text-align: right;
 }
-.label-discogs-row-action .button {
+.label-discogs-row-action .button,
+.label-discogs-matches .button {
   white-space: nowrap;
   font-size: 11px;
   padding-inline: 10px;
+}
+.label-discogs-matches .button {
+  margin-top: 6px;
+}
+.label-discogs-separate {
+  display: block;
+  margin: 6px 0 0 auto;
+  font-size: 11px;
+  text-decoration: underline;
 }
 .label-match-badge {
   display: inline-flex;
@@ -199,12 +209,13 @@
   background: #f2f3f0;
   color: #596158;
 }
-.label-match-exact {
+.label-match-exact,
+.label-match-catalogNumber {
   background: #edf6ef;
   color: #2f6f43;
   border-color: #b8d9bf;
 }
-.label-match-possible {
+.label-match-otherNumber {
   background: #fff5df;
   color: #875706;
   border-color: #ebcc83;
@@ -267,6 +278,7 @@
   line-height: 1.6;
 }
 .label-discogs-feedback {
+  font-size: 13px;
   margin: 0;
   padding: 12px 24px;
   border-bottom: 1px solid var(--color-border);
