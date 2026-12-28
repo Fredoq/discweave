@@ -135,6 +135,12 @@ public sealed partial class ReleaseImportConfirmationService
             cancellationToken);
         if (existing is not null)
         {
+            // Files are the digital copy, so it is no longer only wanted.
+            if (existing.Holding.Status == OwnershipStatus.Wanted)
+            {
+                existing.UpdateHolding(existing.Holding.WithStatus(OwnershipStatus.Owned));
+            }
+
             return existing;
         }
 

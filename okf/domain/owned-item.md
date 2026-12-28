@@ -24,6 +24,8 @@ whether there are physical or digital gaps.
   must choose a physical or digital medium before confirmation, or explicitly
   reuse a matching existing item. External metadata never creates an implicit
   Owned item, local audio file, or digital track-file link.
+- Local files are a digital copy: linking imported files to a release changes its
+  Wanted digital item to Owned.
 
 ## Contextual Copies
 

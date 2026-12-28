@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Importing files offers the matching Wanted release and changes its digital copy
+  to Owned. See [Import Deduplication](workflows/import-deduplication.md).
 - Add release, from Labels and Discover, opens an editable import draft instead
   of a separate review screen. It goes to Wanted or straight to the collection.
   The collector's edits win over Discogs, and tracks are matched against the

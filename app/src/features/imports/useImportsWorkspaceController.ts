@@ -361,7 +361,7 @@ export function useImportsWorkspaceController({
     setConfirmationPreflight(null)
   }
 
-  async function confirmDraft() {
+  async function confirmDraft(wantedReleaseId?: string | null) {
     if (!selectedSession || !draft || !draftIsValid(draft)) {
       return
     }
@@ -373,6 +373,7 @@ export function useImportsWorkspaceController({
       const preflight = await preflightImportDraftConfirmation(
         selectedSession.id,
         draft,
+        wantedReleaseId,
       )
       setConfirmationPreflight(preflight)
       setStatus(
@@ -403,11 +404,13 @@ export function useImportsWorkspaceController({
     setError(null)
     try {
       const savedSession = await draftSave.saveDraft()
-      if (!savedSession) {
-        return
-      }
+      if (!savedSession) return
 
-      const session = await confirmImportDraft(savedSession.id, draftId)
+      const session = await confirmImportDraft(
+        savedSession.id,
+        draftId,
+        confirmationPreflight.wantedReleaseId,
+      )
       const confirmedDraft =
         session.drafts?.find((item) => item.id === draftId) ?? draft
       setSelectedSession(session)
@@ -424,9 +427,7 @@ export function useImportsWorkspaceController({
         setLocalEditFailure(outcome.kind === 'failed' ? outcome : null)
       }
       const sessionsLoaded = await refreshSessions()
-      if (!sessionsLoaded) {
-        return
-      }
+      if (!sessionsLoaded) return
       if (!releaseId) {
         onCatalogChanged()
       }

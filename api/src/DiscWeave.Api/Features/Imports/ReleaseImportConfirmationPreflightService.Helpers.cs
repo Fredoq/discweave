@@ -20,31 +20,31 @@ public static partial class ReleaseImportConfirmationPreflightService
     private const string OutcomeBlocked = "blocked";
     private const string OutcomeExactDuplicate = "exactDuplicate";
     private const string OutcomeNewRelease = "newRelease";
+    private const string OutcomeWantedRelease = "wantedRelease";
     private const string OutcomePartialDuplicate = "partialDuplicate";
     private const string DigitalMediumType = "digital";
     private const string IssueSeverityError = "error";
     private const string TrackEntity = "track";
 
     private static async Task<string> FileLinkActionAsync(
-        Release? targetRelease,
-        OwnedItem? digitalOwnedItem,
+        PreflightTarget target,
         LocalAudioFile? localFile,
         ReleaseImportDraftTrack draftTrack,
         DiscWeaveDbContext context,
         CollectionId collectionId,
         CancellationToken cancellationToken)
     {
-        if (targetRelease is null || digitalOwnedItem is null)
+        if (target.Release is null || target.DigitalOwnedItem is not { } digitalOwnedItem)
         {
             return ActionCreate;
         }
 
-        if (draftTrack.SelectedTrackId is not { } trackId)
+        ReleaseTrack? releaseTrack = (target.WantedRelease, draftTrack.SelectedTrackId) switch
         {
-            return ActionCreate;
-        }
-
-        ReleaseTrack? releaseTrack = ResolveReleaseTrack(targetRelease, trackId, draftTrack);
+            ({ } wantedRelease, _) => wantedRelease.KeptRow(draftTrack),
+            (null, { } trackId) => ResolveReleaseTrack(target.Release, trackId, draftTrack),
+            _ => null
+        };
         if (releaseTrack is null)
         {
             return ActionCreate;
@@ -138,7 +138,8 @@ public static partial class ReleaseImportConfirmationPreflightService
     }
 
     private static List<ReleaseImportConfirmationActionResponse> Actions(
-        ReleaseImportConfirmationSummaryResponse summary)
+        ReleaseImportConfirmationSummaryResponse summary,
+        bool ownsWantedItem)
     {
         List<ReleaseImportConfirmationActionResponse> actions = [];
         Add(actions, "release", ActionCreate, summary.NewReleases, "Create release");
@@ -148,7 +149,8 @@ public static partial class ReleaseImportConfirmationPreflightService
         Add(actions, TrackEntity, ActionReuse, summary.ReusedTracks, "Reuse matched tracks");
         Add(actions, TrackEntity, ActionReleaseOnly, summary.ReleaseOnlyTracks, "Create release-only tracklist rows");
         Add(actions, "digitalOwnedItem", ActionCreate, summary.NewDigitalOwnedItems, "Create digital owned item");
-        Add(actions, "digitalOwnedItem", ActionReuse, summary.ReusedDigitalOwnedItems, "Reuse digital owned item");
+        Add(actions, "digitalOwnedItem", ActionUpdate, ownsWantedItem ? 1 : 0, "Change digital copy from Wanted to Owned");
+        Add(actions, "digitalOwnedItem", ActionReuse, ownsWantedItem ? 0 : summary.ReusedDigitalOwnedItems, "Reuse digital owned item");
         Add(actions, "localAudioFile", ActionCreate, summary.NewLocalAudioFiles, "Create local audio file rows");
         Add(actions, "localAudioFile", ActionUpdate, summary.UpdatedLocalAudioFiles, "Update local audio file metadata");
         Add(actions, "digitalTrackFileLink", ActionCreate, summary.NewDigitalTrackFileLinks, "Create file links");

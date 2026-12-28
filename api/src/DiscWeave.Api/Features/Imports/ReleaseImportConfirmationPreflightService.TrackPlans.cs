@@ -55,6 +55,7 @@ public static partial class ReleaseImportConfirmationPreflightService
     {
         string trackAction = includedTrack.TrackMode switch
         {
+            _ when target.WantedRelease?.KeptRow(includedTrack) is not null => ActionReuse,
             ReleaseImportTrackMode.Create => ActionCreate,
             ReleaseImportTrackMode.Link => ActionReuse,
             ReleaseImportTrackMode.ReleaseOnly => ActionReleaseOnly,
@@ -82,8 +83,7 @@ public static partial class ReleaseImportConfirmationPreflightService
         LocalAudioFile? localFile = await FindLocalAudioFileAsync(context, collectionId, localFileDescriptor, cancellationToken);
         string localFileAction = localFile is null ? ActionCreate : ActionUpdate;
         string fileLinkAction = await FileLinkActionAsync(
-            target.Release,
-            target.DigitalOwnedItem,
+            target,
             localFile,
             includedTrack,
             context,

@@ -272,12 +272,31 @@ export type ReleaseImportConfirmationPreflight = {
   draftId: string
   draftStatus: ReleaseImportDraft['status']
   canConfirm: boolean
-  outcome: 'newRelease' | 'exactDuplicate' | 'partialDuplicate' | 'blocked'
+  /** The Wanted release this plan adds the files to, when one was chosen. */
+  wantedReleaseId?: string | null
+  outcome:
+    | 'newRelease'
+    | 'wantedRelease'
+    | 'exactDuplicate'
+    | 'partialDuplicate'
+    | 'blocked'
   summary: ReleaseImportConfirmationSummary
   actions: ReleaseImportConfirmationAction[]
   tracks: ReleaseImportConfirmationTrackPlan[]
   issues: ImportIssue[]
   blockingErrors: ImportIssue[]
+}
+
+/** A Wanted release that the files of an import draft probably belong to. */
+export type ImportWantedMatch = {
+  releaseId: string
+  title: string
+  artistNames: string[]
+  year?: number | null
+  wantedMediums: ('digital' | 'vinyl' | 'cd' | 'cassette' | 'other')[]
+  isSameDiscogsRelease: boolean
+  matchedTrackCount: number
+  includedTrackCount: number
 }
 
 export type ReleaseImportConfirmationSummary = {

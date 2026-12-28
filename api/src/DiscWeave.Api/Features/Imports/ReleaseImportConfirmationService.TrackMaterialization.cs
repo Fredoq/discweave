@@ -26,7 +26,7 @@ public sealed partial class ReleaseImportConfirmationService
             if (draftTrack.TrackMode == ReleaseImportTrackMode.ReleaseOnly)
             {
                 ReleaseTrack releaseOnlyTrack = await CreateReleaseOnlyTrackAsync(
-                    releaseTracks.Count,
+                    PositionForDraftTrack(releaseTracks.Count, draftTrack),
                     draftTrack,
                     scope,
                     cancellationToken);
@@ -90,7 +90,7 @@ public sealed partial class ReleaseImportConfirmationService
             if (draftTrack.TrackMode == ReleaseImportTrackMode.ReleaseOnly)
             {
                 ReleaseTrack releaseOnlyReplacement = await CreateReleaseOnlyTrackAsync(
-                    draftTrackIndex,
+                    position,
                     draftTrack,
                     scope,
                     cancellationToken);
@@ -196,14 +196,14 @@ public sealed partial class ReleaseImportConfirmationService
         Dictionary<ReleaseImportDraftTrackId, ReleaseTrackId> ReleaseTrackIdsByDraftTrackId);
 
     private static async Task<ReleaseTrack> CreateReleaseOnlyTrackAsync(
-        int existingTrackCount,
+        TrackPosition position,
         ReleaseImportDraftTrack draftTrack,
         TrackMaterializationScope scope,
         CancellationToken cancellationToken)
     {
         return ReleaseTrack.CreateReleaseOnly(
                 ReleaseTrackId.New(),
-                PositionForDraftTrack(existingTrackCount, draftTrack),
+                position,
                 draftTrack.Title,
                 DetailsForDraftTrack(draftTrack))
             .MarkNoTitle(draftTrack.HasNoTitle)

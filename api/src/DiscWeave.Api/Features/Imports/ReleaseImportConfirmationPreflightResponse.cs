@@ -10,7 +10,8 @@ public sealed record ReleaseImportConfirmationPreflightResponse(
     IReadOnlyList<ReleaseImportConfirmationActionResponse> Actions,
     IReadOnlyList<ReleaseImportConfirmationTrackPlanResponse> Tracks,
     IReadOnlyList<ImportIssueResponse> Issues,
-    IReadOnlyList<ImportIssueResponse> BlockingErrors);
+    IReadOnlyList<ImportIssueResponse> BlockingErrors,
+    Guid? WantedReleaseId);
 
 public sealed record ReleaseImportConfirmationSummaryResponse(
     int IncludedTrackCount,

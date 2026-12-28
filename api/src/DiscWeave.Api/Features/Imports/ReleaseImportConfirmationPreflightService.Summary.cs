@@ -15,8 +15,10 @@ public static partial class ReleaseImportConfirmationPreflightService
             SkippedTrackCount: inputs.SkippedTrackCount,
             DuplicateTrackCount: inputs.ReusedTracks,
             NewReleases: inputs.Target.ReviewOutcome == OutcomeNewRelease ? 1 : 0,
-            ReusedReleases: inputs.Target.ReviewOutcome == OutcomeExactDuplicate ? 1 : 0,
-            UpdatedReleases: inputs.Target.ReviewOutcome == OutcomePartialDuplicate ? 1 : 0,
+            ReusedReleases: inputs.Target.ReviewOutcome == OutcomeExactDuplicate ||
+                inputs.Target is { ReviewOutcome: OutcomeWantedRelease, ChangesTracklist: false } ? 1 : 0,
+            UpdatedReleases: inputs.Target.ReviewOutcome == OutcomePartialDuplicate ||
+                inputs.Target is { ReviewOutcome: OutcomeWantedRelease, ChangesTracklist: true } ? 1 : 0,
             NewTracks: inputs.NewTracks,
             ReusedTracks: inputs.ReusedTracks,
             ReleaseOnlyTracks: inputs.ReleaseOnlyTracks,
@@ -61,6 +63,8 @@ public static partial class ReleaseImportConfirmationPreflightService
         Release? Release,
         OwnedItem? DigitalOwnedItem,
         bool PlansLocalFileWork,
+        WantedReleaseTarget? WantedRelease = null,
+        bool ChangesTracklist = false,
         LinkedTrackFiles? LinkedFiles = null);
 
     private sealed record PreflightSummaryInputs(
