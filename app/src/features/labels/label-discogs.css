@@ -153,7 +153,7 @@
   width: 23%;
 }
 .label-discogs-table th:last-child {
-  width: 168px;
+  width: 192px;
   text-align: right;
 }
 .label-discogs-table th:last-child,
@@ -278,6 +278,7 @@
   line-height: 1.6;
 }
 .label-discogs-feedback {
+  font-size: 13px;
   margin: 0;
   padding: 12px 24px;
   border-bottom: 1px solid var(--color-border);
