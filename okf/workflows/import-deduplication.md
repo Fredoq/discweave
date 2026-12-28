@@ -249,7 +249,8 @@ date, artists, labels, genres, cover, and tracks stay editable, and the
 collector's edits win over the provider, so confirmation does not contact
 Discogs again. The verified release identity itself cannot be changed. Tracks
 without a Discogs number are numbered in tracklist order, and the sub-tracks of a
-group without its own position become separate rows. When a release cannot be
+group without its own position become separate rows; a group with a position is one
+track with the credits of its parts. When a release cannot be
 opened, the message names the reason and offers to try the same release again. Rows
 become new catalog Tracks by default and get the same Track matches and relation
 suggestions as a folder import; a row can instead be linked, kept release-only,

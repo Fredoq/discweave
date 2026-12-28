@@ -25,8 +25,6 @@ function reason(error: unknown) {
   if (error.code === 'external_metadata.rate_limited') {
     return 'Discogs is receiving too many requests. Wait a minute, then try again.'
   }
-  return (
-    reasons[error.code ?? ''] ??
-    `DiscWeave reported an error (${error.code ?? `HTTP ${error.status}`}).`
-  )
+  const code = error.code ?? `HTTP ${error.status}`
+  return reasons[code] ?? `DiscWeave reported an error (${code}).`
 }

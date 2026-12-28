@@ -108,7 +108,8 @@ public sealed partial class DiscogsExternalMetadataProvider
             ?.Select(artist => ToReleaseCredit(artist, null, null)) ?? [];
         IEnumerable<ExternalMetadataReleaseCredit> trackCredits = TracklistRows(response.Tracklist ?? [])
             .Where(IsTrackRow)
-            .SelectMany(track => track.ExtraArtists?.Select(artist => ToReleaseCredit(artist, track.Title, track.Position)) ?? []);
+            .SelectMany(track => CreditedArtists(track)
+                .Select(artist => ToReleaseCredit(artist, track.Title, track.Position)));
 
         return [.. releaseCredits.Concat(trackCredits).Where(credit => !string.IsNullOrWhiteSpace(credit.Name))];
     }

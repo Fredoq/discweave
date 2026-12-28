@@ -24,7 +24,8 @@ public sealed partial class DiscogsExternalMetadataProviderTests
                     {
                       "type_": "track",
                       "title": "Part One",
-                      "position": "A1"
+                      "position": "A1",
+                      "extraartists": [{ "id": 9, "name": "Remixer", "role": "Remix" }]
                     }
                   ]
                 }
@@ -41,6 +42,8 @@ public sealed partial class DiscogsExternalMetadataProviderTests
 
         Assert.True(result.IsSuccess);
         Assert.False(result.Value.TracklistComplete);
+        Assert.Equal("Movement", Assert.Single(result.Value.Tracklist).Title);
+        Assert.Equal("Movement", Assert.Single(result.Value.Credits).TrackTitle);
     }
 
     [Fact(DisplayName = "Discogs groups without a position give their sub tracks and credits")]

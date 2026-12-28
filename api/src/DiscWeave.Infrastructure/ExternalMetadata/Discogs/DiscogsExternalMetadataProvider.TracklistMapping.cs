@@ -57,6 +57,14 @@ public sealed partial class DiscogsExternalMetadataProvider
                 : [row]);
     }
 
+    /// <summary>A group with its own position is one track, so it also carries the credits of its parts.</summary>
+    private static IEnumerable<DiscogsNamedResource> CreditedArtists(DiscogsTrackResponse track)
+    {
+        return (track.ExtraArtists ?? [])
+            .Concat((track.SubTracks ?? []).SelectMany(part => part.ExtraArtists ?? []))
+            .DistinctBy(artist => (artist.Id, artist.Name, artist.Role));
+    }
+
     private static ExternalMetadataReleaseTrack MapReleaseTrack(DiscogsTrackResponse track, string? disc, string? side)
     {
         return new ExternalMetadataReleaseTrack(
