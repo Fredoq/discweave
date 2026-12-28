@@ -24,7 +24,8 @@ public sealed partial class DiscogsExternalMetadataProviderTests
                     {
                       "type_": "track",
                       "title": "Part One",
-                      "position": "A1"
+                      "position": "A1",
+                      "extraartists": [{ "id": 9, "name": "Remixer", "role": "Remix" }]
                     }
                   ]
                 }
@@ -41,5 +42,47 @@ public sealed partial class DiscogsExternalMetadataProviderTests
 
         Assert.True(result.IsSuccess);
         Assert.False(result.Value.TracklistComplete);
+        Assert.Equal("Movement", Assert.Single(result.Value.Tracklist).Title);
+        Assert.Equal("Movement", Assert.Single(result.Value.Credits).TrackTitle);
+    }
+
+    [Fact(DisplayName = "Discogs groups without a position give their sub tracks and credits")]
+    public async Task Discogs_groups_without_a_position_give_their_sub_tracks_and_credits()
+    {
+        DiscogsExternalMetadataProvider provider = CreateProvider(JsonHandler(
+            // lang=json
+            """
+            {
+              "id": 249504,
+              "title": "Blue Monday",
+              "uri": "/release/249504",
+              "tracklist": [
+                {
+                  "type_": "index",
+                  "title": "Movement",
+                  "position": "",
+                  "artists": [{ "id": 7, "name": "New Order" }],
+                  "sub_tracks": [
+                    { "type_": "track", "title": "Part One", "position": "1" },
+                    {
+                      "type_": "track",
+                      "title": "Part Two",
+                      "position": "2",
+                      "artists": [{ "id": 8, "name": "Guest" }],
+                      "extraartists": [{ "id": 9, "name": "Remixer", "role": "Remix" }]
+                    }
+                  ]
+                }
+              ]
+            }
+            """));
+
+        ExternalMetadataResult<ExternalMetadataReleaseDetail> result =
+            await provider.GetReleaseAsync(new ExternalMetadataLookupQuery("249504"), CancellationToken.None);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["Part One", "Part Two"], result.Value.Tracklist.Select(track => track.Title));
+        Assert.Equal(["New Order", "Guest"], result.Value.Tracklist.SelectMany(track => track.Artists));
+        Assert.Equal("Part Two", Assert.Single(result.Value.Credits).TrackTitle);
     }
 }

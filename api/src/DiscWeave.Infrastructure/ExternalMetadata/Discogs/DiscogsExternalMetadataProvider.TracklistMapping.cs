@@ -16,7 +16,7 @@ public sealed partial class DiscogsExternalMetadataProvider
         string? currentDisc = null;
         string? currentSide = null;
 
-        foreach (DiscogsTrackResponse row in tracklist)
+        foreach (DiscogsTrackResponse row in TracklistRows(tracklist))
         {
             if (IsHeadingRow(row))
             {
@@ -44,6 +44,25 @@ public sealed partial class DiscogsExternalMetadataProvider
         }
 
         return [.. tracks];
+    }
+
+    /// <summary>
+    /// An index row without its own position only names a group; its sub-tracks are the tracks.
+    /// </summary>
+    private static IEnumerable<DiscogsTrackResponse> TracklistRows(IReadOnlyList<DiscogsTrackResponse> tracklist)
+    {
+        return tracklist.SelectMany(row =>
+            row.SubTracks is { Length: > 0 } subTracks && string.IsNullOrWhiteSpace(row.Position)
+                ? subTracks.Select(track => track.Artists is { Length: > 0 } ? track : track with { Artists = row.Artists })
+                : [row]);
+    }
+
+    /// <summary>A group with its own position is one track, so it also carries the credits of its parts.</summary>
+    private static IEnumerable<DiscogsNamedResource> CreditedArtists(DiscogsTrackResponse track)
+    {
+        return (track.ExtraArtists ?? [])
+            .Concat((track.SubTracks ?? []).SelectMany(part => part.ExtraArtists ?? []))
+            .DistinctBy(artist => (artist.Id, artist.Name, artist.Role));
     }
 
     private static ExternalMetadataReleaseTrack MapReleaseTrack(DiscogsTrackResponse track, string? disc, string? side)

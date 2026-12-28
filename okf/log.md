@@ -1,5 +1,11 @@
 # OKF Maintenance Log
 
+## 2026-12-28
+
+- Add release accepts Discogs tracklists without numbers and with grouped
+  tracks, and says why a release could not be opened. See
+  [Import Deduplication](workflows/import-deduplication.md).
+
 ## 2026-12-27
 
 - Importing files offers the matching Wanted release and changes its digital copy

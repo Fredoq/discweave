@@ -6,6 +6,7 @@ import {
 } from './discoverApi'
 import { aiProviderDestination } from './aiProviders'
 import { describeDiscoverError } from './discoverErrors'
+import { recommendedReleaseError } from './recommendedReleaseError'
 import type {
   DiscoverFeedback,
   DiscoverProgressEvent,
@@ -185,11 +186,11 @@ export function useDiscover(
       } else {
         await saveFeedback(release, kind, controller.signal)
       }
-    } catch {
+    } catch (error) {
       if (mounted.current)
         setError(
           kind === 'wanted'
-            ? 'The review could not be opened. Retry, or check Imports for a draft already created. Nothing has been added yet.'
+            ? recommendedReleaseError(error)
             : 'Feedback could not be saved. The release is unchanged.',
         )
     } finally {

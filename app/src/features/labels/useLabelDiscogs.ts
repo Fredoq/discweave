@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRecommendedReleaseDraft } from '../discover/discoverApi'
+import { recommendedReleaseError } from '../discover/recommendedReleaseError'
 import {
   labelDiscogsApi,
   type DiscogsLabelCandidate,
@@ -22,6 +23,7 @@ export function useLabelDiscogs(
   const [loadedCount, setLoadedCount] = useState(0)
   const [pending, setPending] = useState(true)
   const [error, setError] = useState('')
+  const [failedReleaseId, setFailedReleaseId] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const active = useRef<AbortController | null>(null)
   const mounted = useRef(false)
@@ -29,19 +31,21 @@ export function useLabelDiscogs(
 
   async function run(
     action: (signal: AbortSignal) => Promise<void>,
-    failure: string,
+    failure: string | ((error: unknown) => string),
   ) {
     if (active.current) return false
     const controller = new AbortController()
     active.current = controller
     setPending(true)
     setError('')
+    setFailedReleaseId(null)
     setNotice('')
     try {
       await action(controller.signal)
       return mounted.current && !controller.signal.aborted
-    } catch {
-      if (mounted.current && !controller.signal.aborted) setError(failure)
+    } catch (error) {
+      if (mounted.current && !controller.signal.aborted)
+        setError(typeof failure === 'string' ? failure : failure(error))
       return false
     } finally {
       if (active.current === controller) active.current = null
@@ -187,30 +191,36 @@ export function useLabelDiscogs(
     }, 'The Discogs catalog could not be loaded. Check Discogs in Settings and retry.')
 
   const wanted = (externalId: string) =>
-    run(async (signal) => {
-      let key = draftKeys.current.get(externalId)
-      if (!key) {
-        key = crypto.randomUUID()
-        draftKeys.current.set(externalId, key)
-      }
-      const session = await createRecommendedReleaseDraft(
-        externalId,
-        key,
-        signal,
-      )
-      if (signal.aborted || !mounted.current) return
-      const draft = session.drafts?.[0]
-      if (!draft) throw new Error('Missing review draft')
-      const params = new URLSearchParams({
-        session: session.id,
-        draft: draft.id,
-        fromLabel: labelId,
-      })
-      setNotice(
-        'Check the release in Imports, then add it to Wanted or to your collection.',
-      )
-      onNavigate(`/imports?${params.toString()}`)
-    }, 'The release could not be opened. Retry, or check Imports for a draft already created. Nothing has been added yet.')
+    run(
+      async (signal) => {
+        let key = draftKeys.current.get(externalId)
+        if (!key) {
+          key = crypto.randomUUID()
+          draftKeys.current.set(externalId, key)
+        }
+        const session = await createRecommendedReleaseDraft(
+          externalId,
+          key,
+          signal,
+        )
+        if (signal.aborted || !mounted.current) return
+        const draft = session.drafts?.[0]
+        if (!draft) throw new Error('Missing review draft')
+        const params = new URLSearchParams({
+          session: session.id,
+          draft: draft.id,
+          fromLabel: labelId,
+        })
+        setNotice(
+          'Check the release in Imports, then add it to Wanted or to your collection.',
+        )
+        onNavigate(`/imports?${params.toString()}`)
+      },
+      (error) => {
+        setFailedReleaseId(externalId)
+        return recommendedReleaseError(error)
+      },
+    )
 
   function cancel() {
     active.current?.abort()
@@ -231,6 +241,7 @@ export function useLabelDiscogs(
     loadedCount,
     pending,
     error,
+    failedReleaseId,
     notice,
     resetSearch: () => {
       setCandidates([])
