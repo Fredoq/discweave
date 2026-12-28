@@ -78,6 +78,14 @@ to MusicBrainz use the same gate. Separate running backend processes and other
 applications do not share it. Cover search uses the official MusicBrainz HTTPS
 endpoint, not a custom `MusicBrainz:BaseUrl` proxy. CAA does not currently specify
 a rate limit, but service errors remain recoverable; this is not permission for unbounded background downloads.
+
+A 429 or 503 response is retried up to `MusicBrainz:MaxRetries` times within the
+operation deadline. `Retry-After` is honored up to
+`MusicBrainz:MaxRetryAfterSeconds`; a longer wait fails immediately. Without the
+header, retries wait one and then two seconds. If the service still declines,
+the error names the host that declined (MusicBrainz, Cover Art Archive, or
+Internet Archive) as overloaded or limiting requests.
+
 No background search or bulk artwork harvesting runs.
 
 ## Rights and attribution

@@ -139,7 +139,8 @@ function CoverSearchSession({
       {busy ? <output>Searching cover sources...</output> : null}
       {error ? (
         <p role="alert">
-          {error} Search again or choose the edition again to retry.
+          {error.replace(/[.!?]$/, '')}. Search again or choose the edition
+          again to retry.
         </p>
       ) : null}
       {editions?.length === 0 ? (

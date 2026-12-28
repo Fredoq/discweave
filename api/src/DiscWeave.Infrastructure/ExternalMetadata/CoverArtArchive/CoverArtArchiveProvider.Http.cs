@@ -6,7 +6,9 @@ public sealed partial class CoverArtArchiveProvider
 {
     private async Task<byte[]> ReadBytesAsync(Uri uri, int limit, CancellationToken token)
     {
-        for (int redirects = 0; redirects <= 4; redirects++)
+        int redirects = 0;
+        int busyRetries = 0;
+        while (true)
         {
             CoverArtworkTransport.ValidateUri(uri);
             using var request = new HttpRequestMessage(HttpMethod.Get, uri);
@@ -24,12 +26,52 @@ public sealed partial class CoverArtArchiveProvider
             if (IsRedirect(response.StatusCode))
             {
                 uri = RedirectDestination(response, uri);
+                if (++redirects > 4)
+                {
+                    throw Error("unsafe_redirect", "The artwork provider returned too many redirects");
+                }
                 continue;
             }
-            ValidateStatus(response, uri);
+            if (IsBusy(response.StatusCode))
+            {
+                TimeSpan delay = BusyRetryDelay(response, uri, busyRetries++);
+                await Task.Delay(delay, _time, token).ConfigureAwait(false);
+                continue;
+            }
+            ValidateStatus(response);
             return await ReadBoundedBodyAsync(response.Content, limit, timeout.Token).ConfigureAwait(false);
         }
-        throw Error("unsafe_redirect", "The artwork provider returned too many redirects");
+    }
+
+    private static bool IsBusy(HttpStatusCode status)
+    {
+        return status is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable;
+    }
+
+    private TimeSpan BusyRetryDelay(HttpResponseMessage response, Uri uri, int retry)
+    {
+        TimeSpan? requested = response.Headers.RetryAfter?.Delta
+            ?? (response.Headers.RetryAfter?.Date is DateTimeOffset date ? date - _time.GetUtcNow() : null);
+        var delay = TimeSpan.FromSeconds(Math.Clamp(requested?.TotalSeconds ?? (retry + 1), 1, 60));
+        if (uri.Host.Equals("musicbrainz.org", StringComparison.OrdinalIgnoreCase))
+        {
+            // Other MusicBrainz operations share the gate and must back off too.
+            _gate.Defer(delay);
+        }
+        bool giveUp = retry >= _options.MaxRetries || requested > TimeSpan.FromSeconds(_options.MaxRetryAfterSeconds);
+        return giveUp
+            ? throw Error("busy", $"{ServiceName(uri)} is overloaded or limiting requests right now")
+            : delay;
+    }
+
+    private static string ServiceName(Uri uri)
+    {
+        return uri.IdnHost.ToUpperInvariant() switch
+        {
+            "MUSICBRAINZ.ORG" => "MusicBrainz",
+            "COVERARTARCHIVE.ORG" => "Cover Art Archive",
+            _ => "Internet Archive"
+        };
     }
 
     private static bool IsRedirect(HttpStatusCode status)
@@ -47,21 +89,11 @@ public sealed partial class CoverArtArchiveProvider
         return destination;
     }
 
-    private void ValidateStatus(HttpResponseMessage response, Uri uri)
+    private static void ValidateStatus(HttpResponseMessage response)
     {
         if (response.StatusCode == HttpStatusCode.NotFound)
         {
             throw Error("not_found", "No cover artwork is available for this edition");
-        }
-        if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
-        {
-            if (uri.Host.Equals("musicbrainz.org", StringComparison.OrdinalIgnoreCase))
-            {
-                TimeSpan delay = response.Headers.RetryAfter?.Delta
-                    ?? (response.Headers.RetryAfter?.Date is DateTimeOffset date ? date - _time.GetUtcNow() : TimeSpan.FromSeconds(1));
-                _gate.Defer(TimeSpan.FromSeconds(Math.Clamp(delay.TotalSeconds, 1, 60)));
-            }
-            throw Error("busy", "The artwork provider is busy; please try again later");
         }
         if (!response.IsSuccessStatusCode)
         {
