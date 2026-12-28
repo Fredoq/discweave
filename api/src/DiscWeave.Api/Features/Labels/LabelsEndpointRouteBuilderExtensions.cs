@@ -26,6 +26,7 @@ public static partial class LabelsEndpointRouteBuilderExtensions
         _ = group.MapPut("/{labelId:guid}", UpdateLabelAsync).WithName("UpdateLabel");
         _ = group.MapDelete("/{labelId:guid}", DeleteLabelAsync).WithName("DeleteLabel");
 
+        MapFollowingEndpoints(group);
         MapDiscogsEndpoints(group);
         MapCatalogNumberEndpoints(group);
 

@@ -2,6 +2,8 @@
 
 ## 2026-12-28
 
+- Labels can be followed: they get a star and come first in the Labels list. See
+  [Label](domain/label.md).
 - Add release accepts Discogs tracklists without numbers and with grouped
   tracks, and says why a release could not be opened. See
   [Import Deduplication](workflows/import-deduplication.md).

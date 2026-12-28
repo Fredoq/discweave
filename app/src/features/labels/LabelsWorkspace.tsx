@@ -1,6 +1,6 @@
 import { DateAddedSortSelect } from '../catalog/DateAddedSortSelect'
 import { useDateAddedSort } from '../catalog/dateAddedSort'
-import { MoreHorizontal, Pencil, Search } from 'lucide-react'
+import { MoreHorizontal, Pencil, Search, Star } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { uniqueValues } from '../catalog/catalogGraph'
 import { useCatalogSelection } from '../catalog/useCatalogSelection'
@@ -13,6 +13,8 @@ import { normalizedLabelName } from '../releases/releaseFormHelpers'
 import type { LabelRecord } from './labelsData'
 import { TrackAverages } from '../ratings/RatingsPanel'
 import { useTrackAverages } from '../ratings/ratingAverages'
+import { LabelsIndex } from './LabelsIndex'
+import { useFollowedLabels } from './useFollowedLabels'
 import { LabelReleasesSection } from './LabelReleasesSection'
 import { LabelDiscogsCatalog } from './LabelDiscogsCatalog'
 import {
@@ -52,6 +54,12 @@ export function LabelsWorkspace({
   releases,
 }: Readonly<LabelsWorkspaceProps>) {
   const [query, setQuery] = useState('')
+  const {
+    error: followError,
+    followedIds,
+    reload: reloadFollowed,
+    toggleFollowed,
+  } = useFollowedLabels()
   const [manualLabels, setManualLabels] = useState<LabelRecord[]>([])
   const [editingLabelId, setEditingLabelId] = useState('')
   const allLabels = useMemo(
@@ -171,27 +179,23 @@ export function LabelsWorkspace({
             <DateAddedSortSelect value={sort} onChange={setSort} />
           </div>
         </div>
-        <ul className="labels-index-list">
-          {visibleLabels.map((label) => (
-            <li key={label.id}>
-              <button
-                type="button"
-                aria-current={
-                  label.id === selectedLabel?.id ? 'true' : undefined
-                }
-                onClick={() => selectLabel(label.id)}
-              >
-                <span>{label.name}</span>
-                <span
-                  className="labels-index-count"
-                  aria-label={`${label.releases.length} releases`}
-                >
-                  {label.releases.length}
-                </span>
+        {followError ? (
+          <div className="labels-follow-error" role="alert">
+            <span>{followError}</span>
+            {followedIds ? null : (
+              <button type="button" onClick={() => void reloadFollowed()}>
+                Retry
               </button>
-            </li>
-          ))}
-        </ul>
+            )}
+          </div>
+        ) : null}
+        <LabelsIndex
+          followedIds={followedIds}
+          labels={visibleLabels}
+          onSelect={selectLabel}
+          onToggleFollowed={(labelId) => void toggleFollowed(labelId)}
+          selectedLabelId={selectedLabel?.id}
+        />
       </nav>
       <div className="labels-content">
         {isManualEntryOpen && !editingLabel ? (
@@ -214,11 +218,13 @@ export function LabelsWorkspace({
           <LabelDetailPanel
             key={`detail-${selectedLabel.id}-${linkedView}`}
             initialView={linkedView}
+            isFollowed={followedIds?.has(selectedLabel.id)}
             label={selectedLabel}
             onCatalogChanged={onCatalogChanged}
             onNavigateToUrl={onNavigateToUrl}
             onDelete={() => handleDeleteLabel(selectedLabel.id)}
             onEdit={() => handleEditLabel(selectedLabel.id)}
+            onToggleFollowed={() => void toggleFollowed(selectedLabel.id)}
           />
         ) : (
           <div className="labels-empty">
@@ -292,18 +298,23 @@ export function LabelEntryForm({
 
 function LabelDetailPanel({
   initialView,
+  isFollowed,
   label,
   onCatalogChanged,
   onNavigateToUrl,
   onDelete,
   onEdit,
+  onToggleFollowed,
 }: Readonly<{
   initialView: LabelView
+  /** Undefined while followed labels are unknown. */
+  isFollowed: boolean | undefined
   label: LabelSummary
   onCatalogChanged?: () => void
   onNavigateToUrl: (url: string) => boolean
   onDelete: () => void
   onEdit: () => void
+  onToggleFollowed: () => void
 }>) {
   const [view, setView] = useState<LabelView>(initialView)
   return (
@@ -328,6 +339,18 @@ function LabelDetailPanel({
             </p>
           </div>
           <div className="labels-heading-actions">
+            {isFollowed === undefined ? null : (
+              <button
+                className="button button-secondary labels-follow-button"
+                type="button"
+                aria-label="Follow label"
+                aria-pressed={isFollowed}
+                onClick={onToggleFollowed}
+              >
+                <Star size={14} aria-hidden="true" />
+                {isFollowed ? 'Following' : 'Follow'}
+              </button>
+            )}
             <button
               className="button button-secondary"
               type="button"
