@@ -172,7 +172,7 @@ internal static class WantedReleaseImport
         Track? track = row.TrackId is { } trackId ? catalogTracks.GetValueOrDefault(trackId) : null;
         string? title = (track, row.TitleOverride) switch
         {
-            ({ HasNoTitle: false }, _) => track.Title,
+            ({ HasNoTitle: false } titled, _) => titled.Title,
             (null, PresentOptionalValue<string> rowTitle) when !row.HasNoTitle => rowTitle.Value,
             _ => null
         };

@@ -91,34 +91,15 @@ public sealed partial class ReleaseImportConfirmationService
 
             ReleaseTrack? replacedRow = target.RowsByDraftTrackId.GetValueOrDefault(draftTrack.Id);
             TrackPosition position = replacedRow?.Position ?? FreePosition(rows, draftTrack);
-            ReleaseTrack row;
-            if (draftTrack.TrackMode == ReleaseImportTrackMode.ReleaseOnly)
+            ReleaseTrack row = draftTrack.TrackMode == ReleaseImportTrackMode.ReleaseOnly
+                ? await CreateReleaseOnlyTrackAsync(position, draftTrack, scope, cancellationToken)
+                : LinkRow(replacedRow, position, await ResolveAsync(draftTrack));
+            if (replacedRow is not null)
             {
-                row = await CreateReleaseOnlyTrackAsync(position, draftTrack, scope, cancellationToken);
-            }
-            else
-            {
-                Track track = await ResolveTrackAsync(scope.Context, scope.CollectionId, draftTrack, cancellationToken);
-                resolvedTracks.Add(new ResolvedDraftTrack(draftTrack, track));
-                resolvedTrackMaps.TrackIdsByDraftTrackId[draftTrack.Id] = track.Id;
-                if (replacedRow is { TrackId: not null })
-                {
-                    // The collector chose another track for this row; the rest of the row stays.
-                    replacedRow.RelinkTrack(track.Id);
-                    row = replacedRow;
-                }
-                else
-                {
-                    row = ReleaseTrack.Create(track.Id, position);
-                }
+                _ = rows.Remove(replacedRow);
             }
 
-            if (replacedRow != row)
-            {
-                _ = replacedRow is not null && rows.Remove(replacedRow);
-                rows.Add(row);
-            }
-
+            rows.Add(row);
             resolvedTrackMaps.ReleaseTrackIdsByDraftTrackId[draftTrack.Id] = row.Id;
             isChanged = true;
         }
@@ -136,6 +117,28 @@ public sealed partial class ReleaseImportConfirmationService
         }
 
         target.Release.ReplaceTracklist([.. Releases.ReleaseTrackOrdering.ByPosition(rows)]);
+
+        async Task<TrackId> ResolveAsync(ReleaseImportDraftTrack draftTrack)
+        {
+            Track track = await ResolveTrackAsync(scope.Context, scope.CollectionId, draftTrack, cancellationToken);
+            resolvedTracks.Add(new ResolvedDraftTrack(draftTrack, track));
+            resolvedTrackMaps.TrackIdsByDraftTrackId[draftTrack.Id] = track.Id;
+            return track.Id;
+        }
+    }
+
+    /// <summary>
+    /// A row that has a track keeps everything but that track when the collector chose another one.
+    /// </summary>
+    private static ReleaseTrack LinkRow(ReleaseTrack? existingRow, TrackPosition position, TrackId trackId)
+    {
+        if (existingRow is not { TrackId: not null })
+        {
+            return ReleaseTrack.Create(trackId, position);
+        }
+
+        existingRow.RelinkTrack(trackId);
+        return existingRow;
     }
 
     /// <summary>The number of the file, or the next free one when the release already uses it.</summary>
