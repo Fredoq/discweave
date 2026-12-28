@@ -5,6 +5,7 @@ import type {
   ReleaseImportDraft,
 } from '../catalog/catalogApi'
 import { ImportRelationSuggestionsSummary } from './ImportRelationSuggestionsSummary'
+import { addReleaseLabel } from './importHelpers'
 import { loadStagedLocalEdits } from './importLocalEdits'
 
 type ImportConfirmationDialogProps = Readonly<{
@@ -35,6 +36,8 @@ export function ImportConfirmationDialog({
 }: ImportConfirmationDialogProps) {
   const headingId = 'import-confirmation-dialog-title'
   const summary = preflight.summary
+  const hasFiles = draft.sourceKind !== 'externalMetadata'
+  const confirmLabel = addReleaseLabel(draft) ?? 'Confirm import'
   const stagedFileCount = loadStagedLocalEdits(draft.id).length
 
   return (
@@ -69,7 +72,11 @@ export function ImportConfirmationDialog({
             value={formatCount(summary.skippedTrackCount, 'skipped track')}
           />
           <SummaryMetric
-            value={formatCount(summary.duplicateTrackCount, 'duplicate match')}
+            value={formatCount(
+              summary.duplicateTrackCount,
+              'duplicate match',
+              'duplicate matches',
+            )}
           />
           {stagedFileCount > 0 ? (
             <SummaryMetric
@@ -131,9 +138,10 @@ export function ImportConfirmationDialog({
                 <span>{track.position ?? '—'}</span>
                 <strong>{track.title}</strong>
                 <small>
-                  Track: {actionLabel(track.trackAction)} · File:{' '}
-                  {actionLabel(track.localFileAction)} · Link:{' '}
-                  {actionLabel(track.fileLinkAction)}
+                  Track: {actionLabel(track.trackAction)}
+                  {hasFiles
+                    ? ` · File: ${actionLabel(track.localFileAction)} · Link: ${actionLabel(track.fileLinkAction)}`
+                    : null}
                 </small>
               </div>
             ))}
@@ -159,7 +167,7 @@ export function ImportConfirmationDialog({
             type="button"
             onClick={onConfirm}
           >
-            {isConfirming ? 'Confirming import' : 'Confirm import'}
+            {isConfirming ? 'Confirming import' : confirmLabel}
           </button>
         </div>
       </dialog>
@@ -195,12 +203,13 @@ function IssueList({ heading, issues }: IssueListProps) {
   )
 }
 
-function formatCount(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`
+function formatCount(count: number, noun: string, plural = `${noun}s`) {
+  return `${count} ${count === 1 ? noun : plural}`
 }
 
 function actionLabel(action: string) {
-  return action === 'relink' ? 'relink moved file' : action
+  if (action === 'relink') return 'relink moved file'
+  return action === 'releaseOnly' ? 'release only' : action
 }
 
 function outcomeLabel(outcome: ReleaseImportConfirmationPreflight['outcome']) {

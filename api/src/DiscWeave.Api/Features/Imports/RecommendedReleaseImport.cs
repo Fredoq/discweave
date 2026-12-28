@@ -1,6 +1,4 @@
-using System.Globalization;
 using System.Security.Cryptography;
-using System.Text.Json;
 using System.Text;
 using DiscWeave.Application.ExternalMetadata;
 using DiscWeave.Api.Features.Discover;
@@ -62,7 +60,6 @@ internal static class RecommendedReleaseImport
         ReleaseImportSession session,
         ReleaseImportDraft draft,
         IReadOnlyList<ReleaseImportDraftTrack> tracks,
-        IExternalReleaseBindingValidator validator,
         DiscWeaveDbContext context,
         CancellationToken cancellationToken)
     {
@@ -71,31 +68,14 @@ internal static class RecommendedReleaseImport
             throw new DomainException("import.external_binding_stale", "The recommended release provenance is invalid");
         }
 
-        string releaseId = ReleaseSource(draft).ExternalId;
-        ExternalMetadataResult<ExternalMetadataReleaseDetail> result = await validator.GetRecommendedReleaseAsync(releaseId, cancellationToken);
-        if (!result.IsSuccess)
-        {
-            throw new DomainException(result.Error.Code, "The provider release could not be revalidated");
-        }
-
-        ExternalMetadataReleaseDetail release = result.Value;
-        if (!Sources(release).Select(source => (source.ResourceType, source.ExternalId))
-                .SequenceEqual(draft.ExternalSources.Select(source => (source.ResourceType, source.ExternalId))) ||
-            release.Title != draft.Title || !release.Artists.SequenceEqual(draft.ArtistNames) ||
-            release.Tracklist.Count != tracks.Count || tracks.Any(track => track.IsSkipped ||
-                track.TrackMode != ReleaseImportTrackMode.ReleaseOnly || track.IsOriginal) ||
-            !MatchesTracklist(release.Tracklist, tracks))
-        {
-            throw new DomainException("import.recommended_release_changed", "The release metadata changed; start a new recommendation review");
-        }
-
         if (draft.CollectionItemIntent is not PresentOptionalValue<ReleaseImportCollectionItemIntent> intent ||
-            intent.Value is not ReleaseImportCollectionItemIntent.NewWanted wanted || !wanted.Medium.HasValue)
+            intent.Value is not (ReleaseImportCollectionItemIntent.NewWanted { Medium.HasValue: true } or
+                ReleaseImportCollectionItemIntent.NewOwned { Medium.HasValue: true }))
         {
-            throw new DomainException("release_import.collection_item_medium_required", "Select a Wanted medium before confirmation");
+            throw new DomainException("release_import.collection_item_medium_required", "Select a medium before confirmation");
         }
 
-        foreach (ReleaseImportProviderReference source in Sources(release))
+        foreach (ReleaseImportProviderReference source in draft.ExternalSources)
         {
             Guid[] existingIds = await context.Database.SqlQuery<Guid>($"""
                 SELECT release_id AS "Value" FROM release_external_sources
@@ -103,46 +83,36 @@ internal static class RecommendedReleaseImport
                   AND resource_type = {source.ResourceType} AND external_id = {source.ExternalId}
                 """).ToArrayAsync(cancellationToken);
             bool exists = existingIds.Length > 0 && (source.ResourceType == ReleaseResource ||
-                await HasMatchingMasterAsync(context, draft.CollectionId, source.ExternalId, release, existingIds, cancellationToken));
+                await HasMatchingMasterAsync(context, draft.CollectionId, source.ExternalId, draft.Title, tracks, existingIds, cancellationToken));
             if (exists)
             {
                 throw new DomainException("import.recommended_release_already_cataloged", "This release is already in the collection; review the existing release instead");
             }
         }
     }
+
     private static async Task<bool> HasMatchingMasterAsync(
         DiscWeaveDbContext context, CollectionId collectionId, string masterId,
-        ExternalMetadataReleaseDetail candidate, Guid[] existingIds, CancellationToken cancellationToken)
+        string title, IReadOnlyList<ReleaseImportDraftTrack> tracks, Guid[] existingIds, CancellationToken cancellationToken)
     {
         ReleaseId[] ids = [.. existingIds.Select(id => new ReleaseId(id))];
         Release[] releases = await context.Releases.Where(release => release.CollectionId == collectionId && ids.Contains(release.Id))
             .ToArrayAsync(cancellationToken);
-        string candidateKey = DiscoverIdentity.MasterKey(masterId, candidate.Title, candidate.Tracklist.Select(track => track.Title));
+        string candidateKey = DiscoverIdentity.MasterKey(masterId, title, tracks.Select(track => track.Title));
         TrackId[] trackIds = [.. releases.SelectMany(release => release.Tracklist)
             .Where(row => row.TrackId.HasValue).Select(row => row.TrackId.GetValueOrDefault()).Distinct()];
         Dictionary<TrackId, string> titles = await context.Tracks
             .Where(track => track.CollectionId == collectionId && trackIds.Contains(track.Id))
             .ToDictionaryAsync(track => track.Id, track => track.Title, cancellationToken);
+        // Confirmation renames linked tracks, which also changes the editions that contain them.
+        foreach (ReleaseImportDraftTrack track in tracks)
+        {
+            if (track is { TrackMode: ReleaseImportTrackMode.Link, SelectedTrackId: { } linkedId } && titles.ContainsKey(linkedId))
+            {
+                titles[linkedId] = track.Title;
+            }
+        }
+
         return DiscoverResolver.LocalKeys(releases, titles).Contains(candidateKey);
-    }
-
-    private static bool MatchesTracklist(
-        IReadOnlyList<ExternalMetadataReleaseTrack> providerTracks,
-        IReadOnlyList<ReleaseImportDraftTrack> draftTracks)
-    {
-        string[] expected = [.. providerTracks.Select((track, index) => RowIdentity(
-            track.Disc, track.Side,
-            int.TryParse(track.Position, NumberStyles.Integer, CultureInfo.InvariantCulture, out int position) && position > 0
-                ? position : index + 1,
-            track.Title, track.Duration, track.Artists)).Order(StringComparer.Ordinal)];
-        string[] actual = [.. draftTracks.Select(track => RowIdentity(track.Disc, track.Side,
-            track.Position, track.Title, track.Duration, track.ArtistNames)).Order(StringComparer.Ordinal)];
-        return expected.SequenceEqual(actual);
-    }
-
-    private static string RowIdentity(string? disc, string? side, int? position, string title,
-        TimeSpan? duration, IReadOnlyList<string> artists)
-    {
-        return JsonSerializer.Serialize(new { disc, side, position, title, duration, artists });
     }
 }

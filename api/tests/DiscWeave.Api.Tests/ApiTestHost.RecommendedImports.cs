@@ -17,15 +17,17 @@ internal sealed partial class ApiTestHost
         return release.Tracklist.Single(row => row.Position.Disc.Match(disc => disc == "2", () => false)).Position.Number;
     }
 
-    public async Task SeedRecommendedMasterEditionAsync(bool remix)
+    public async Task SeedRecommendedMasterEditionAsync(bool remix, string? linkedTrackId = null)
     {
         await using AsyncServiceScope scope = _factory.Services.CreateAsyncScope();
         DiscWeaveDbContext context = scope.ServiceProvider.GetRequiredService<DiscWeaveDbContext>();
         var release = Release.Create(DefaultCollectionId, ReleaseId.New(), "A verified release");
         release.ReplaceExternalSources([ExternalSourceReference.Create("discogs", "master", "99",
             "https://www.discogs.com/master/99", DateTimeOffset.UtcNow)]);
-        release.ReplaceTracklist([ReleaseTrack.CreateReleaseOnly(ReleaseTrackId.New(), TrackPosition.FromNumber(1),
-            remix ? "A recording (Remix)" : "A recording", TrackDetails.Empty)]);
+        release.ReplaceTracklist([linkedTrackId is null
+            ? ReleaseTrack.CreateReleaseOnly(ReleaseTrackId.New(), TrackPosition.FromNumber(1),
+                remix ? "A recording (Remix)" : "A recording", TrackDetails.Empty)
+            : ReleaseTrack.Create(new TrackId(Guid.Parse(linkedTrackId)), TrackPosition.FromNumber(1))]);
         _ = context.Releases.Add(release);
         _ = await context.SaveChangesAsync();
     }

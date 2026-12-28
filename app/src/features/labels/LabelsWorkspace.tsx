@@ -22,6 +22,8 @@ import {
 } from './labelCollection'
 import './labels.css'
 
+type LabelView = 'collection' | 'discogs'
+
 type LabelsWorkspaceProps = {
   isManualEntryOpen?: boolean
   labels: LabelRecord[]
@@ -54,6 +56,10 @@ export function LabelsWorkspace({
     () => [...labels, ...manualLabels],
     [labels, manualLabels],
   )
+  const linkedView: LabelView =
+    new URLSearchParams(locationSearch).get('view') === 'discogs'
+      ? 'discogs'
+      : 'collection'
   const labelSummaries = useMemo(
     () => buildLabelSummaries(allLabels, releases, ownedItems),
     [allLabels, ownedItems, releases],
@@ -204,7 +210,8 @@ export function LabelsWorkspace({
         ) : null}
         {selectedLabel ? (
           <LabelDetailPanel
-            key={`detail-${selectedLabel.id}`}
+            key={`detail-${selectedLabel.id}-${linkedView}`}
+            initialView={linkedView}
             label={selectedLabel}
             onNavigateToUrl={onNavigateToUrl}
             onDelete={() => handleDeleteLabel(selectedLabel.id)}
@@ -281,17 +288,19 @@ export function LabelEntryForm({
 }
 
 function LabelDetailPanel({
+  initialView,
   label,
   onNavigateToUrl,
   onDelete,
   onEdit,
 }: Readonly<{
+  initialView: LabelView
   label: LabelSummary
   onNavigateToUrl: (url: string) => boolean
   onDelete: () => void
   onEdit: () => void
 }>) {
-  const [view, setView] = useState<'collection' | 'discogs'>('collection')
+  const [view, setView] = useState<LabelView>(initialView)
   return (
     <aside
       className="labels-main"

@@ -101,11 +101,19 @@ export function draftValidationMessage(draft: ReleaseImportDraft) {
   return ''
 }
 
+/** The final action of a Discogs release draft; other drafts have none. */
+export function addReleaseLabel(draft: ReleaseImportDraft) {
+  if (!draft.isRecommendedRelease) return null
+  return draft.collectionItemIntent?.kind === 'newOwned'
+    ? 'Add to collection'
+    : 'Add to Wanted'
+}
+
 function collectionIntentValidationMessage(draft: ReleaseImportDraft) {
   if (draft.sourceKind === 'externalMetadata') {
     const intent = draft.collectionItemIntent
-    if (!intent || (intent.kind === 'newWanted' && !intent.medium)) {
-      return 'Select a medium before adding this release to Wanted.'
+    if (!intent || (intent.kind !== 'reuseExisting' && !intent.medium)) {
+      return 'Select a medium before adding this release.'
     }
     if (intent.kind === 'reuseExisting' && !intent.ownedItemId.trim()) {
       return 'Select an owned item to reuse.'
@@ -348,6 +356,12 @@ export function showOriginalReleaseReview(
     draft.sourceKind === 'externalMetadata' &&
     Boolean(draft.selectedOriginalBinding) &&
     !showExternalDetails
+  )
+}
+
+export function supportsCoverSelection(draft: ReleaseImportDraft) {
+  return (
+    draft.sourceKind === 'localFiles' || Boolean(draft.isRecommendedRelease)
   )
 }
 

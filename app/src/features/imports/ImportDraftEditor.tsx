@@ -23,6 +23,8 @@ import {
   localDraftLookupTracks,
   draftActionsDisabled,
   showOriginalReleaseReview,
+  addReleaseLabel,
+  supportsCoverSelection,
   coverSearchSeed,
   dateInputValue,
   effectiveDraftArtistCredits,
@@ -39,10 +41,9 @@ import { ImportLocalEditsSection } from './ImportLocalEditsSection'
 import { ImportRatingsRetry } from './ImportDraftRatings'
 import { OpenReleaseAfterConfirmToggle } from './OpenReleaseAfterConfirmToggle'
 import { ReleaseIssuesList } from './ImportReleaseIssuesList'
-import { ExternalProvenanceSelectionPanel } from './ExternalProvenanceSelectionPanel'
-import { RecommendedReleaseReview } from './RecommendedReleaseReview'
+import { ExternalCollectionSection } from './ExternalCollectionSection'
+import { ImportDraftHeader } from './ImportDraftHeader'
 import { ExternalOriginalReleaseReview } from './ExternalOriginalReleaseReview'
-import { ReleaseImportCollectionItemIntentEditor } from './ReleaseImportCollectionItemIntentEditor'
 import { TrackDraftList } from './TrackDraftList'
 import type { DiscogsTrackMappingRow } from '../releases/discogsTrackMapping'
 
@@ -120,19 +121,6 @@ export function DraftEditor({
   )
   const [isDiscogsLookupOpen, setDiscogsLookupOpen] = useState(false)
   const [showExternalDetails, setShowExternalDetails] = useState(false)
-  if (draft.isRecommendedRelease) {
-    return (
-      <RecommendedReleaseReview
-        draft={draft}
-        isPending={Boolean(pendingAction)}
-        actionError={actionError}
-        onChange={onChange}
-        onConfirm={onConfirm}
-        onSkip={onSkip}
-      />
-    )
-  }
-
   if (showOriginalReleaseReview(draft, showExternalDetails)) {
     return (
       <ExternalOriginalReleaseReview
@@ -210,6 +198,8 @@ export function DraftEditor({
         dictionaries,
         draft,
         groups,
+        // The verified Discogs release of a Wanted draft never changes.
+        includeExternalSources: !draft.isRecommendedRelease,
         keptTrackIds,
         trackMapping,
         confirmedMappingKeys,
@@ -249,14 +239,7 @@ export function DraftEditor({
       className="panel detail-panel imports-detail"
       aria-label="Import draft editor"
     >
-      <div className="detail-header">
-        <h2>{draft.title}</h2>
-        <p>
-          {draft.sourceKind === 'externalMetadata'
-            ? 'Metadata-only release draft'
-            : draft.relativePath}
-        </p>
-      </div>
+      <ImportDraftHeader draft={draft} />
       <div className="imports-editor">
         <section className="release-form-section release-core-section imports-release-section">
           <div className="release-form-section-header">
@@ -318,7 +301,7 @@ export function DraftEditor({
             </label>
           </div>
         </section>
-        {sessionId && draft.sourceKind === 'localFiles' ? (
+        {sessionId && supportsCoverSelection(draft) ? (
           <ImportCoverPicker
             sessionId={sessionId}
             draftId={draft.id}
@@ -328,7 +311,10 @@ export function DraftEditor({
               setCoverPendingDraftId(pending ? draft.id : null)
               onCoverPendingChange?.(pending)
             }}
-            onSelection={(coverPath) => onChange({ ...draft, coverPath })}
+            onSelection={(
+              coverPath,
+              externalReviewRevision = draft.externalReviewRevision,
+            ) => onChange({ ...draft, coverPath, externalReviewRevision })}
           />
         ) : null}
         <ReleaseIssuesList
@@ -337,27 +323,13 @@ export function DraftEditor({
           year={draft.year}
           onFindDate={() => setDiscogsLookupOpen(true)}
         />
-        {draft.sourceKind === 'externalMetadata' &&
-        !draft.selectedOriginalBinding ? (
-          <>
-            <ExternalProvenanceSelectionPanel
-              key={`provenance-${draft.externalReviewRevision ?? 0}`}
-              draft={draft}
-              isPending={
-                pendingAction === 'external-provenance-release' ||
-                pendingAction === 'external-provenance-track'
-              }
-              onSelectRelease={onSelectExternalReleaseProvenance}
-              onSelectTrack={onSelectExternalTrackProvenance}
-            />
-            <ReleaseImportCollectionItemIntentEditor
-              intent={draft.collectionItemIntent}
-              onChange={(collectionItemIntent) =>
-                onChange({ ...draft, collectionItemIntent })
-              }
-            />
-          </>
-        ) : null}
+        <ExternalCollectionSection
+          draft={draft}
+          pendingAction={pendingAction}
+          onChange={onChange}
+          onSelectRelease={onSelectExternalReleaseProvenance}
+          onSelectTrack={onSelectExternalTrackProvenance}
+        />
         <DiscogsReleaseLookupPanel
           currentTracks={localDraftLookupTracks(draft)}
           current={{
@@ -589,7 +561,7 @@ export function DraftEditor({
             type="button"
             onClick={onConfirm}
           >
-            <Check size={16} /> Confirm
+            <Check size={16} /> {addReleaseLabel(draft) ?? 'Confirm'}
           </button>
         </div>
       </div>

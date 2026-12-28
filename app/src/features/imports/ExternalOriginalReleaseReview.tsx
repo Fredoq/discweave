@@ -65,7 +65,7 @@ export function ExternalOriginalReleaseReview(props: Props) /* NOSONAR */ {
     !reuseIntent.ownedItemId.trim()
   const canConfirm =
     Boolean(binding && originalTrack && medium) &&
-    (intent.kind === 'newWanted' || intent.ownedItemId.trim() !== '')
+    (intent.kind !== 'reuseExisting' || intent.ownedItemId.trim() !== '')
 
   function updateIntent(nextIntent: ReleaseImportCollectionItemIntentDto) {
     onChange({ ...draft, collectionItemIntent: nextIntent })
@@ -86,7 +86,7 @@ export function ExternalOriginalReleaseReview(props: Props) /* NOSONAR */ {
       return
     }
     updateIntent(
-      intent.kind === 'newWanted'
+      intent.kind !== 'reuseExisting'
         ? { ...intent, medium: nextMedium }
         : { ...intent, expectedMedium: nextMedium },
     )
@@ -316,7 +316,7 @@ function ProviderLink({
 }
 
 function intentMedium(intent: ReleaseImportCollectionItemIntentDto) {
-  return intent.kind === 'newWanted' ? intent.medium : intent.expectedMedium
+  return intent.kind !== 'reuseExisting' ? intent.medium : intent.expectedMedium
 }
 
 function mediumForKind(

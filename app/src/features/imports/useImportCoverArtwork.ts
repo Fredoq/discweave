@@ -7,7 +7,10 @@ import {
   type ImportCoverArtwork,
 } from '../catalog/api/importCoverClient'
 export type ImportCoverCallbacks = {
-  onSelection: (sourcePath: string | null) => void
+  onSelection: (
+    sourcePath: string | null,
+    externalReviewRevision?: number,
+  ) => void
   onPendingChange: (pending: boolean) => void
 }
 export function useImportCoverArtwork(
@@ -56,7 +59,10 @@ export function useImportCoverArtwork(
       const result = await operation()
       if (!active.current) return
       setArtwork(result)
-      latestCallbacks.current.onSelection(result.selected?.sourcePath ?? null)
+      latestCallbacks.current.onSelection(
+        result.selected?.sourcePath ?? null,
+        result.externalReviewRevision,
+      )
       setStatus(
         result.selected
           ? 'Cover saved to this draft.'

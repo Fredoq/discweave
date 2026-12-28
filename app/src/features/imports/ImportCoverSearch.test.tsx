@@ -148,7 +148,7 @@ describe('external import covers', () => {
     expect(fetch.mock.calls[1][0]).not.toContain('music')
     await user.click(screen.getByRole('button', { name: 'Use this cover' }))
     await waitFor(() =>
-      expect(callbacks.onSelection).toHaveBeenCalledWith(null),
+      expect(callbacks.onSelection).toHaveBeenCalledWith(null, undefined),
     )
     expect(fetch.mock.calls[3][1]?.body).toBe(
       JSON.stringify({ releaseId: 'exact-edition', imageId: '42' }),

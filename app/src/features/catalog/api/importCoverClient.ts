@@ -22,6 +22,7 @@ export type ImportCoverArtwork = {
   candidates: (ImportCoverImage & { id: string })[]
   canEdit: boolean
   warnings: string[]
+  externalReviewRevision?: number
 }
 export function artworkPath(sessionId: string, draftId: string) {
   return `/api/imports/${encodeURIComponent(sessionId)}/drafts/${encodeURIComponent(draftId)}/cover-artwork`

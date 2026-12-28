@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using DiscWeave.Application.Catalog.OriginalDiscovery;
 using DiscWeave.Application.ExternalMetadata;
+using DiscWeave.Domain.Collection;
 using DiscWeave.Domain.SharedKernel.Ids;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -81,8 +82,13 @@ public sealed class ExternalReleaseImportConfirmationTests : IClassFixture<Sqlit
         Assert.Equal(1, releaseSources);
     }
 
-    [Fact]
-    public async Task Reusing_existing_release_preserves_release_track_and_digital_file_link()
+    [Theory]
+    [InlineData(OwnershipStatus.Owned, false, "owned")]
+    [InlineData(OwnershipStatus.Wanted, false, "owned")]
+    [InlineData(OwnershipStatus.Wanted, true, "owned,sold")]
+    [InlineData(OwnershipStatus.Sold, false, "owned,sold")]
+    public async Task Reusing_existing_release_preserves_release_track_and_digital_file_link(
+        OwnershipStatus existingCopy, bool hasSoldCopy, string expectedCopies)
     {
         var releaseMbid = Guid.Parse("77777777-7777-7777-7777-777777777777");
         var recordingMbid = Guid.Parse("88888888-8888-8888-8888-888888888888");
@@ -101,7 +107,14 @@ public sealed class ExternalReleaseImportConfirmationTests : IClassFixture<Sqlit
         HttpClient client = await host.CreateAuthenticatedClientAsync();
         Guid sourceTrackId = await CreateSourceTrackAsync(client);
         (Guid releaseId, _, Guid releaseTrackId, Guid ownedItemId) =
-            await host.SeedExternalReleaseWithTrackAsync(releaseMbid, recordingMbid, trackMbid);
+            await host.SeedExternalReleaseWithTrackAsync(releaseMbid, recordingMbid, trackMbid, existingCopy);
+        if (hasSoldCopy)
+        {
+            using HttpResponseMessage sold = await client.PostAsJsonAsync("/api/owned-items",
+                new { releaseId, status = "sold", medium = new { type = "digital" } });
+            Assert.Equal(HttpStatusCode.Created, sold.StatusCode);
+        }
+
         DigitalFileSeed linkedFile = await host.SeedDigitalTrackFileLinkAsync(
             releaseId,
             ownedItemId,
@@ -134,7 +147,8 @@ public sealed class ExternalReleaseImportConfirmationTests : IClassFixture<Sqlit
             sourceTrackId,
             releaseMbid,
             recordingMbid,
-            trackMbid);
+            trackMbid,
+            addsToCollection: existingCopy != OwnershipStatus.Owned);
 
         using HttpResponseMessage confirm = await client.PostAsync(
             $"/api/imports/{sessionId}/drafts/{draftId}/confirm",
@@ -143,10 +157,13 @@ public sealed class ExternalReleaseImportConfirmationTests : IClassFixture<Sqlit
         Assert.True(
             confirm.StatusCode == HttpStatusCode.OK,
             $"{confirm.StatusCode}: {await confirm.Content.ReadAsStringAsync()}");
-        DigitalTrackFileLinkSnapshot preservedLink = Assert.Single(await host.DigitalTrackFileLinksAsync());
-        Assert.Equal(linkedFile.LinkId, preservedLink.Id);
+        DigitalTrackFileLinkSnapshot preservedLink = Assert.Single(
+            await host.DigitalTrackFileLinksAsync(), link => link.Id == linkedFile.LinkId);
         Assert.Equal(linkedFile.LocalAudioFileId, preservedLink.LocalAudioFileId);
         Assert.Equal(releaseTrackId, preservedLink.ReleaseTrackId);
+        JsonElement items = (await client.GetFromJsonAsync<JsonElement>("/api/owned-items")).GetProperty("items");
+        Assert.Equal(expectedCopies, string.Join(',', items.EnumerateArray()
+            .Select(item => item.GetProperty("status").GetString()).Order()));
     }
 
     private static async Task<Guid> CreateSourceTrackAsync(HttpClient client)

@@ -20,7 +20,8 @@ public static partial class ReleaseImportConfirmationPreflightService
             NewTracks: inputs.NewTracks,
             ReusedTracks: inputs.ReusedTracks,
             ReleaseOnlyTracks: inputs.ReleaseOnlyTracks,
-            NewDigitalOwnedItems: inputs.Target.PlansLocalFileWork && !inputs.IsBlocked && inputs.Target.DigitalOwnedItem is null ? 1 : 0,
+            NewDigitalOwnedItems: !inputs.IsBlocked && inputs.Target.DigitalOwnedItem is null &&
+                (inputs.Target.PlansLocalFileWork || inputs.Target.LinkedFiles is not null) ? 1 : 0,
             ReusedDigitalOwnedItems: inputs.Target.PlansLocalFileWork && inputs.Target.DigitalOwnedItem is not null ? 1 : 0,
             NewLocalAudioFiles: inputs.Counters.NewLocalAudioFiles,
             UpdatedLocalAudioFiles: inputs.Counters.UpdatedLocalAudioFiles,
@@ -59,7 +60,8 @@ public static partial class ReleaseImportConfirmationPreflightService
         string ReviewOutcome,
         Release? Release,
         OwnedItem? DigitalOwnedItem,
-        bool PlansLocalFileWork);
+        bool PlansLocalFileWork,
+        LinkedTrackFiles? LinkedFiles = null);
 
     private sealed record PreflightSummaryInputs(
         int IncludedTrackCount,

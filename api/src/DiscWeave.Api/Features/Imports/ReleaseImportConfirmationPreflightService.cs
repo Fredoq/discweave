@@ -35,12 +35,13 @@ public static partial class ReleaseImportConfirmationPreflightService
         ReleaseImportDraftTrack[] includedTracks = [.. allTracks.Where(track => !track.IsSkipped)];
         ReleaseImportDraftTrack[] skippedTracks = [.. allTracks.Where(track => track.IsSkipped)];
         List<ImportIssueResponse> blockingErrors = BlockingErrors(draft, includedTracks);
-        if (RecommendedReleaseImport.IsRecommendedRelease(draftContext.Session, draft))
+        bool isRecommendedRelease = RecommendedReleaseImport.IsRecommendedRelease(draftContext.Session, draft);
+        if (isRecommendedRelease)
         {
             try
             {
-                await RecommendedReleaseImport.ValidateAsync(draftContext.Session, draft, allTracks,
-                    bindingValidator, context, cancellationToken);
+                await RecommendedReleaseImport.ValidateAsync(draftContext.Session, draft, includedTracks,
+                    context, cancellationToken);
             }
             catch (DomainException exception)
             {
@@ -61,7 +62,9 @@ public static partial class ReleaseImportConfirmationPreflightService
             assignmentService,
             blockingErrors,
             cancellationToken);
-        PreflightTarget target = await LoadPreflightTargetAsync(
+        PreflightTarget target = isRecommendedRelease
+            ? await LoadRecommendedTargetAsync(context, draft, includedTracks, cancellationToken)
+            : await LoadPreflightTargetAsync(
             context,
             collectionId,
             draft,
@@ -70,7 +73,7 @@ public static partial class ReleaseImportConfirmationPreflightService
             cancellationToken);
         if (blockingErrors.Count > 0)
         {
-            target = target with { ReviewOutcome = OutcomeBlocked };
+            target = target with { ReviewOutcome = OutcomeBlocked, LinkedFiles = null };
         }
         TrackPlanBuildResult trackPlanBuild = await BuildTrackPlansAsync(
             context,
@@ -100,7 +103,12 @@ public static partial class ReleaseImportConfirmationPreflightService
             CanConfirm: blockingErrors.Count == 0,
             target.ReviewOutcome,
             summary,
-            Actions(summary),
+            [
+                .. Actions(summary),
+                .. isRecommendedRelease && blockingErrors.Count == 0
+                    ? CollectionItemActions(draft, target)
+                    : []
+            ],
             [.. trackPlanBuild.Plans.OrderBy(track => track.Position ?? 9999).ThenBy(track => track.Title)],
             Issues(draft, allTracks),
             blockingErrors);
@@ -160,12 +168,12 @@ public static partial class ReleaseImportConfirmationPreflightService
             return;
         }
 
-        if (intent.Value is ReleaseImportCollectionItemIntent.NewWanted wanted &&
-            wanted.Medium is not PresentOptionalValue<ReleaseImportMediumIntent>)
+        if (intent.Value is ReleaseImportCollectionItemIntent.NewWanted { Medium.HasValue: false } or
+            ReleaseImportCollectionItemIntent.NewOwned { Medium.HasValue: false })
         {
             blockingErrors.Add(new ImportIssueResponse(
                 "release_import.collection_item_medium_required",
-                "A Wanted medium must be selected before confirmation",
+                "A medium must be selected before confirmation",
                 IssueSeverityError));
         }
     }

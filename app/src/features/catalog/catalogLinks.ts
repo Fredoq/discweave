@@ -60,6 +60,11 @@ export function catalogEntityHref(link: CatalogLink) {
   }
 }
 
+/** The label page opened on its Discogs catalog. */
+export function labelDiscogsCatalogHref(labelId: string) {
+  return `${catalogEntityHref({ kind: 'label', id: labelId })}&view=discogs`
+}
+
 export function catalogLinkOptions(data: CatalogLinkData): CatalogLinkOption[] {
   return [
     ...data.artists.map((artist) =>

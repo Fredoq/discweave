@@ -153,9 +153,7 @@ describe('Discover workspace', () => {
     vi.stubGlobal('fetch', fetchMock)
     const { user, onNavigate } = await renderReady()
     await user.click(screen.getByRole('button', { name: 'Generate 10' }))
-    await user.click(
-      await screen.findByRole('button', { name: 'Review for Wanted' }),
-    )
+    await user.click(await screen.findByRole('button', { name: 'Add release' }))
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock.mock.calls[0][0]).toBe(
       '/api/imports/recommended-release-drafts',
@@ -183,11 +181,9 @@ describe('Discover workspace', () => {
     vi.stubGlobal('fetch', fetchMock)
     const { user } = await renderReady()
     await user.click(screen.getByRole('button', { name: 'Generate 10' }))
-    await user.click(
-      await screen.findByRole('button', { name: 'Review for Wanted' }),
-    )
+    await user.click(await screen.findByRole('button', { name: 'Add release' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('check Imports')
-    await user.click(screen.getByRole('button', { name: 'Review for Wanted' }))
+    await user.click(screen.getByRole('button', { name: 'Add release' }))
     expect(fetchMock.mock.calls[0][1]?.body).toBe(
       fetchMock.mock.calls[1][1]?.body,
     )

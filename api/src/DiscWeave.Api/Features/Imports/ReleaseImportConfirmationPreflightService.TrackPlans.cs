@@ -63,6 +63,7 @@ public static partial class ReleaseImportConfirmationPreflightService
 
         if (includedTrack.SourceKind == ReleaseImportSourceKind.ExternalMetadata)
         {
+            string linkedFileAction = target.LinkedFiles?.Find(includedTrack.SelectedTrackId) is null ? ActionSkip : ActionCreate;
             return new IncludedTrackPlan(
                 new ReleaseImportConfirmationTrackPlanResponse(
                     includedTrack.Id.Value,
@@ -72,9 +73,9 @@ public static partial class ReleaseImportConfirmationPreflightService
                     includedTrack.SelectedTrackId?.Value,
                     trackAction,
                     ActionSkip,
-                    ActionSkip),
+                    linkedFileAction),
                 ActionSkip,
-                ActionSkip);
+                linkedFileAction);
         }
 
         ReleaseImportLocalFileDescriptor localFileDescriptor = RequiredLocalFile(includedTrack);

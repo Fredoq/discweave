@@ -46,7 +46,7 @@ public static partial class ExternalMetadataReleaseEndpointRouteBuilderExtension
             source.SourceUrl);
     }
 
-    private static ExternalMetadataReleaseDraftResponse ToDraftResponse(ExternalMetadataReleaseDetail detail)
+    internal static ExternalMetadataReleaseDraftResponse ToDraftResponse(ExternalMetadataReleaseDetail detail)
     {
         return new ExternalMetadataReleaseDraftResponse(
             detail.Title,

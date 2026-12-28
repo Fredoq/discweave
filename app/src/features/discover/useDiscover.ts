@@ -139,7 +139,7 @@ export function useDiscover(
       draft: draft.id,
     })
     setNotice(
-      'Review the release and choose a medium in Imports before adding it to Wanted.',
+      'Check the release in Imports, then add it to Wanted or to your collection.',
     )
     onNavigateToUrl(`/imports?${params.toString()}`)
   }
@@ -189,7 +189,7 @@ export function useDiscover(
       if (mounted.current)
         setError(
           kind === 'wanted'
-            ? 'The review could not be opened. Retry, or check Imports for a draft already created. Nothing has been added to Wanted.'
+            ? 'The review could not be opened. Retry, or check Imports for a draft already created. Nothing has been added yet.'
             : 'Feedback could not be saved. The release is unchanged.',
         )
     } finally {

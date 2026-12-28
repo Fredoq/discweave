@@ -116,12 +116,16 @@ public sealed partial class ReleaseImportDraft : IEntity<ReleaseImportDraftId>
         ApplyEditableFieldsAtomically(fields);
     }
 
+    /// <summary>An external original review keeps the cover it was created with.</summary>
+    public bool SupportsCoverSelection =>
+        SourceKind == ReleaseImportSourceKind.LocalFiles || !SelectedOriginalBinding.HasValue;
+
     public void SelectLocalCover(ReleaseImportCoverArtifact artifact, IOptionalValue<string> sourcePath)
     {
         EnsureEditable();
-        if (SourceKind != ReleaseImportSourceKind.LocalFiles)
+        if (!SupportsCoverSelection)
         {
-            throw new DomainException("release_import.cover_source_invalid", "Only local file drafts support cover selection");
+            throw new DomainException("release_import.cover_source_invalid", "This draft does not support cover selection");
         }
 
         SetCoverArtifact(artifact);
@@ -131,9 +135,9 @@ public sealed partial class ReleaseImportDraft : IEntity<ReleaseImportDraftId>
     public void RemoveLocalCover()
     {
         EnsureEditable();
-        if (SourceKind != ReleaseImportSourceKind.LocalFiles)
+        if (!SupportsCoverSelection)
         {
-            throw new DomainException("release_import.cover_source_invalid", "Only local file drafts support cover selection");
+            throw new DomainException("release_import.cover_source_invalid", "This draft does not support cover selection");
         }
 
         SetCoverArtifact(null);
