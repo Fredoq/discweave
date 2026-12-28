@@ -16,8 +16,6 @@ vi.mock('./labelDiscogsApi', () => ({
     search: vi.fn(),
     save: vi.fn(),
     page: vi.fn(),
-    addNumber: vi.fn(),
-    undoNumber: vi.fn(),
   },
 }))
 vi.mock('../discover/discoverApi', () => ({

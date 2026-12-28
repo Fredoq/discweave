@@ -20,6 +20,11 @@ public static class ReleaseCatalogNumbers
             throw new DomainException("release_label.not_on_release", "Release is not on this label");
         }
 
+        if (labels.Exists(label => label.LabelId == labelId && label.HasNoCatalogNumber))
+        {
+            throw new DomainException("release_label.catalog_number_conflict", "Release is marked as having no catalog number on this label");
+        }
+
         var added = ReleaseLabel.Create(labelId, Optional.From(catalogNumber), false);
         int unrecorded = labels.FindIndex(label => label.LabelId == labelId && label.CatalogNumber is not { HasValue: true } && !label.HasNoCatalogNumber);
         if (unrecorded >= 0)

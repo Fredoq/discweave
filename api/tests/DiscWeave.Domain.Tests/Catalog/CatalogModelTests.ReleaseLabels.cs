@@ -91,6 +91,19 @@ public sealed partial class CatalogModelTests
         Assert.Equal("release_label.not_on_release", exception.Code);
     }
 
+    [Fact]
+    public void Catalog_number_cannot_be_added_to_a_label_marked_as_unnumbered()
+    {
+        var labelId = LabelId.New();
+        var release = Release.Create(CollectionId.New(), ReleaseId.New(), "Album");
+        release.UpdateLabels(false, [ReleaseLabel.Create(labelId, Optional.Missing<string>(), true)]);
+
+        DomainException exception = Assert.Throws<DomainException>(() => ReleaseCatalogNumbers.Add(release, labelId, "ABC 1"));
+
+        Assert.Equal("release_label.catalog_number_conflict", exception.Code);
+        Assert.True(Assert.Single(release.Labels).HasNoCatalogNumber);
+    }
+
     private static string[] Numbers(Release release)
     {
         return [.. release.Labels.Select(label => label.CatalogNumber.Match(static value => value, static () => string.Empty))];
