@@ -92,7 +92,7 @@ public static class LabelDiscogsCatalogMatcher
     {
         ArgumentNullException.ThrowIfNull(release);
 
-        return [.. release.Labels.Where(label => label.LabelId == labelId && label.CatalogNumber.HasValue)
+        return [.. release.Labels.Where(label => label.LabelId == labelId && label.CatalogNumber is { HasValue: true })
             .Select(label => label.CatalogNumber.Match(static value => value, static () => string.Empty))];
     }
 

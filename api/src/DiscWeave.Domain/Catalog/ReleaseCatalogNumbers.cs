@@ -21,7 +21,7 @@ public static class ReleaseCatalogNumbers
         }
 
         var added = ReleaseLabel.Create(labelId, Optional.From(catalogNumber), false);
-        int unrecorded = labels.FindIndex(label => label.LabelId == labelId && !label.CatalogNumber.HasValue && !label.HasNoCatalogNumber);
+        int unrecorded = labels.FindIndex(label => label.LabelId == labelId && label.CatalogNumber is not { HasValue: true } && !label.HasNoCatalogNumber);
         if (unrecorded >= 0)
         {
             labels[unrecorded] = added;
@@ -61,8 +61,10 @@ public static class ReleaseCatalogNumbers
     }
 
     // Labels are read back in insertion order, so every entry is recreated to keep that order when one changes.
+    // An unrecorded number is materialized from storage as null rather than as a missing value.
     private static List<ReleaseLabel> CopyLabels(Release release)
     {
-        return [.. release.Labels.Select(label => ReleaseLabel.Create(label.LabelId, label.CatalogNumber, label.HasNoCatalogNumber))];
+        return [.. release.Labels.Select(label => ReleaseLabel.Create(
+            label.LabelId, label.CatalogNumber ?? Optional.Missing<string>(), label.HasNoCatalogNumber))];
     }
 }

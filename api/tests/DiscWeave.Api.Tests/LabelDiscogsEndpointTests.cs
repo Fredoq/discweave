@@ -80,6 +80,26 @@ public sealed class LabelDiscogsEndpointTests : IClassFixture<SqliteFixture>, ID
         Assert.Equal("otherNumber", (await CatalogItemAsync(client, root)).MatchKind);
     }
 
+    [Fact(DisplayName = "A Discogs number fills an unrecorded one without changing the label order")]
+    public async Task A_Discogs_number_fills_an_unrecorded_one_without_changing_the_label_order()
+    {
+        await using ApiTestHost host = await HostAsync(new Provider());
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        string root = await LabelRootAsync(client);
+        string numbers = root.Replace("/discogs", "/catalog-numbers", StringComparison.Ordinal);
+        using HttpResponseMessage saved = await client.PutAsJsonAsync(root + "/preferences", new { discogsLabelId = "123", prefixes = Array.Empty<string>() });
+        _ = saved.EnsureSuccessStatusCode();
+        Guid releaseId = await CreateReleaseAsync(client, new { name = "Label", catalogNumber = (string?)null }, new { name = "Co-label", catalogNumber = (string?)"CO 1" });
+
+        LabelDiscogsCatalogItemResponse offered = await CatalogItemAsync(client, root);
+        Assert.Equal("otherNumber", offered.MatchKind);
+        Assert.Empty(Assert.Single(offered.Matches).CatalogNumbers);
+        Assert.Equal(["ABC 01"], (await SendNumberAsync(client, numbers, releaseId, "ABC 01")).CatalogNumbers);
+        Assert.Equal(["ABC 01", "CO 1"], await RecordedNumbersAsync(client, releaseId));
+        Assert.Empty((await SendNumberAsync(client, numbers + "/undo", releaseId, "ABC 01")).CatalogNumbers);
+        Assert.Equal(["", "CO 1"], await RecordedNumbersAsync(client, releaseId));
+    }
+
     [Fact(DisplayName = "Catalog numbers are refused for invalid input and releases outside the label or collection")]
     public async Task Catalog_numbers_are_refused_for_invalid_input_and_releases_outside_the_label_or_collection()
     {
@@ -104,17 +124,23 @@ public sealed class LabelDiscogsEndpointTests : IClassFixture<SqliteFixture>, ID
         Assert.Equal(HttpStatusCode.NotFound, foreign.StatusCode);
     }
 
-    private static async Task<Guid> CreateReleaseAsync(HttpClient client)
+    private static async Task<Guid> CreateReleaseAsync(HttpClient client, params object[] labels)
     {
         using HttpResponseMessage response = await client.PostAsJsonAsync("/api/releases", new
         {
             title = "Album",
             artistCredits = new[] { new { name = "Artist", role = "mainArtist" } },
-            labels = new[] { new { name = "Label", catalogNumber = "XYZ 9" } }
+            labels = labels.Length > 0 ? labels : [new { name = "Label", catalogNumber = "XYZ 9" }]
         });
         _ = response.EnsureSuccessStatusCode();
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    private static async Task<string[]> RecordedNumbersAsync(HttpClient client, Guid releaseId)
+    {
+        using var json = JsonDocument.Parse(await client.GetStringAsync($"/api/releases/{releaseId}"));
+        return [.. json.RootElement.GetProperty("labels").EnumerateArray().Select(label => label.GetProperty("catalogNumber").GetString() ?? "")];
     }
 
     private static async Task<LabelDiscogsCatalogItemResponse> CatalogItemAsync(HttpClient client, string root)
