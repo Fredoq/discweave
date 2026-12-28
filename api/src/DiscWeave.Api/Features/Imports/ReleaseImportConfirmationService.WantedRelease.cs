@@ -91,14 +91,19 @@ public sealed partial class ReleaseImportConfirmationService
 
             ReleaseTrack? replacedRow = target.RowsByDraftTrackId.GetValueOrDefault(draftTrack.Id);
             TrackPosition position = replacedRow?.Position ?? FreePosition(rows, draftTrack);
-            ReleaseTrack row = draftTrack.TrackMode == ReleaseImportTrackMode.ReleaseOnly
-                ? await CreateReleaseOnlyTrackAsync(position, draftTrack, scope, cancellationToken)
-                : LinkRow(replacedRow, position, await ResolveAsync(draftTrack));
-            if (replacedRow is not null)
+            Track? track = draftTrack.TrackMode == ReleaseImportTrackMode.ReleaseOnly
+                ? null
+                : await ResolveTrackAsync(scope.Context, scope.CollectionId, draftTrack, cancellationToken);
+            if (track is not null)
             {
-                _ = rows.Remove(replacedRow);
+                resolvedTracks.Add(new ResolvedDraftTrack(draftTrack, track));
+                resolvedTrackMaps.TrackIdsByDraftTrackId[draftTrack.Id] = track.Id;
             }
 
+            ReleaseTrack row = track is null
+                ? await CreateReleaseOnlyTrackAsync(position, draftTrack, scope, cancellationToken)
+                : LinkRow(replacedRow, position, track.Id);
+            _ = rows.RemoveAll(existingRow => existingRow == replacedRow);
             rows.Add(row);
             resolvedTrackMaps.ReleaseTrackIdsByDraftTrackId[draftTrack.Id] = row.Id;
             isChanged = true;
@@ -117,14 +122,6 @@ public sealed partial class ReleaseImportConfirmationService
         }
 
         target.Release.ReplaceTracklist([.. Releases.ReleaseTrackOrdering.ByPosition(rows)]);
-
-        async Task<TrackId> ResolveAsync(ReleaseImportDraftTrack draftTrack)
-        {
-            Track track = await ResolveTrackAsync(scope.Context, scope.CollectionId, draftTrack, cancellationToken);
-            resolvedTracks.Add(new ResolvedDraftTrack(draftTrack, track));
-            resolvedTrackMaps.TrackIdsByDraftTrackId[draftTrack.Id] = track.Id;
-            return track.Id;
-        }
     }
 
     /// <summary>
