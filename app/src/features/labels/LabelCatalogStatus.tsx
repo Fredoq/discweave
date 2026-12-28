@@ -9,17 +9,23 @@ export function LabelCatalogFeedback({
   return (
     <>
       {catalog.error ? (
-        <div role="alert" className="label-discogs-feedback">
+        <div role="alert" className="label-discogs-error">
           <p>{catalog.error}</p>
-          <button
-            type="button"
-            className="button button-secondary"
-            disabled={catalog.pending}
-            onClick={() => void catalog.retry()}
-          >
-            Retry catalog
-          </button>{' '}
-          <a href="/settings">Settings</a>
+          <div className="label-discogs-actions">
+            <button
+              type="button"
+              className="button button-secondary"
+              disabled={catalog.pending}
+              onClick={() =>
+                void (catalog.failedReleaseId
+                  ? catalog.wanted(catalog.failedReleaseId)
+                  : catalog.retry())
+              }
+            >
+              {catalog.failedReleaseId ? 'Try again' : 'Retry catalog'}
+            </button>
+            <a href="/settings">Discogs settings</a>
+          </div>
         </div>
       ) : null}
       {catalog.notice ? (

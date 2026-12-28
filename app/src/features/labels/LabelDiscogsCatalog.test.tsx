@@ -7,6 +7,7 @@ import {
   type LabelDiscogsPage,
   type LabelDiscogsPreferences,
 } from './labelDiscogsApi'
+import { CatalogApiError } from '../catalog/api/httpClient'
 import { createRecommendedReleaseDraft } from '../discover/discoverApi'
 
 vi.mock('./labelDiscogsApi', () => ({
@@ -232,6 +233,36 @@ describe('Discogs label catalog', () => {
       '/imports?session=session-1&draft=draft-1&fromLabel=label-1',
     )
     expect(screen.getByText(/Check the release in Imports/)).toBeVisible()
+  })
+  it('says why a release did not open and tries the same release again', async () => {
+    const { user, onNavigate } = await ready()
+    vi.mocked(createRecommendedReleaseDraft).mockClear()
+    vi.mocked(createRecommendedReleaseDraft)
+      .mockRejectedValueOnce(
+        await CatalogApiError.fromResponse(
+          Response.json(
+            { code: 'external_metadata.timeout', message: 'private details' },
+            { status: 400 },
+          ),
+        ),
+      )
+      .mockResolvedValueOnce({
+        id: 'session-1',
+        drafts: [{ id: 'draft-1' }],
+      } as Awaited<ReturnType<typeof createRecommendedReleaseDraft>>)
+    await user.click(
+      screen.getByRole('button', { name: 'Add release The Killer' }),
+    )
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Discogs did not answer in time.')
+    expect(alert).not.toHaveTextContent('private details')
+    await user.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(onNavigate).toHaveBeenCalledWith(
+      '/imports?session=session-1&draft=draft-1&fromLabel=label-1',
+    )
+    const [first, second] = vi.mocked(createRecommendedReleaseDraft).mock.calls
+    expect(second.slice(0, 2)).toEqual(first.slice(0, 2))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
   it('ignores late pages after cancellation and keeps the existing catalog', async () => {
     const { user } = await ready()

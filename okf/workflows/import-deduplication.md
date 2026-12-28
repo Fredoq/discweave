@@ -247,7 +247,10 @@ Add release, from a label's Discogs catalog or from Discover, creates such a
 draft and opens it in the normal import editor. Discogs only prefills it: title,
 date, artists, labels, genres, cover, and tracks stay editable, and the
 collector's edits win over the provider, so confirmation does not contact
-Discogs again. The verified release identity itself cannot be changed. Rows
+Discogs again. The verified release identity itself cannot be changed. Tracks
+without a Discogs number are numbered in tracklist order, and the sub-tracks of a
+group without its own position become separate rows. When a release cannot be
+opened, the message names the reason and offers to try the same release again. Rows
 become new catalog Tracks by default and get the same Track matches and relation
 suggestions as a folder import; a row can instead be linked, kept release-only,
 or skipped. A new Track simply has no file. The collector chooses whether the

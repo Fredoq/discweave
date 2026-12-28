@@ -34,7 +34,7 @@ public sealed partial class ExternalReleaseBindingValidator
             !string.IsNullOrWhiteSpace(release.Title) && release.Artists.Count > 0 &&
             release.Artists.All(artist => !string.IsNullOrWhiteSpace(artist)) &&
             release.Tracklist.All(track => !string.IsNullOrWhiteSpace(track.Title)) &&
-            release.TracklistComplete && release.Tracklist.Count is > 0 and <= 500
+            release.Tracklist.Count is > 0 and <= 500
             ? result
             : InvalidRecommendedRelease();
     }

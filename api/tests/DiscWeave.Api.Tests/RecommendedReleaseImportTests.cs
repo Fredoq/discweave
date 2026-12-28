@@ -80,6 +80,25 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
         Assert.Contains("import.recommended_release_invalid", await response.Content.ReadAsStringAsync());
     }
 
+    [Fact]
+    public async Task Recommended_release_without_track_numbers_opens_in_tracklist_order()
+    {
+        FakeExternalMetadataProvider provider = Provider(tracklistComplete: false, tracklist:
+        [
+            new ExternalMetadataReleaseTrack("First recording", null, null, [], null, null),
+            new ExternalMetadataReleaseTrack("Second recording", null, null, [], null, null)
+        ]);
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
+            services => FakeExternalMetadataProvider.Register(services, provider));
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+
+        JsonObject session = await CreateDraftAsync(client);
+
+        JsonArray tracks = session["drafts"]![0]!["tracks"]!.AsArray();
+        Assert.Equal(["First recording", "Second recording"], tracks.Select(track => track!["title"]!.GetValue<string>()));
+        Assert.Equal([1, 2], tracks.Select(track => track!["position"]!.GetValue<int>()));
+    }
+
     private static async Task<JsonObject> CreateDraftAsync(HttpClient client)
     {
         using HttpResponseMessage response = await client.PostAsJsonAsync("/api/imports/recommended-release-drafts",
@@ -95,13 +114,15 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
         IReadOnlyList<ExternalMetadataSource>? relatedSources = null,
         IReadOnlyList<string>? formats = null, IReadOnlyList<string>? artists = null,
         IReadOnlyList<ExternalMetadataReleaseCredit>? credits = null,
-        IReadOnlyList<ExternalMetadataArtistReference>? artistReferences = null)
+        IReadOnlyList<ExternalMetadataArtistReference>? artistReferences = null,
+        bool tracklistComplete = true)
     {
         ExternalMetadataReleaseDetail detail = new(
             new ExternalMetadataSource("discogs", resourceType, id, url, "Discogs"), title,
             artists ?? ["A test artist"], 2005, null, ["Test label"], formats ?? ["CD"], "album", [],
             tracklist ?? [new ExternalMetadataReleaseTrack("A recording", "1", TimeSpan.FromSeconds(180), [], "1", null)],
-            [], null, [], credits ?? [], artistReferences, relatedSources);
+            [], null, [], credits ?? [], artistReferences, relatedSources,
+            tracklistComplete: tracklistComplete);
         return new FakeExternalMetadataProvider("discogs")
         {
             ReleaseDetailResult = new ExternalMetadataResult<ExternalMetadataReleaseDetail>(detail)
