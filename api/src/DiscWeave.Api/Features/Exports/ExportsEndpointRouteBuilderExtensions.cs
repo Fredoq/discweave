@@ -39,6 +39,7 @@ public static partial class ExportsEndpointRouteBuilderExtensions
     private static async Task<IResult> ExportJsonAsync(
         DiscWeaveDbContext context,
         ICurrentCollection currentCollection,
+        FollowedLabelsStore followedLabels,
         CancellationToken cancellationToken)
     {
         ExportSnapshotResponse snapshot = await BuildSnapshotAsync(
@@ -47,7 +48,18 @@ public static partial class ExportsEndpointRouteBuilderExtensions
             includeReviewReport: false,
             cancellationToken);
 
-        return Results.Ok(snapshot);
+        try
+        {
+            IReadOnlySet<LabelId> followedIds = await followedLabels.ReadAsync(currentCollection.CollectionId, cancellationToken);
+            return Results.Ok(snapshot with
+            {
+                FollowedLabels = [.. snapshot.Labels.Where(label => followedIds.Contains(new LabelId(label.Id)))]
+            });
+        }
+        catch (Exception exception) when (FollowedLabelsStore.IsStorageFailure(exception))
+        {
+            return LabelsEndpointRouteBuilderExtensions.FollowedLabelsUnavailable();
+        }
     }
 
     private static async Task<ExportSnapshotResponse> BuildSnapshotAsync(

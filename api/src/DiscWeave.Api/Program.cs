@@ -33,6 +33,7 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<DiscoverSnapshots>();
 builder.Services.AddSingleton<DiscoverHistoryStore>();
 builder.Services.AddSingleton<LabelDiscogsPreferencesStore>();
+builder.Services.AddSingleton<FollowedLabelsStore>();
 builder.Services.AddScoped<DiscoverProfileService>();
 builder.Services.AddScoped<DiscoverResolver>();
 builder.Services.AddDiscWeaveAuthentication(builder.Environment);

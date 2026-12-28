@@ -36,6 +36,7 @@ converted to the five-point scale, with a 10 restored as a standout 5. The top-l
 
 - `artists`
 - `labels`
+- `followedLabels`
 - `releases`
 - `tracks`
 - `ownedItems`
@@ -53,6 +54,10 @@ converted to the five-point scale, with a 10 restored as a standout 5. The top-l
 - `releaseNamingOverrides`
 - `ratingCriteria`
 - `ratings`
+
+`followedLabels` lists the labels the collector follows, with their ids and names.
+Snapshots without it stay valid and restore with no followed labels. The CSV
+export does not include it.
 
 Review Workbench persisted triage state is intentionally omitted from portable
 export v1. It is local workflow state derived from current catalog signals plus

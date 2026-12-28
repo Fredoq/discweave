@@ -82,6 +82,9 @@ export function mockFetch(...responses: FetchMockResponse[]) {
         }),
       )
     }
+    // Labels loads its followed labels on its own.
+    if (url.endsWith('/api/labels/followed'))
+      return Promise.resolve(jsonResponse({ labelIds: [] }))
     // The editor also looks for Wanted releases on its own.
     if (url.endsWith('/wanted-matches'))
       return Promise.resolve(jsonResponse([]))

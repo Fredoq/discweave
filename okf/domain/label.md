@@ -37,6 +37,19 @@ editions, and release histories often define what a collector owns.
   Individual collection items, their media, and statuses are accessible through
   each release's Collection item backlinks; Labels does not repeat that list.
 
+## Followed Labels
+
+- A collector can follow the labels they pay most attention to. Followed labels
+  carry a star and always come first in the Labels list, in a Following group.
+  The chosen sort order and search apply inside each group.
+- A label is followed or unfollowed from its row in the list or from its page.
+  Doing so never changes which label is open.
+- Following is a personal mark. It does not affect releases, imports, Discover,
+  or the Discogs catalog.
+- Followed labels are a local, collection-scoped setting stored separately from
+  the SQLite archive, so they need no database upgrade. Unlike the Discogs
+  preferences, they are part of the JSON export and are restored from it.
+
 ## Optional Discogs Catalog
 
 - A collector explicitly selects a Discogs label. Names alone do not establish

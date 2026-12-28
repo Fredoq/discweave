@@ -2,6 +2,7 @@ using DiscWeave.Infrastructure.Backups;
 using DiscWeave.Application.Errors;
 using DiscWeave.Application.Persistence;
 using DiscWeave.Application.Security;
+using DiscWeave.Api.Features.Labels;
 using DiscWeave.Api.Http;
 using DiscWeave.Domain.SharedKernel.Errors;
 using DiscWeave.Domain.SharedKernel.Ids;
@@ -22,6 +23,7 @@ public static partial class ExportsEndpointRouteBuilderExtensions
         IUnitOfWork unitOfWork,
         ICurrentCollection currentCollection,
         IDatabaseBackupService backups,
+        FollowedLabelsStore followedLabels,
         CancellationToken cancellationToken)
     {
         if (!request.Headers.TryGetValue(RestoreConfirmationHeader, out Microsoft.Extensions.Primitives.StringValues confirmation) ||
@@ -76,6 +78,8 @@ public static partial class ExportsEndpointRouteBuilderExtensions
             RestoreRatings(context, collectionId, snapshot.Ratings, snapshot.FormatVersion);
 
             _ = await unitOfWork.SaveChangesAsync(cancellationToken);
+            // Written before the commit so a storage failure leaves the collection empty and the restore repeatable.
+            await RestoreFollowedLabelsAsync(followedLabels, collectionId, snapshot, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
 
             return Results.Ok(ToRestoreResponse(snapshot));
@@ -85,6 +89,24 @@ public static partial class ExportsEndpointRouteBuilderExtensions
             await transaction.RollbackAsync(cancellationToken);
             return EndpointErrors.BadRequest("export_restore.snapshot_invalid", "Export snapshot is invalid");
         }
+        catch (Exception exception) when (FollowedLabelsStore.IsStorageFailure(exception))
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            return LabelsEndpointRouteBuilderExtensions.FollowedLabelsUnavailable();
+        }
+    }
+
+    private static Task RestoreFollowedLabelsAsync(
+        FollowedLabelsStore followedLabels,
+        CollectionId collectionId,
+        ExportSnapshotResponse snapshot,
+        CancellationToken cancellationToken)
+    {
+        var restoredIds = snapshot.Labels.Select(label => label.Id).ToHashSet();
+        return followedLabels.ReplaceAsync(
+            collectionId,
+            snapshot.FollowedLabels.Where(label => restoredIds.Contains(label.Id)).Select(label => new LabelId(label.Id)),
+            cancellationToken);
     }
 
     private static async Task<bool> IsCollectionEmptyForRestoreAsync(

@@ -21,6 +21,8 @@ public sealed record ExportSnapshotResponse
 
     public IReadOnlyList<LabelResponse> Labels { get; init; } = [];
 
+    public IReadOnlyList<LabelResponse> FollowedLabels { get; init; } = [];
+
     public IReadOnlyList<ReleaseResponse> Releases { get; init; } = [];
 
     public IReadOnlyList<TrackResponse> Tracks { get; init; } = [];
