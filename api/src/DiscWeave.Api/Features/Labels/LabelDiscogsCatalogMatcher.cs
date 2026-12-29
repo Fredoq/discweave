@@ -11,6 +11,9 @@ namespace DiscWeave.Api.Features.Labels;
 
 public static class LabelDiscogsCatalogMatcher
 {
+    private static readonly string[] ArtistJoinWords =
+        ["AND", "VS", "VERSUS", "FEAT", "FT", "FEATURING", "WITH", "X", "MEETS", "PRES", "PRESENTS"];
+
     public static async Task<LabelDiscogsCatalogItemResponse[]> MatchAsync(
         DiscWeaveDbContext context, CollectionId collectionId, LabelId labelId,
         IReadOnlyList<DiscogsLabelCatalogItem> items, CancellationToken cancellationToken)
@@ -61,24 +64,49 @@ public static class LabelDiscogsCatalogMatcher
         }
 
         string catalogKey = CatalogKey(item.CatalogNumber);
-        Release[] sameTitle = catalogKey.Length == 0 ? [] :
-            [.. releases.Where(release => HasSameArtistAndTitle(item, release, artists[release.Id]))];
+        Release[] sameTitle = catalogKey.Length == 0 ? [] : [.. releases.Where(release => HasSameTitle(item, release))];
         Release[] sameNumber = [.. sameTitle.Where(release =>
+            (release.IsVariousArtists || HasSameArtist(item, release, artists[release.Id])) &&
             CatalogNumbers(release, labelId).Any(value => CatalogKey(value) == catalogKey))];
         if (sameNumber.Length > 0)
         {
             return ("catalogNumber", sameNumber);
         }
 
-        Release[] otherNumber = [.. sameTitle.Where(release => CanTakeCatalogNumber(release, labelId))];
+        Release[] otherNumber = [.. sameTitle.Where(release =>
+            HasSameArtist(item, release, artists[release.Id]) && CanTakeCatalogNumber(release, labelId))];
         return otherNumber.Length > 0 ? ("otherNumber", otherNumber) : ("unmatched", []);
     }
 
-    private static bool HasSameArtistAndTitle(DiscogsLabelCatalogItem item, Release release, IEnumerable<string> artists)
+    private static bool HasSameTitle(DiscogsLabelCatalogItem item, Release release)
     {
-        return Normalize(item.Title).Length > 0 && Normalize(item.Artist).Length > 0 &&
-            Normalize(release.Summary.Title) == Normalize(item.Title) && (release.IsVariousArtists ? Normalize(item.Artist) == "VARIOUS" :
-                artists.Any(artist => Normalize(DiscogsArtistNameCleaner.Clean(artist)) == Normalize(DiscogsArtistNameCleaner.Clean(item.Artist))));
+        string title = Normalize(item.Title);
+        return title.Length > 0 && Normalize(item.Artist).Length > 0 && Normalize(release.Summary.Title) == title;
+    }
+
+    private static bool HasSameArtist(DiscogsLabelCatalogItem item, Release release, IEnumerable<string> artists)
+    {
+        if (release.IsVariousArtists)
+        {
+            return Normalize(item.Artist) == "VARIOUS";
+        }
+
+        string credit = Normalize(DiscogsArtistNameCleaner.CleanAll(item.Artist));
+        string[] names = [.. artists.Select(artist => Normalize(DiscogsArtistNameCleaner.Clean(artist))).Where(name => name.Length > 0).Distinct()];
+        return names.Contains(credit) || IsJoinedCredit(credit, names);
+    }
+
+    // Discogs joins the artists of a split into one credit, such as "A / B" or "A & B". Every recorded artist must be in it, in any order.
+    private static bool IsJoinedCredit(string credit, string[] names)
+    {
+        return names.Any(name => credit.StartsWith(name, StringComparison.Ordinal) &&
+            IsJoinedRemainder(credit[name.Length..], [.. names.Where(other => other != name)]));
+    }
+
+    private static bool IsJoinedRemainder(string remainder, string[] names)
+    {
+        return names.Length == 0 ? remainder.Length == 0 : IsJoinedCredit(remainder, names) || ArtistJoinWords.Any(word =>
+            remainder.StartsWith(word, StringComparison.Ordinal) && IsJoinedCredit(remainder[word.Length..], names));
     }
 
     // A label entry explicitly marked as having no catalog number is the collector's own statement, not a gap to fill.

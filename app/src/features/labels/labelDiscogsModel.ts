@@ -1,5 +1,69 @@
 import type { LabelDiscogsRelease } from './labelDiscogsApi'
 
+export const matchLabels: Record<LabelDiscogsRelease['matchKind'], string> = {
+  exact: 'Exact edition match',
+  catalogNumber: 'Catalog number match',
+  otherNumber: 'Same release, other number',
+  unmatched: 'Unmatched',
+}
+
+export type MatchStatusFilter =
+  | 'all'
+  | 'needsReview'
+  | LabelDiscogsRelease['matchKind']
+
+export const matchStatusFilters: {
+  value: MatchStatusFilter
+  label: string
+}[] = [
+  { value: 'all', label: 'All' },
+  { value: 'needsReview', label: 'Needs review' },
+  { value: 'unmatched', label: matchLabels.unmatched },
+  { value: 'otherNumber', label: matchLabels.otherNumber },
+  { value: 'catalogNumber', label: matchLabels.catalogNumber },
+  { value: 'exact', label: matchLabels.exact },
+]
+
+// Needs review holds the entries the collector still has to decide on: no
+// release was found, or a release was found under another number.
+export function filterByMatchStatus(
+  items: LabelDiscogsRelease[],
+  filter: MatchStatusFilter,
+) {
+  if (filter === 'all') return items
+  if (filter === 'needsReview')
+    return items.filter(
+      ({ matchKind }) =>
+        matchKind === 'unmatched' || matchKind === 'otherNumber',
+    )
+  return items.filter(({ matchKind }) => matchKind === filter)
+}
+
+const matchStatusKey = (labelId: string) =>
+  `discweave.labels.${labelId}.matchStatus`
+
+// Kept for the app session, so the filter survives a trip to Imports and back.
+export function readMatchStatusFilter(labelId: string): MatchStatusFilter {
+  try {
+    const stored = window.sessionStorage.getItem(matchStatusKey(labelId))
+    return (
+      matchStatusFilters.find(({ value }) => value === stored)?.value ?? 'all'
+    )
+  } catch {
+    return 'all'
+  }
+}
+export function writeMatchStatusFilter(
+  labelId: string,
+  filter: MatchStatusFilter,
+) {
+  try {
+    window.sessionStorage.setItem(matchStatusKey(labelId), filter)
+  } catch {
+    // The filter still works for the open page.
+  }
+}
+
 // A search key, never a replacement for the number printed on an edition.
 export function catalogSearchKey(value: string) {
   return value

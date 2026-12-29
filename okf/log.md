@@ -1,5 +1,11 @@
 # OKF Maintenance Log
 
+## 2026-12-29
+
+- Splits match in a label's Discogs catalog when the release is recorded as
+  Various Artists or with separate artists, and the catalog can be filtered by
+  match status. See [Label](domain/label.md).
+
 ## 2026-12-28
 
 - Labels can be followed: they get a star and come first in the Labels list. See
