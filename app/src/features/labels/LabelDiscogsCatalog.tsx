@@ -1,4 +1,4 @@
-import { ChevronDown, ExternalLink, RefreshCw, Search, X } from 'lucide-react'
+import { ChevronDown, ExternalLink, RefreshCw, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useLabelDiscogs } from './useLabelDiscogs'
 import {
@@ -9,6 +9,7 @@ import {
   writeMatchStatusFilter,
   type MatchStatusFilter,
 } from './labelDiscogsModel'
+import { LabelAppliedPrefixes } from './LabelAppliedPrefixes'
 import { LabelMatchStatusFilter } from './LabelMatchStatusFilter'
 import { LabelDiscogsReleaseList } from './LabelDiscogsReleaseList'
 import { LabelDiscogsChooser } from './LabelDiscogsChooser'
@@ -193,44 +194,13 @@ export function LabelDiscogsCatalog({
               <RefreshCw size={14} />
             </button>
           </div>
-          {prefixes.length > 0 ? (
-            <div className="label-discogs-applied">
-              <span>Prefixes:</span>
-              {prefixes.map((prefix) => (
-                <span className="label-prefix-chip" key={prefix}>
-                  {prefix}
-                  <button
-                    type="button"
-                    aria-label={`Remove prefix ${prefix}`}
-                    disabled={catalog.pending}
-                    onClick={() =>
-                      void applyPrefixes(
-                        prefixes.filter((value) => value !== prefix),
-                      )
-                    }
-                  >
-                    <X size={12} aria-hidden="true" />
-                  </button>
-                </span>
-              ))}
-              <button
-                type="button"
-                className="label-text-button"
-                disabled={catalog.pending}
-                onClick={() => void applyPrefixes([])}
-              >
-                Clear filters
-              </button>
-              <button
-                type="button"
-                className="label-text-button"
-                aria-pressed={showOther}
-                onClick={() => setShowOther(!showOther)}
-              >
-                {showOther ? 'Hide other prefixes' : 'Show other prefixes'}
-              </button>
-            </div>
-          ) : null}
+          <LabelAppliedPrefixes
+            prefixes={prefixes}
+            pending={catalog.pending}
+            showOther={showOther}
+            onApply={(next) => void applyPrefixes(next)}
+            onToggleOther={() => setShowOther(!showOther)}
+          />
           {catalog.page ? (
             <LabelMatchStatusFilter
               items={matching}
