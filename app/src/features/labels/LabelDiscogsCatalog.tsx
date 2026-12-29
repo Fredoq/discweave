@@ -1,7 +1,16 @@
-import { ChevronDown, ExternalLink, RefreshCw, Search, X } from 'lucide-react'
+import { ChevronDown, ExternalLink, RefreshCw, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useLabelDiscogs } from './useLabelDiscogs'
-import { catalogPrefixOptions, filterDiscogsCatalog } from './labelDiscogsModel'
+import {
+  catalogPrefixOptions,
+  filterByMatchStatus,
+  filterDiscogsCatalog,
+  readMatchStatusFilter,
+  writeMatchStatusFilter,
+  type MatchStatusFilter,
+} from './labelDiscogsModel'
+import { LabelAppliedPrefixes } from './LabelAppliedPrefixes'
+import { LabelMatchStatusFilter } from './LabelMatchStatusFilter'
 import { LabelDiscogsReleaseList } from './LabelDiscogsReleaseList'
 import { LabelDiscogsChooser } from './LabelDiscogsChooser'
 import { LabelCatalogPrefixPopover } from './LabelCatalogPrefixPopover'
@@ -26,17 +35,26 @@ export function LabelDiscogsCatalog({
   const [chooserOpen, setChooserOpen] = useState(false)
   const [prefixOpen, setPrefixOpen] = useState(false)
   const [showOther, setShowOther] = useState(false)
+  const [matchStatus, setMatchStatus] = useState(() =>
+    readMatchStatusFilter(labelId),
+  )
   const preferences = catalog.preferences
   const prefixes = preferences?.prefixes ?? emptyPrefixes
   const options = useMemo(
     () => catalogPrefixOptions(catalog.items, prefixes),
     [catalog.items, prefixes],
   )
-  const visible = useMemo(
+  const matching = useMemo(
     () => filterDiscogsCatalog(catalog.items, showOther ? [] : prefixes, query),
     [catalog.items, prefixes, query, showOther],
   )
+  const visible = filterByMatchStatus(matching, matchStatus)
   const selectedId = preferences?.discogsLabelId
+
+  function changeMatchStatus(next: MatchStatusFilter) {
+    setMatchStatus(next)
+    writeMatchStatusFilter(labelId, next)
+  }
 
   function openChooser() {
     catalog.resetSearch()
@@ -176,43 +194,19 @@ export function LabelDiscogsCatalog({
               <RefreshCw size={14} />
             </button>
           </div>
-          {prefixes.length > 0 ? (
-            <div className="label-discogs-applied">
-              <span>Prefixes:</span>
-              {prefixes.map((prefix) => (
-                <span className="label-prefix-chip" key={prefix}>
-                  {prefix}
-                  <button
-                    type="button"
-                    aria-label={`Remove prefix ${prefix}`}
-                    disabled={catalog.pending}
-                    onClick={() =>
-                      void applyPrefixes(
-                        prefixes.filter((value) => value !== prefix),
-                      )
-                    }
-                  >
-                    <X size={12} aria-hidden="true" />
-                  </button>
-                </span>
-              ))}
-              <button
-                type="button"
-                className="label-text-button"
-                disabled={catalog.pending}
-                onClick={() => void applyPrefixes([])}
-              >
-                Clear filters
-              </button>
-              <button
-                type="button"
-                className="label-text-button"
-                aria-pressed={showOther}
-                onClick={() => setShowOther(!showOther)}
-              >
-                {showOther ? 'Hide other prefixes' : 'Show other prefixes'}
-              </button>
-            </div>
+          <LabelAppliedPrefixes
+            prefixes={prefixes}
+            pending={catalog.pending}
+            showOther={showOther}
+            onApply={(next) => void applyPrefixes(next)}
+            onToggleOther={() => setShowOther(!showOther)}
+          />
+          {catalog.page ? (
+            <LabelMatchStatusFilter
+              items={matching}
+              value={matchStatus}
+              onChange={changeMatchStatus}
+            />
           ) : null}
           <LabelDiscogsReleaseList
             items={visible}

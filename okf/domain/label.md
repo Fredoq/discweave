@@ -3,7 +3,7 @@ type: Domain Entity
 title: Label
 description: A label, imprint, publisher, or cataloging entity connected to releases and versions.
 tags: [domain, entity, label]
-timestamp: 2026-12-06T00:00:00Z
+timestamp: 2026-12-29T00:00:00Z
 ---
 
 # Label
@@ -64,13 +64,20 @@ editions, and release histories often define what a collector owns.
   label. These are personal filters, not claims about official Discogs Series.
   Unselected prefixes remain available rather than being deleted or classified
   as invalid data.
+- The match status filter works on top of the selected prefixes and search, and
+  its counts follow them. Needs review combines unmatched entries with releases
+  found under another number. The choice lasts for the app session, per label.
 - Preserve the provider's catalog-number spelling. Case and separator-insensitive
   comparison assists search and candidate matching; it does not establish release
   identity. Keep suffixes and format markers. Do not infer releases from gaps in
   a numerical sequence or collapse records with absent catalog numbers.
 - An exact Discogs release ID identifies a recorded edition. A catalog number
   match has the same artist, title, and number on this label but no recorded
-  Discogs identity.
+  Discogs identity. A split credited by Discogs as one line, such as "A / B",
+  has the same artist when it names all the artists recorded on the release.
+- A Various Artists release matches by title and number on this label whatever
+  artist Discogs credits, because Discogs often names the artists of a split.
+  Under another number it is offered only when Discogs credits Various.
 - A release on this label with the same artist and title under another number, or
   without a recorded number, is shown as the same release under another number.
   The collector can add the Discogs number to it and undo that, or add a separate

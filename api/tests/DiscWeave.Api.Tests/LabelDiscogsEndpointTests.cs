@@ -80,6 +80,32 @@ public sealed class LabelDiscogsEndpointTests : IClassFixture<SqliteFixture>, ID
         Assert.Equal("otherNumber", (await CatalogItemAsync(client, root)).MatchKind);
     }
 
+    [Fact(DisplayName = "A number saved on a various artists release is matched on the next catalog load")]
+    public async Task A_number_saved_on_a_various_artists_release_is_matched_on_the_next_catalog_load()
+    {
+        await using ApiTestHost host = await HostAsync(new Provider());
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        string root = await LabelRootAsync(client);
+        using HttpResponseMessage saved = await client.PutAsJsonAsync(root + "/preferences", new { discogsLabelId = "123", prefixes = Array.Empty<string>() });
+        _ = saved.EnsureSuccessStatusCode();
+        using HttpResponseMessage created = await client.PostAsJsonAsync("/api/releases", new { title = "Album", isVariousArtists = true, labels = new[] { new { name = "Label", catalogNumber = "XYZ 9" } } });
+        _ = created.EnsureSuccessStatusCode();
+        using var release = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        Guid releaseId = release.RootElement.GetProperty("id").GetGuid();
+        Assert.Equal("unmatched", (await CatalogItemAsync(client, root)).MatchKind);
+
+        using HttpResponseMessage updated = await client.PutAsJsonAsync($"/api/releases/{releaseId}", new
+        {
+            title = "Album",
+            isVariousArtists = true,
+            labels = new[] { new { name = "Label", catalogNumber = "XYZ 9" }, new { name = "Label", catalogNumber = "ABC#01" } }
+        });
+        _ = updated.EnsureSuccessStatusCode();
+        LabelDiscogsCatalogItemResponse matched = await CatalogItemAsync(client, root);
+        Assert.Equal("catalogNumber", matched.MatchKind);
+        Assert.Equal(["XYZ 9", "ABC#01"], Assert.Single(matched.Matches).CatalogNumbers);
+    }
+
     [Fact(DisplayName = "A Discogs number fills an unrecorded one without changing the label order")]
     public async Task A_Discogs_number_fills_an_unrecorded_one_without_changing_the_label_order()
     {

@@ -1,13 +1,6 @@
 import { catalogEntityHref } from '../catalog/catalogLinks'
 import type { LabelDiscogsRelease } from './labelDiscogsApi'
-import { hasCatalogNumber } from './labelDiscogsModel'
-
-const matchLabels = {
-  exact: 'Exact edition match',
-  catalogNumber: 'Catalog number match',
-  otherNumber: 'Same release, other number',
-  unmatched: 'Unmatched',
-}
+import { hasCatalogNumber, matchLabels } from './labelDiscogsModel'
 
 type Match = LabelDiscogsRelease['matches'][number]
 type AddNumber = (target: {

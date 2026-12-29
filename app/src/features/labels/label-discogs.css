@@ -113,6 +113,12 @@
 .label-discogs-applied > .label-text-button {
   margin-left: 4px;
 }
+.label-match-filter {
+  margin: 0;
+  padding: 8px 24px;
+  border: 0;
+  border-bottom: 1px solid var(--color-border);
+}
 .label-discogs-table-wrap {
   overflow-x: auto;
 }
@@ -526,6 +532,7 @@
 @media (max-width: 760px) {
   .label-discogs-identity,
   .label-discogs-toolbar,
+  .label-match-filter,
   .label-discogs-applied {
     padding-inline: 16px;
   }
