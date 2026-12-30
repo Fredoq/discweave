@@ -72,6 +72,17 @@ public sealed class LabelPossibleMatchTests
         Assert.Equal(["catalogNumber", "unmatched"], LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], []).Select(item => item.MatchKind));
     }
 
+    [Fact(DisplayName = "A release that cannot take another number is not a possible match")]
+    public void A_release_that_cannot_take_another_number_is_not_a_possible_match()
+    {
+        var label = LabelId.New();
+        Release release = Recorded(CollectionId.New(), label, "Album", "ABC001");
+        DiscogsLabelCatalogItem[] items = [new("1", "ABC001DGTL", "Artist", "Album EP", 2011, "File")];
+        Assert.Equal("possible", LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], [])[0].MatchKind);
+        release.UpdateLabels(false, [ReleaseLabel.Create(label, Optional.From("ABC001"), false), ReleaseLabel.Create(label, Optional.Missing<string>(), true)]);
+        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], [])[0].MatchKind);
+    }
+
     private static Release Recorded(CollectionId collection, LabelId label, string title, string catalogNumber)
     {
         var release = Release.Create(collection, ReleaseId.New(), title);

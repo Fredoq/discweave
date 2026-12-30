@@ -84,7 +84,7 @@ public static class LabelDiscogsCatalogMatcher
         }
 
         Release[] possible = LabelCatalogNumberBase.Find(item.CatalogNumber, prefixes) is { } numberBase
-            ? [.. similar.Where(release => CatalogNumbers(release, labelId).Any(value => LabelCatalogNumberBase.Find(value, prefixes) == numberBase))]
+            ? [.. similar.Where(release => CanTakeCatalogNumber(release, labelId) && CatalogNumbers(release, labelId).Any(value => LabelCatalogNumberBase.Find(value, prefixes) == numberBase))]
             : [];
         return possible.Length > 0 ? ("possible", possible) : ("unmatched", []);
     }
