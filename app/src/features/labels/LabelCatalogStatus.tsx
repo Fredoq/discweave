@@ -4,7 +4,12 @@ import type { useLabelDiscogs } from './useLabelDiscogs'
 export function LabelCatalogFeedback({
   catalog,
   hidden,
-}: Readonly<{ catalog: ReturnType<typeof useLabelDiscogs>; hidden: boolean }>) {
+  searching,
+}: Readonly<{
+  catalog: ReturnType<typeof useLabelDiscogs>
+  hidden: boolean
+  searching: boolean
+}>) {
   if (hidden) return null
   const { addedNumber } = catalog
   return (
@@ -43,6 +48,7 @@ export function LabelCatalogFeedback({
           <button
             type="button"
             className="label-text-button"
+            disabled={catalog.pending}
             onClick={() => void catalog.undoNumber(addedNumber)}
           >
             Undo
@@ -51,7 +57,11 @@ export function LabelCatalogFeedback({
       ) : null}
       {catalog.pending ? (
         <div className="label-discogs-feedback label-discogs-actions">
-          <output>Loading Discogs…</output>
+          <output>
+            {searching && catalog.page
+              ? `Looking for matching releases… ${catalog.loadedCount} of ${catalog.page.total} Discogs entries checked.`
+              : 'Loading Discogs…'}
+          </output>
           <button
             type="button"
             className="label-text-button"
@@ -73,6 +83,20 @@ export function LabelCatalogFeedback({
         </div>
       ) : null}
     </>
+  )
+}
+
+export function LabelCatalogEmpty({
+  page,
+  visibleCount,
+}: Readonly<{ page: LabelDiscogsPage | null; visibleCount: number }>) {
+  if (!page || visibleCount > 0) return null
+  return (
+    <p className="label-discogs-empty">
+      {page.page < page.pages
+        ? 'No loaded releases match these filters.'
+        : 'No releases in this catalog match these filters.'}
+    </p>
   )
 }
 

@@ -93,7 +93,7 @@ describe('Match status filter', () => {
     await user.type(screen.getByRole('searchbox'), 'exact')
     expect(await pill('Catalog number match (0)')).toBeTruthy()
     expect(
-      screen.getByText('No loaded releases match these filters.'),
+      screen.getByText('No releases in this catalog match these filters.'),
     ).toBeTruthy()
     await user.click(await pill('All (1)'))
     expect(titles()).toEqual(['Exact'])

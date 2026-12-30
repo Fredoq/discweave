@@ -1,7 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { createRecommendedReleaseDraft } from '../discover/discoverApi'
 import { recommendedReleaseError } from '../discover/recommendedReleaseError'
-import { withAddedCatalogNumber } from './labelDiscogsModel'
+import {
+  catalogRowKey,
+  withAddedCatalogNumber,
+  withPreviousRows,
+} from './labelDiscogsModel'
 import {
   labelDiscogsApi,
   type DiscogsLabelCandidate,
@@ -39,6 +43,7 @@ export function useLabelDiscogs(
   const [addedNumber, setAddedNumber] = useState<AddedCatalogNumber | null>(
     null,
   )
+  const [cancelled, setCancelled] = useState(false)
   const active = useRef<AbortController | null>(null)
   const mounted = useRef(false)
   const draftKeys = useRef(new Map<string, string>())
@@ -46,6 +51,7 @@ export function useLabelDiscogs(
   async function run(
     action: (signal: AbortSignal) => Promise<void>,
     failure: string | ((error: unknown) => string),
+    keepFeedback = false,
   ) {
     if (active.current) return false
     const controller = new AbortController()
@@ -53,8 +59,11 @@ export function useLabelDiscogs(
     setPending(true)
     setError('')
     setFailedReleaseId(null)
-    setNotice('')
-    setAddedNumber(null)
+    setCancelled(false)
+    if (!keepFeedback) {
+      setNotice('')
+      setAddedNumber(null)
+    }
     try {
       await action(controller.signal)
       return mounted.current && !controller.signal.aborted
@@ -86,7 +95,7 @@ export function useLabelDiscogs(
     setItems((previous) => [
       ...new Map(
         (replace ? next.items : [...previous, ...next.items]).map((item) => [
-          `${item.externalId}\u0000${item.catalogNumber}`,
+          catalogRowKey(item),
           item,
         ]),
       ).values(),
@@ -130,15 +139,20 @@ export function useLabelDiscogs(
     }
   }, [labelId])
 
-  const loadMore = () =>
-    run(async (signal) => {
-      acceptPage(
-        await labelDiscogsApi.page(labelId, (page?.page ?? 0) + 1, signal),
-        signal,
-        preferences?.discogsLabelId ?? '',
-        (page?.page ?? 0) + 1,
-      )
-    }, 'More releases could not be loaded. Previous results are unchanged. Use Retry catalog to reload the saved selection and pages.')
+  // An automatic load must not take away the Undo of a number just added.
+  const loadMore = (automatic = false) =>
+    run(
+      async (signal) => {
+        acceptPage(
+          await labelDiscogsApi.page(labelId, (page?.page ?? 0) + 1, signal),
+          signal,
+          preferences?.discogsLabelId ?? '',
+          (page?.page ?? 0) + 1,
+        )
+      },
+      'More releases could not be loaded. Previous results are unchanged. Use Retry catalog to reload the saved selection and pages.',
+      automatic,
+    )
 
   const search = (query: string) =>
     run(async (signal) => {
@@ -270,7 +284,7 @@ export function useLabelDiscogs(
       )
       onCatalogChanged()
       if (signal.aborted || !mounted.current) return
-      setItems(added.previousItems)
+      setItems((current) => withPreviousRows(current, added.previousItems))
       setNotice(`${added.catalogNumber} removed from ${added.title}.`)
     }, 'The catalog number was not removed. You can remove it by editing the release.')
 
@@ -278,6 +292,7 @@ export function useLabelDiscogs(
     active.current?.abort()
     active.current = null
     setPending(false)
+    setCancelled(true)
     setNotice(
       'Request cancelled. Saved preferences, catalog numbers or review drafts may already exist; retry to check.',
     )
@@ -292,6 +307,7 @@ export function useLabelDiscogs(
     page,
     loadedCount,
     pending,
+    cancelled,
     error,
     failedReleaseId,
     notice,

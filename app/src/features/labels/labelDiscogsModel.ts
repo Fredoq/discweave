@@ -107,6 +107,17 @@ export function withAddedCatalogNumber(
     return { ...item, matches }
   })
 }
+export function catalogRowKey(item: LabelDiscogsRelease) {
+  return `${item.externalId}\u0000${item.catalogNumber}`
+}
+// Puts back the rows as they were and keeps the ones loaded since.
+export function withPreviousRows(
+  items: LabelDiscogsRelease[],
+  previous: LabelDiscogsRelease[],
+) {
+  const rows = new Map(previous.map((item) => [catalogRowKey(item), item]))
+  return items.map((item) => rows.get(catalogRowKey(item)) ?? item)
+}
 export function suggestedCatalogPrefix(value: string) {
   if (!hasCatalogNumber(value)) return ''
   const key = catalogSearchKey(value)

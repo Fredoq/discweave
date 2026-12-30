@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- A filtered Discogs catalog loads further pages by itself until it has a row to
+  show. See [Label](domain/label.md).
 - A label's Discogs catalog suggests possible matches: releases whose number has
   the same prefix and number but another suffix, with a similar title or artist.
   See [Label](domain/label.md).

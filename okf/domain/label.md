@@ -60,6 +60,12 @@ editions, and release histories often define what a collector owns.
   edition in its label response: distinguish raw entries loaded from displayed
   unique edition/catalog-number pairs. Do not treat provider totals as a count
   of distinct albums.
+- Discogs cannot filter a label by catalog number or match status. When the
+  prefixes or the match status leave no loaded row to show, the next pages are
+  requested one by one until a row appears or the catalog ends. Load more does
+  the same until a new row appears. One search stops after ten pages, because
+  Discogs limits requests per minute, and also on Cancel or a failure. Typing in
+  the search field never requests pages.
 - Multiple catalog-number prefixes can be selected and remembered per local
   label. These are personal filters, not claims about official Discogs Series.
   Unselected prefixes remain available rather than being deleted or classified
