@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- A release with the same number on the same label is always at least a possible
+  match, and the collector can confirm it. See [Label](domain/label.md).
 - A filtered Discogs catalog loads further pages by itself until it has a row to
   show. See [Label](domain/label.md).
 - A label's Discogs catalog suggests possible matches: releases whose number has

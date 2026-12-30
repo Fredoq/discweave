@@ -26,8 +26,8 @@ export const matchStatusFilters: {
   { value: 'exact', label: matchLabels.exact },
 ]
 
-// The collector can settle these entries by adding the Discogs number to the
-// release that was found.
+// The collector can settle these entries: the Discogs number is added to the
+// release that was found, or the match is confirmed when it is already there.
 export function canAddNumber({ matchKind }: LabelDiscogsRelease) {
   return matchKind === 'otherNumber' || matchKind === 'possible'
 }
@@ -117,6 +117,31 @@ export function withPreviousRows(
 ) {
   const rows = new Map(previous.map((item) => [catalogRowKey(item), item]))
   return items.map((item) => rows.get(catalogRowKey(item)) ?? item)
+}
+export function hasRecordedNumber(
+  match: LabelDiscogsRelease['matches'][number],
+  catalogNumber: string,
+) {
+  const key = catalogSearchKey(catalogNumber)
+  return match.catalogNumbers.some((value) => catalogSearchKey(value) === key)
+}
+export function withConfirmedMatch(
+  items: LabelDiscogsRelease[],
+  releaseId: string,
+  externalId: string,
+) {
+  return items.map((item): LabelDiscogsRelease => {
+    if (item.externalId !== externalId || item.matchKind !== 'possible')
+      return item
+    const matches = item.matches.filter(
+      (match) =>
+        match.releaseId === releaseId &&
+        hasRecordedNumber(match, item.catalogNumber),
+    )
+    return matches.length
+      ? { ...item, matchKind: 'catalogNumber', matches }
+      : item
+  })
 }
 export function suggestedCatalogPrefix(value: string) {
   if (!hasCatalogNumber(value)) return ''

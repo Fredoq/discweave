@@ -98,10 +98,10 @@ public static partial class LabelsEndpointRouteBuilderExtensions
                 id.ToString(CultureInfo.InvariantCulture) == request.DiscogsLabelId);
     }
 
-    private static async Task<IResult> GetDiscogsCatalogAsync(Guid labelId, int? page, DiscWeaveDbContext context,
-        ICurrentCollection collection, LabelDiscogsPreferencesStore store, IDiscogsLabelCatalogProvider provider, CancellationToken cancellationToken)
+    private static async Task<IResult> GetDiscogsCatalogAsync(Guid labelId, int? page,
+        [AsParameters] LabelDiscogsCatalogServices services, CancellationToken cancellationToken)
     {
-        if (!await HasLabelAsync(labelId, context, collection, cancellationToken))
+        if (!await HasLabelAsync(labelId, services.Context, services.Collection, cancellationToken))
         {
             return MissingLabel();
         }
@@ -110,26 +110,28 @@ public static partial class LabelsEndpointRouteBuilderExtensions
         return requestedPage is < 1 or > 10000
             ? EndpointErrors.BadRequest("label.discogs.page_invalid", "Page must be between 1 and 10000")
             : await WithPreferencesStorageAsync(() => LoadDiscogsCatalogAsync(new LabelId(labelId), requestedPage,
-                context, collection, store, provider, cancellationToken));
+                services, cancellationToken));
     }
 
-    private static async Task<IResult> LoadDiscogsCatalogAsync(LabelId labelId, int page, DiscWeaveDbContext context,
-        ICurrentCollection collection, LabelDiscogsPreferencesStore store, IDiscogsLabelCatalogProvider provider, CancellationToken cancellationToken)
+    private static async Task<IResult> LoadDiscogsCatalogAsync(LabelId labelId, int page,
+        LabelDiscogsCatalogServices services, CancellationToken cancellationToken)
     {
-        LabelDiscogsPreferences preferences = await store.ReadAsync(collection.CollectionId, labelId, cancellationToken);
+        CollectionId collectionId = services.Collection.CollectionId;
+        LabelDiscogsPreferences preferences = await services.Preferences.ReadAsync(collectionId, labelId, cancellationToken);
         if (preferences.DiscogsLabelId is null)
         {
             return EndpointErrors.Conflict("label.discogs.not_selected", "Choose a Discogs label first");
         }
 
-        ExternalMetadataResult<DiscogsLabelCatalogPage> result = await provider.GetLabelReleasesAsync(preferences.DiscogsLabelId, page, cancellationToken);
+        ExternalMetadataResult<DiscogsLabelCatalogPage> result = await services.Provider.GetLabelReleasesAsync(preferences.DiscogsLabelId, page, cancellationToken);
         if (!result.IsSuccess)
         {
             return ExternalMetadataEndpointErrors.ToHttpResult(result.Error);
         }
 
-        LabelDiscogsCatalogItemResponse[] items = await LabelDiscogsCatalogMatcher.MatchAsync(context, collection.CollectionId,
-            labelId, result.Value.Items, preferences.Prefixes, cancellationToken);
+        IReadOnlySet<ConfirmedDiscogsMatch> confirmed = await services.ConfirmedMatches.ReadAsync(collectionId, cancellationToken);
+        LabelDiscogsCatalogItemResponse[] items = await LabelDiscogsCatalogMatcher.MatchAsync(services.Context, collectionId,
+            labelId, result.Value.Items, new LabelMatchHints(preferences.Prefixes, confirmed), cancellationToken);
         return Results.Ok(new LabelDiscogsCatalogResponse(items, result.Value.Page, result.Value.PageSize, result.Value.Total,
             result.Value.Pages, preferences.DiscogsLabelId, preferences.DiscogsLabelName ?? string.Empty));
     }

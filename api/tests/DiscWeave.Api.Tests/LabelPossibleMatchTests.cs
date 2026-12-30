@@ -50,7 +50,7 @@ public sealed class LabelPossibleMatchTests
         Release release = Recorded(collection, label, recordedTitle, recordedNumber);
         var credit = Credit.Create(collection, CreditId.New(), CreditContributor.FromArtist(Person.Create(collection, ArtistId.New(), recordedArtist)), CreditTarget.ForRelease(release.Id), CreditRole.MainArtist);
         LabelDiscogsCatalogItemResponse result = Assert.Single(LabelDiscogsCatalogMatcher.Match(label,
-            [new DiscogsLabelCatalogItem("1", number, artist, title, 2011, "File")], [release], [credit], [], ["50WEAPONS", "50WEAPONSCD"]));
+            [new DiscogsLabelCatalogItem("1", number, artist, title, 2011, "File")], [release], [credit], [], new LabelMatchHints(["50WEAPONS", "50WEAPONSCD"], new HashSet<ConfirmedDiscogsMatch>())));
         Assert.Equal(expected, result.MatchKind);
         Assert.Equal(expected == "unmatched" ? 0 : 1, result.Matches.Count);
     }
@@ -66,10 +66,28 @@ public sealed class LabelPossibleMatchTests
             new("1", "50WEAPONS010DGTL", "Anstam / Phon.o", "Albert / II62", 2011, "File"),
             new("2", "50WEAPONS010DGTL", "Various", "Something Else", 2011, "File")
         ];
-        Assert.Equal(["possible", "unmatched"], LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], []).Select(item => item.MatchKind));
+        Assert.Equal(["possible", "unmatched"], LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], LabelMatchHints.None).Select(item => item.MatchKind));
 
         ReleaseCatalogNumbers.Add(release, label, "50WEAPONS010DGTL");
-        Assert.Equal(["catalogNumber", "unmatched"], LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], []).Select(item => item.MatchKind));
+        Assert.Equal(["catalogNumber", "possible"], LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], LabelMatchHints.None).Select(item => item.MatchKind));
+    }
+
+    [Fact(DisplayName = "The same number on the label is a possible match whatever the wording until the collector confirms it")]
+    public void The_same_number_on_the_label_is_a_possible_match_whatever_the_wording_until_the_collector_confirms_it()
+    {
+        var label = LabelId.New();
+        Release release = Recorded(CollectionId.New(), label, "Dustified", "50WEAPONS RMX 07");
+        release.UpdateArtistDisplay(true);
+        DiscogsLabelCatalogItem[] items =
+        [
+            new("1", "50WEAPONSRMX07", "Anstam", "The Remixes: Moderat / Siriusmo", 2013, "Vinyl"),
+            new("2", "50WEAPONSRMX07DGTL", "Anstam", "The Remixes: Moderat / Siriusmo", 2013, "File")
+        ];
+        Assert.Equal(["possible", "unmatched"], LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], LabelMatchHints.None).Select(item => item.MatchKind));
+        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(LabelId.New(), items, [release], [], [], LabelMatchHints.None)[0].MatchKind);
+
+        LabelMatchHints confirmed = new([], new HashSet<ConfirmedDiscogsMatch> { new("1", release.Id.Value) });
+        Assert.Equal(["catalogNumber", "unmatched"], LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], confirmed).Select(item => item.MatchKind));
     }
 
     [Fact(DisplayName = "A release that cannot take another number is not a possible match")]
@@ -78,9 +96,9 @@ public sealed class LabelPossibleMatchTests
         var label = LabelId.New();
         Release release = Recorded(CollectionId.New(), label, "Album", "ABC001");
         DiscogsLabelCatalogItem[] items = [new("1", "ABC001DGTL", "Artist", "Album EP", 2011, "File")];
-        Assert.Equal("possible", LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], [])[0].MatchKind);
+        Assert.Equal("possible", LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], LabelMatchHints.None)[0].MatchKind);
         release.UpdateLabels(false, [ReleaseLabel.Create(label, Optional.From("ABC001"), false), ReleaseLabel.Create(label, Optional.Missing<string>(), true)]);
-        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], [])[0].MatchKind);
+        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], LabelMatchHints.None)[0].MatchKind);
     }
 
     private static Release Recorded(CollectionId collection, LabelId label, string title, string catalogNumber)
