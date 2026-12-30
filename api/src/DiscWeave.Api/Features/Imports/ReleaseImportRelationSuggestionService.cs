@@ -13,7 +13,8 @@ internal static class ReleaseImportRelationSuggestionService
         DiscWeaveDbContext context,
         CollectionId collectionId,
         ReleaseImportSessionId sessionId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        ReleaseImportDraftId? onlyDraftId = null)
     {
         string[] activeRelationTypeCodeValues = await context.CollectionDictionaryEntries.AsNoTracking()
             .Where(entry => entry.CollectionId == collectionId &&
@@ -42,7 +43,8 @@ internal static class ReleaseImportRelationSuggestionService
         }
 
         ReleaseImportDraft[] drafts = await context.ReleaseImportDrafts.AsNoTracking()
-            .Where(draft => draft.CollectionId == collectionId && draft.SessionId == sessionId)
+            .Where(draft => draft.CollectionId == collectionId && draft.SessionId == sessionId &&
+                (onlyDraftId == null || draft.Id == onlyDraftId))
             .ToArrayAsync(cancellationToken);
         if (drafts.Length == 0)
         {

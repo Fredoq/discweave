@@ -226,10 +226,7 @@ describe('Discogs label catalog', () => {
     await user.dblClick(button)
     expect(createRecommendedReleaseDraft).toHaveBeenCalledTimes(1)
     await act(() =>
-      request.resolve({
-        id: 'session-1',
-        drafts: [{ id: 'draft-1' }],
-      } as Awaited<ReturnType<typeof createRecommendedReleaseDraft>>),
+      request.resolve({ sessionId: 'session-1', draftId: 'draft-1' }),
     )
     expect(onNavigate).toHaveBeenCalledWith(
       '/imports?session=session-1&draft=draft-1&fromLabel=label-1',
@@ -248,10 +245,7 @@ describe('Discogs label catalog', () => {
           ),
         ),
       )
-      .mockResolvedValueOnce({
-        id: 'session-1',
-        drafts: [{ id: 'draft-1' }],
-      } as Awaited<ReturnType<typeof createRecommendedReleaseDraft>>)
+      .mockResolvedValueOnce({ sessionId: 'session-1', draftId: 'draft-1' })
     await user.click(
       screen.getByRole('button', { name: 'Add release The Killer' }),
     )
@@ -263,7 +257,7 @@ describe('Discogs label catalog', () => {
       '/imports?session=session-1&draft=draft-1&fromLabel=label-1',
     )
     const [first, second] = vi.mocked(createRecommendedReleaseDraft).mock.calls
-    expect(second.slice(0, 2)).toEqual(first.slice(0, 2))
+    expect(second[0]).toBe(first[0])
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
   it('ignores late pages after cancellation and keeps the existing catalog', async () => {
@@ -294,10 +288,7 @@ describe('Discogs label catalog', () => {
     )
     unmount()
     await act(() =>
-      request.resolve({
-        id: 'session-1',
-        drafts: [{ id: 'draft-1' }],
-      } as Awaited<ReturnType<typeof createRecommendedReleaseDraft>>),
+      request.resolve({ sessionId: 'session-1', draftId: 'draft-1' }),
     )
     expect(onNavigate).not.toHaveBeenCalled()
   })

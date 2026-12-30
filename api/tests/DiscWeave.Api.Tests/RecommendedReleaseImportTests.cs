@@ -49,21 +49,6 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
         Assert.Equal(0, relations);
     }
 
-    [Fact]
-    public async Task Recommended_release_draft_replay_is_stable_and_other_id_reusing_key_is_rejected()
-    {
-        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
-            services => FakeExternalMetadataProvider.Register(services, Provider()));
-        HttpClient client = await host.CreateAuthenticatedClientAsync();
-        JsonObject first = await CreateDraftAsync(client);
-        JsonObject second = await CreateDraftAsync(client);
-        Assert.Equal(first["id"]!.GetValue<string>(), second["id"]!.GetValue<string>());
-        using HttpResponseMessage mismatch = await client.PostAsJsonAsync("/api/imports/recommended-release-drafts",
-            new { discogsReleaseId = "99", idempotencyKey = "recommendation-test" });
-        Assert.Equal(HttpStatusCode.BadRequest, mismatch.StatusCode);
-        Assert.Contains("release_import.idempotency_key_reused", await mismatch.Content.ReadAsStringAsync());
-    }
-
     [Theory]
     [InlineData("artist", "12345", "https://www.discogs.com/release/12345")]
     [InlineData("release", "999", "https://www.discogs.com/release/12345")]
@@ -75,7 +60,7 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
             services => FakeExternalMetadataProvider.Register(services, provider));
         HttpClient client = await host.CreateAuthenticatedClientAsync();
         using HttpResponseMessage response = await client.PostAsJsonAsync("/api/imports/recommended-release-drafts",
-            new { discogsReleaseId = "12345", idempotencyKey = "bad-source" });
+            new { discogsReleaseId = "12345" });
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("import.recommended_release_invalid", await response.Content.ReadAsStringAsync());
     }
@@ -101,11 +86,18 @@ public sealed partial class RecommendedReleaseImportTests : IClassFixture<Sqlite
 
     private static async Task<JsonObject> CreateDraftAsync(HttpClient client)
     {
+        (string sessionId, string _) = await OpenReleaseAsync(client, "12345");
+        return JsonNode.Parse(await client.GetStringAsync($"/api/imports/{sessionId}"))!.AsObject();
+    }
+
+    private static async Task<(string SessionId, string DraftId)> OpenReleaseAsync(HttpClient client, string discogsReleaseId)
+    {
         using HttpResponseMessage response = await client.PostAsJsonAsync("/api/imports/recommended-release-drafts",
-            new { discogsReleaseId = "12345", idempotencyKey = "recommendation-test" });
+            new { discogsReleaseId });
         string payload = await response.Content.ReadAsStringAsync();
         Assert.True(response.StatusCode == HttpStatusCode.Created, payload);
-        return JsonNode.Parse(payload)!.AsObject();
+        JsonNode opened = JsonNode.Parse(payload)!;
+        return (opened["sessionId"]!.GetValue<string>(), opened["draftId"]!.GetValue<string>());
     }
 
     private static FakeExternalMetadataProvider Provider(string resourceType = "release", string id = "12345",

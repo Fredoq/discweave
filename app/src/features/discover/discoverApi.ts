@@ -37,15 +37,17 @@ export function appleMusicSearchUrl(artists: string[], title: string) {
   return `https://music.apple.com/search?term=${encodeURIComponent([...artists, title].join(' '))}`
 }
 
+export type RecommendedReleaseDraft = { sessionId: string; draftId: string }
+
+/** Opens a Discogs release for review; one already waiting is opened again. */
 export async function createRecommendedReleaseDraft(
   discogsReleaseId: string,
-  idempotencyKey: string,
   signal: AbortSignal,
 ) {
-  return sendJson<import('../catalog/catalogApi').ReleaseImportSession>(
+  return sendJson<RecommendedReleaseDraft>(
     '/api/imports/recommended-release-drafts',
     'POST',
-    { discogsReleaseId, idempotencyKey },
+    { discogsReleaseId },
     { signal },
   )
 }

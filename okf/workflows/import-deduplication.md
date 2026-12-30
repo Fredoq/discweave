@@ -271,6 +271,14 @@ or when an edition of the same master has the same title and the same remixes an
 versions; skipped rows do not count, and titles are compared as they will be after
 linked Tracks are renamed.
 
+Releases opened with Add release wait for review in one shared import instead of
+one import each. Adding a release that is already waiting opens the same draft
+again with the collector's edits. When every release in it is confirmed or
+skipped, the import is archived, so it leaves Imports and stays available under
+Show archived; the next Add release starts a new one. An import of a
+single original release is archived the same way when it is decided. Folder
+imports stay in the list because their folder can be scanned again.
+
 When files are imported later, the editor offers the Wanted release they belong
 to. A release is offered when it has the same Discogs release, or the same title
 together with a shared main artist or at least half of the files matching its

@@ -46,7 +46,6 @@ export function useLabelDiscogs(
   const [cancelled, setCancelled] = useState(false)
   const active = useRef<AbortController | null>(null)
   const mounted = useRef(false)
-  const draftKeys = useRef(new Map<string, string>())
 
   async function run(
     action: (signal: AbortSignal) => Promise<void>,
@@ -222,22 +221,14 @@ export function useLabelDiscogs(
   const wanted = (externalId: string) =>
     run(
       async (signal) => {
-        let key = draftKeys.current.get(externalId)
-        if (!key) {
-          key = crypto.randomUUID()
-          draftKeys.current.set(externalId, key)
-        }
-        const session = await createRecommendedReleaseDraft(
+        const { sessionId, draftId } = await createRecommendedReleaseDraft(
           externalId,
-          key,
           signal,
         )
         if (signal.aborted || !mounted.current) return
-        const draft = session.drafts?.[0]
-        if (!draft) throw new Error('Missing review draft')
         const params = new URLSearchParams({
-          session: session.id,
-          draft: draft.id,
+          session: sessionId,
+          draft: draftId,
           fromLabel: labelId,
         })
         setNotice(
