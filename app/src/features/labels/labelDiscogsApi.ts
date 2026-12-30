@@ -98,6 +98,30 @@ export const labelDiscogsApi = {
       { releaseId, catalogNumber },
       { signal },
     ),
+  confirmMatch: (
+    id: string,
+    releaseId: string,
+    externalId: string,
+    signal: AbortSignal,
+  ) =>
+    sendJson(
+      `${base(id)}/confirmed-matches`,
+      'POST',
+      { releaseId, externalId },
+      { signal },
+    ),
+  undoMatch: (
+    id: string,
+    releaseId: string,
+    externalId: string,
+    signal: AbortSignal,
+  ) =>
+    sendJson(
+      `${base(id)}/confirmed-matches/undo`,
+      'POST',
+      { releaseId, externalId },
+      { signal },
+    ),
   page: (id: string, page: number, signal: AbortSignal) =>
     read<LabelDiscogsPage>(`${base(id)}/catalog?page=${page}`, signal),
 }

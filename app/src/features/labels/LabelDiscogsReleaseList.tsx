@@ -3,6 +3,7 @@ import type { LabelDiscogsRelease } from './labelDiscogsApi'
 import {
   canAddNumber,
   hasCatalogNumber,
+  hasRecordedNumber,
   matchLabels,
 } from './labelDiscogsModel'
 
@@ -11,6 +12,7 @@ type AddNumber = (target: {
   releaseId: string
   title: string
   catalogNumber: string
+  confirms?: string
 }) => void
 
 export function LabelDiscogsReleaseList({
@@ -133,6 +135,7 @@ function AddNumberButton({
   onAddNumber: AddNumber
 }>) {
   const numbers = match.catalogNumbers.join(', ') || 'no recorded number'
+  const isRecorded = hasRecordedNumber(match, item.catalogNumber)
   const label =
     item.matchKind === 'possible'
       ? 'It is the same release'
@@ -147,9 +150,14 @@ function AddNumberButton({
           releaseId: match.releaseId,
           title: match.title,
           catalogNumber: item.catalogNumber,
+          ...(isRecorded ? { confirms: item.externalId } : {}),
         })
       }
-      title={`Adds ${item.catalogNumber} to ${match.title}`}
+      title={
+        isRecorded
+          ? `Matches this entry to ${match.title}`
+          : `Adds ${item.catalogNumber} to ${match.title}`
+      }
       aria-label={`${label} ${match.title} (${numbers}): ${item.catalogNumber}`}
     >
       {label}

@@ -11,9 +11,7 @@ public sealed class FollowedLabelsStore : IDisposable
 
     public FollowedLabelsStore(IConfiguration configuration)
     {
-        string basePath = Environment.GetEnvironmentVariable("DISCWEAVE_DATA_DIR") ??
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DiscWeave");
-        _directory = configuration["DiscWeave:FollowedLabelsDirectory"] ?? Path.Combine(basePath, "followed-labels");
+        _directory = configuration["DiscWeave:FollowedLabelsDirectory"] ?? LocalJsonFile.DefaultDirectory("followed-labels");
     }
 
     public async Task<IReadOnlySet<LabelId>> ReadAsync(CollectionId collectionId, CancellationToken cancellationToken)
@@ -73,41 +71,14 @@ public sealed class FollowedLabelsStore : IDisposable
 
     private async Task<HashSet<LabelId>> ReadFileAsync(CollectionId collectionId, CancellationToken cancellationToken)
     {
-        string path = FilePath(collectionId);
-        if (!File.Exists(path))
-        {
-            return [];
-        }
-
-        await using FileStream stream = File.OpenRead(path);
-        Guid[] labelIds = await JsonSerializer.DeserializeAsync<Guid[]>(stream, cancellationToken: cancellationToken) ??
-            throw new JsonException("Followed labels are invalid");
+        Guid[] labelIds = await LocalJsonFile.ReadListAsync<Guid>(FilePath(collectionId), cancellationToken);
         return [.. labelIds.Select(labelId => new LabelId(labelId))];
     }
 
-    private async Task WriteFileAsync(CollectionId collectionId, HashSet<LabelId> labelIds, CancellationToken cancellationToken)
+    private Task WriteFileAsync(CollectionId collectionId, HashSet<LabelId> labelIds, CancellationToken cancellationToken)
     {
-        string path = FilePath(collectionId);
-        string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-        try
-        {
-            _ = Directory.CreateDirectory(_directory);
-            Guid[] values = [.. labelIds.Select(labelId => labelId.Value).Order()];
-            await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(values), cancellationToken);
-            if (!OperatingSystem.IsWindows())
-            {
-                File.SetUnixFileMode(temporary, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-            }
-
-            File.Move(temporary, path, true);
-        }
-        finally
-        {
-            if (File.Exists(temporary))
-            {
-                File.Delete(temporary);
-            }
-        }
+        Guid[] values = [.. labelIds.Select(labelId => labelId.Value).Order()];
+        return LocalJsonFile.WriteListAsync(FilePath(collectionId), values, cancellationToken);
     }
 
     private string FilePath(CollectionId collectionId)

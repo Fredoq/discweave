@@ -4,6 +4,7 @@ import { recommendedReleaseError } from '../discover/recommendedReleaseError'
 import {
   catalogRowKey,
   withAddedCatalogNumber,
+  withConfirmedMatch,
   withPreviousRows,
 } from './labelDiscogsModel'
 import {
@@ -16,6 +17,8 @@ import {
 
 type CatalogNumberTarget = {
   releaseId: string
+  // Set when the number is already recorded, so only the match is confirmed.
+  confirms?: string
   title: string
   catalogNumber: string
 }
@@ -265,6 +268,34 @@ export function useLabelDiscogs(
       else setNotice(`${catalogNumber} is already on ${target.title}.`)
     }, 'The catalog number was not added. Reload the catalog and try again.')
 
+  const confirmMatch = (target: CatalogNumberTarget, externalId: string) =>
+    run(async (signal) => {
+      await labelDiscogsApi.confirmMatch(
+        labelId,
+        target.releaseId,
+        externalId,
+        signal,
+      )
+      if (signal.aborted || !mounted.current) return
+      setItems(withConfirmedMatch(items, target.releaseId, externalId))
+      setAddedNumber({ ...target, previousItems: items })
+    }, 'The match was not saved. Reload the catalog and try again.')
+
+  const undoMatch = (added: AddedCatalogNumber, externalId: string) =>
+    run(async (signal) => {
+      await labelDiscogsApi.undoMatch(
+        labelId,
+        added.releaseId,
+        externalId,
+        signal,
+      )
+      if (signal.aborted || !mounted.current) return
+      setItems((current) => withPreviousRows(current, added.previousItems))
+      setNotice(
+        `${added.catalogNumber} is no longer matched to ${added.title}.`,
+      )
+    }, 'The match was not removed. Reload the catalog and try again.')
+
   const undoNumber = (added: AddedCatalogNumber) =>
     run(async (signal) => {
       await labelDiscogsApi.undoNumber(
@@ -303,8 +334,13 @@ export function useLabelDiscogs(
     failedReleaseId,
     notice,
     addedNumber,
-    addNumber,
-    undoNumber,
+    // Both settle a row; only a missing number changes the release itself.
+    addNumber: (target: CatalogNumberTarget) =>
+      target.confirms
+        ? confirmMatch(target, target.confirms)
+        : addNumber(target),
+    undoNumber: (added: AddedCatalogNumber) =>
+      added.confirms ? undoMatch(added, added.confirms) : undoNumber(added),
     resetSearch: () => {
       setCandidates([])
       setSearchTotal(null)

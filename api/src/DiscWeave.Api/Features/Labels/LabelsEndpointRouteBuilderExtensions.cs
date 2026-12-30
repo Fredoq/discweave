@@ -29,6 +29,7 @@ public static partial class LabelsEndpointRouteBuilderExtensions
         MapFollowingEndpoints(group);
         MapDiscogsEndpoints(group);
         MapCatalogNumberEndpoints(group);
+        MapConfirmedMatchEndpoints(group);
 
         return endpoints;
     }

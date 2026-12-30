@@ -5,6 +5,8 @@
 - Releases opened with Add release share one import, a release already waiting is
   opened again instead of added twice, and a finished external import is
   archived by itself. See [Import Deduplication](workflows/import-deduplication.md).
+- A release with the same number on the same label is always at least a possible
+  match, and the collector can confirm it. See [Label](domain/label.md).
 - A filtered Discogs catalog loads further pages by itself until it has a row to
   show. See [Label](domain/label.md).
 - A label's Discogs catalog suggests possible matches: releases whose number has

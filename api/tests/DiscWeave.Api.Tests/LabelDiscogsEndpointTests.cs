@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace DiscWeave.Api.Tests;
 
-public sealed class LabelDiscogsEndpointTests : IClassFixture<SqliteFixture>, IDisposable
+public sealed partial class LabelDiscogsEndpointTests : IClassFixture<SqliteFixture>, IDisposable
 {
     private readonly SqliteFixture _sqlite;
     private readonly string _directory = Path.Combine(Path.GetTempPath(), "discweave-label-catalog-" + Guid.NewGuid());
@@ -229,7 +229,7 @@ public sealed class LabelDiscogsEndpointTests : IClassFixture<SqliteFixture>, ID
     private Task<ApiTestHost> HostAsync(Provider provider)
     {
         return ApiTestHost.CreateAsync(_sqlite,
-            new Dictionary<string, string?> { ["DiscWeave:LabelDiscogsPreferencesDirectory"] = _directory }, configureServices: services =>
+            new Dictionary<string, string?> { ["DiscWeave:LabelDiscogsPreferencesDirectory"] = _directory, ["DiscWeave:ConfirmedDiscogsMatchesDirectory"] = Path.Combine(_directory, "confirmed") }, configureServices: services =>
             {
                 _ = services.RemoveAll<IDiscogsLabelCatalogProvider>();
                 _ = services.AddSingleton<IDiscogsLabelCatalogProvider>(provider);
