@@ -34,7 +34,10 @@ const addButton = {
   name: 'Add number to release Transistor Rhythm (50WEAPONS06): 50WCD06',
 }
 
-async function open(items: LabelDiscogsRelease[]) {
+async function open(
+  items: LabelDiscogsRelease[],
+  status = 'Same release, other number',
+) {
   vi.mocked(labelDiscogsApi.page).mockResolvedValue({
     discogsLabelId: '398551',
     discogsLabelName: '50Weapons',
@@ -53,7 +56,7 @@ async function open(items: LabelDiscogsRelease[]) {
       onCatalogChanged={onCatalogChanged}
     />,
   )
-  await screen.findAllByText('Same release, other number')
+  await screen.findAllByText(status)
   return { user: userEvent.setup(), onCatalogChanged }
 }
 
@@ -106,6 +109,26 @@ describe('Catalog number offer', () => {
     ).toBeVisible()
     expect(onCatalogChanged).toHaveBeenCalledTimes(2)
     expect(labelDiscogsApi.page).toHaveBeenCalledTimes(1)
+  })
+
+  it('settles a possible match by adding the number and undoes it', async () => {
+    const { user } = await open(
+      [{ ...row, title: 'Transistor Rhythm EP', matchKind: 'possible' }],
+      'Possible match',
+    )
+    const same = {
+      name: 'It is the same release Transistor Rhythm (50WEAPONS06): 50WCD06',
+    }
+    await user.click(screen.getByRole('button', same))
+    expect(await screen.findByText('Catalog number match')).toBeVisible()
+    expect(labelDiscogsApi.addNumber).toHaveBeenCalledWith(
+      'label-1',
+      'album',
+      '50WCD06',
+      expect.any(AbortSignal),
+    )
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('button', same)).toBeVisible()
   })
 
   it('offers each release when several share the artist and title', async () => {

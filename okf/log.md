@@ -1,5 +1,11 @@
 # OKF Maintenance Log
 
+## 2026-12-30
+
+- A label's Discogs catalog suggests possible matches: releases whose number has
+  the same prefix and number but another suffix, with a similar title or artist.
+  See [Label](domain/label.md).
+
 ## 2026-12-29
 
 - Splits match in a label's Discogs catalog when the release is recorded as

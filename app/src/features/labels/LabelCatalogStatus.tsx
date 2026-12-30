@@ -118,9 +118,11 @@ export function LabelCatalogFooter({
           An unmatched edition is not necessarily missing from your collection.
           The same release under another number matches by artist and title on
           this label, so check it before adding the number: a single and an
-          album can share a title. Nothing is added or merged automatically.
-          Prefixes are inferred from loaded numbers, not official series.
-          Entries without a number remain available when all prefixes are shown.
+          album can share a title. A possible match has a similar number, such
+          as 008 and 008DGTL, and a similar title or artist. Nothing is added or
+          merged automatically. Prefixes are inferred from loaded numbers, not
+          official series. Entries without a number remain available when all
+          prefixes are shown.
         </p>
       </details>
       <span className="label-discogs-attribution">

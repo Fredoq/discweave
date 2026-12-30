@@ -40,12 +40,13 @@ beforeEach(() => {
     page: 1,
     pages: 1,
     pageSize: 100,
-    total: 5,
+    total: 6,
     items: [
       item('50WEAPONS001', 'Exact', 'exact'),
       item('50WEAPONS002', 'Numbered', 'catalogNumber'),
       item('50WEAPONS003', 'Renumbered', 'otherNumber'),
       item('50WEAPONS004', 'Unknown', 'unmatched'),
+      item('50WEAPONS005DGTL', 'Similar', 'possible'),
       item('GROOVE 141', 'Elsewhere', 'unmatched'),
     ],
   })
@@ -76,12 +77,12 @@ describe('Match status filter', () => {
   it('narrows the selected prefixes to entries that need review', async () => {
     const user = userEvent.setup()
     open()
-    await user.click(await pill('Needs review (2)'))
-    expect(titles()).toEqual(['Renumbered', 'Unknown'])
+    await user.click(await pill('Needs review (3)'))
+    expect(titles()).toEqual(['Renumbered', 'Unknown', 'Similar'])
 
     await user.click(await pill('Show other prefixes'))
-    expect(await pill('Needs review (3)')).toBeTruthy()
-    expect(titles()).toEqual(['Renumbered', 'Unknown', 'Elsewhere'])
+    expect(await pill('Needs review (4)')).toBeTruthy()
+    expect(titles()).toEqual(['Renumbered', 'Unknown', 'Similar', 'Elsewhere'])
   })
 
   it('shows one status at a time and combines it with search', async () => {
@@ -110,7 +111,7 @@ describe('Match status filter', () => {
     again.unmount()
 
     open('label-2')
-    await pill('All (4)')
-    expect(titles()).toHaveLength(4)
+    await pill('All (5)')
+    expect(titles()).toHaveLength(5)
   })
 })

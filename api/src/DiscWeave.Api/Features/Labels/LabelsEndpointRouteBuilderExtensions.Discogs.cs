@@ -129,7 +129,7 @@ public static partial class LabelsEndpointRouteBuilderExtensions
         }
 
         LabelDiscogsCatalogItemResponse[] items = await LabelDiscogsCatalogMatcher.MatchAsync(context, collection.CollectionId,
-            labelId, result.Value.Items, cancellationToken);
+            labelId, result.Value.Items, preferences.Prefixes, cancellationToken);
         return Results.Ok(new LabelDiscogsCatalogResponse(items, result.Value.Page, result.Value.PageSize, result.Value.Total,
             result.Value.Pages, preferences.DiscogsLabelId, preferences.DiscogsLabelName ?? string.Empty));
     }

@@ -3,7 +3,7 @@ type: Domain Entity
 title: Label
 description: A label, imprint, publisher, or cataloging entity connected to releases and versions.
 tags: [domain, entity, label]
-timestamp: 2026-12-29T00:00:00Z
+timestamp: 2026-12-30T00:00:00Z
 ---
 
 # Label
@@ -65,19 +65,33 @@ editions, and release histories often define what a collector owns.
   Unselected prefixes remain available rather than being deleted or classified
   as invalid data.
 - The match status filter works on top of the selected prefixes and search, and
-  its counts follow them. Needs review combines unmatched entries with releases
-  found under another number. The choice lasts for the app session, per label.
+  its counts follow them. Needs review combines unmatched entries, possible
+  matches, and releases found under another number. The choice lasts for the app session, per label.
 - Preserve the provider's catalog-number spelling. Case and separator-insensitive
   comparison assists search and candidate matching; it does not establish release
   identity. Keep suffixes and format markers. Do not infer releases from gaps in
   a numerical sequence or collapse records with absent catalog numbers.
 - An exact Discogs release ID identifies a recorded edition. A catalog number
-  match has the same artist, title, and number on this label but no recorded
-  Discogs identity. A split credited by Discogs as one line, such as "A / B",
-  has the same artist when it names all the artists recorded on the release.
-- A Various Artists release matches by title and number on this label whatever
-  artist Discogs credits, because Discogs often names the artists of a split.
-  Under another number it is offered only when Discogs credits Various.
+  match has the same number on this label and a similar title or artist, but no
+  recorded Discogs identity.
+- A Various Artists release is compared by title only, whatever artist Discogs
+  credits, because Discogs often names the artists of a split. With an unrelated
+  number it is offered only when Discogs credits Various.
+- A possible match shares the base of the number: the prefix and the first
+  number after it. `50WEAPONS#008` and `50WEAPONS008DGTL` share a base. It also
+  needs a similar title or artist, because a suffix can mean another release:
+  `50WEAPONS03CD` is an album and `50WEAPONS#003` a single. The collector says
+  that it is the same release, which adds the Discogs number, or adds a separate
+  release.
+- The prefix of a base is the longest one selected for the label that a digit
+  follows, otherwise the leading brand. A number with more digits after the
+  first run is compared only as a whole. Changed prefixes affect matching the
+  next time the catalog is loaded.
+- Titles are similar when at least half of the words of the shorter one are in
+  the other, ignoring words such as EP or Remixes. Artists are similar when one
+  name contains the other, such as `Garnier*` and Laurent Garnier.
+- A split credited by Discogs as one line, such as "A / B", has the same artist
+  when it names all the artists recorded on the release.
 - A release on this label with the same artist and title under another number, or
   without a recorded number, is shown as the same release under another number.
   The collector can add the Discogs number to it and undo that, or add a separate

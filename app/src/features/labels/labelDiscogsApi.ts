@@ -17,7 +17,12 @@ export type LabelDiscogsRelease = {
   title: string
   year: number
   format: string
-  matchKind: 'exact' | 'catalogNumber' | 'otherNumber' | 'unmatched'
+  matchKind:
+    | 'exact'
+    | 'catalogNumber'
+    | 'otherNumber'
+    | 'possible'
+    | 'unmatched'
   matches: {
     releaseId: string
     title: string

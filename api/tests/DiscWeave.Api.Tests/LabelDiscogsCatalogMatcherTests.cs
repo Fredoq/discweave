@@ -17,7 +17,7 @@ public sealed class LabelDiscogsCatalogMatcherTests
         var release = Release.Create(collection, ReleaseId.New(), "Album");
         release.ReplaceExternalSources([ExternalSourceReference.Create("discogs", "release", "123", "https://www.discogs.com/release/123", DateTimeOffset.UtcNow)]);
         LabelDiscogsCatalogItemResponse[] result = LabelDiscogsCatalogMatcher.Match(LabelId.New(),
-            [new("123", "ABC01", "Artist", "Album", 2000, "LP"), new("124", "ABC01", "Artist", "Album", 2000, "CD")], [release], [], [OwnedItem.Create(collection, OwnedItemId.New(), release.Id, OwnershipStatus.Wanted, DigitalFile.Create())]);
+            [new("123", "ABC01", "Artist", "Album", 2000, "LP"), new("124", "ABC01", "Artist", "Album", 2000, "CD")], [release], [], [OwnedItem.Create(collection, OwnedItemId.New(), release.Id, OwnershipStatus.Wanted, DigitalFile.Create())], []);
         Assert.True(result[0].Matches[0].Wanted);
         Assert.Equal("exact", result[0].MatchKind);
         Assert.Equal(release.Id.Value, Assert.Single(result[0].Matches).ReleaseId);
@@ -34,17 +34,18 @@ public sealed class LabelDiscogsCatalogMatcherTests
         release.UpdateLabels(false, [ReleaseLabel.Create(label, Optional.From("abc 001"), false)]);
         var credit = Credit.Create(collection, CreditId.New(), CreditContributor.FromArtist(Person.Create(collection, ArtistId.New(), "Artist")), CreditTarget.ForRelease(release.Id), CreditRole.MainArtist);
         DiscogsLabelCatalogItem[] items = [new("123", "ABC001", "Artist", "Album", 2000, "LP"), new("124", "ABC002", "Artist", "Album", 2000, "LP")];
-        LabelDiscogsCatalogItemResponse[] result = LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], []);
+        LabelDiscogsCatalogItemResponse[] result = LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], [], []);
         Assert.Equal("catalogNumber", result[0].MatchKind);
         Assert.Equal("otherNumber", result[1].MatchKind);
         Assert.Equal("abc 001", Assert.Single(Assert.Single(result[1].Matches).CatalogNumbers));
-        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(LabelId.New(), items, [release], [credit], [])[0].MatchKind);
-        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [])[0].MatchKind);
+        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(LabelId.New(), items, [release], [credit], [], [])[0].MatchKind);
+        Assert.Equal("catalogNumber", LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], [])[0].MatchKind);
+        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], [])[1].MatchKind);
         Assert.Equal("abc 001", release.Labels[0].CatalogNumber.Match(value => value, () => ""));
     }
 
-    [Fact(DisplayName = "Artist suffixes and explicitly various artist releases do not become edition matches")]
-    public void Artist_suffixes_and_explicitly_various_artist_releases_do_not_become_edition_matches()
+    [Fact(DisplayName = "Artist suffixes and explicitly various artist releases match by number, not as an edition")]
+    public void Artist_suffixes_and_explicitly_various_artist_releases_match_by_number_not_as_an_edition()
     {
         var collection = CollectionId.New();
         var label = LabelId.New();
@@ -53,12 +54,10 @@ public sealed class LabelDiscogsCatalogMatcherTests
         var artist = Person.Create(collection, ArtistId.New(), "Artist");
         var credit = Credit.Create(collection, CreditId.New(), CreditContributor.FromArtist(artist), CreditTarget.ForRelease(release.Id), CreditRole.MainArtist);
         DiscogsLabelCatalogItem[] items = [new("123", "ABC001", "Artist (2)", "Album", 2000, "LP")];
-        Assert.Equal("catalogNumber", LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], [])[0].MatchKind);
+        Assert.Equal("catalogNumber", LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], [], [])[0].MatchKind);
         release.UpdateArtistDisplay(true);
         DiscogsLabelCatalogItem[] various = [new("124", "ABC001", "Various", "Album", 2000, "LP")];
-        Assert.Equal("catalogNumber", LabelDiscogsCatalogMatcher.Match(label, various, [release], [], [])[0].MatchKind);
-        release.UpdateArtistDisplay(false);
-        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, various, [release], [], [])[0].MatchKind);
+        Assert.Equal("catalogNumber", LabelDiscogsCatalogMatcher.Match(label, various, [release], [], [], [])[0].MatchKind);
     }
 
     [Fact(DisplayName = "A release with an unrecorded number is offered but one marked as unnumbered is not")]
@@ -70,12 +69,12 @@ public sealed class LabelDiscogsCatalogMatcherTests
         var credit = Credit.Create(collection, CreditId.New(), CreditContributor.FromArtist(Person.Create(collection, ArtistId.New(), "Artist")), CreditTarget.ForRelease(release.Id), CreditRole.MainArtist);
         DiscogsLabelCatalogItem[] items = [new("123", "ABC001", "Artist", "Album", 2000, "LP"), new("124", "none", "Artist", "Album", 2000, "CD")];
         release.UpdateLabels(false, [ReleaseLabel.Create(label, Optional.Missing<string>(), false)]);
-        LabelDiscogsCatalogItemResponse[] unrecorded = LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], []);
+        LabelDiscogsCatalogItemResponse[] unrecorded = LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], [], []);
         Assert.Equal("otherNumber", unrecorded[0].MatchKind);
         Assert.Empty(Assert.Single(unrecorded[0].Matches).CatalogNumbers);
         Assert.Equal("unmatched", unrecorded[1].MatchKind);
         release.UpdateLabels(false, [ReleaseLabel.Create(label, Optional.Missing<string>(), true)]);
-        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], [])[0].MatchKind);
+        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(label, items, [release], [credit], [], [])[0].MatchKind);
     }
 
     [Fact(DisplayName = "A various artists release matches a split by its number but is not offered another number")]
@@ -91,16 +90,16 @@ public sealed class LabelDiscogsCatalogMatcherTests
             new("124", "50 LABEL 042", "Artist A / Artist B", "First / Second", 2015, "File"),
             new("125", "50 LABEL 041", "Artist A / Artist B", "Third", 2015, "File")
         ];
-        LabelDiscogsCatalogItemResponse[] result = LabelDiscogsCatalogMatcher.Match(label, items, [release], [], []);
+        LabelDiscogsCatalogItemResponse[] result = LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], []);
         Assert.Equal(["catalogNumber", "unmatched", "unmatched"], result.Select(item => item.MatchKind));
-        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(LabelId.New(), items, [release], [], [])[0].MatchKind);
+        Assert.Equal("unmatched", LabelDiscogsCatalogMatcher.Match(LabelId.New(), items, [release], [], [], [])[0].MatchKind);
         release.UpdateLabels(false, [ReleaseLabel.Create(label, Optional.From("50LABEL#041"), false), ReleaseLabel.Create(label, Optional.From("50 LABEL 041"), false)]);
-        LabelDiscogsCatalogItemResponse twoNumbers = LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [])[0];
+        LabelDiscogsCatalogItemResponse twoNumbers = LabelDiscogsCatalogMatcher.Match(label, items, [release], [], [], [])[0];
         Assert.Equal("catalogNumber", twoNumbers.MatchKind);
         Assert.Equal(["50LABEL#041", "50 LABEL 041"], Assert.Single(twoNumbers.Matches).CatalogNumbers);
     }
 
-    [Theory(DisplayName = "A split matches only when the Discogs credit names the recorded artists and nobody else")]
+    [Theory(DisplayName = "A split is offered another number only when the Discogs credit names the recorded artists and nobody else")]
     [InlineData("Phon.o / Paula Temple", true)]
     [InlineData("Paula Temple & Phon.o", true)]
     [InlineData("Phon.o (2) / Paula Temple (3)", true)]
@@ -110,7 +109,7 @@ public sealed class LabelDiscogsCatalogMatcherTests
     [InlineData("Phon.o / Someone Else", false)]
     [InlineData("Phon.o / Paula Temple / Someone Else", false)]
     [InlineData("Someone Else / Phon.o / Paula Temple", false)]
-    public void A_split_matches_only_when_the_Discogs_credit_names_the_recorded_artists_and_nobody_else(string artist, bool matches)
+    public void A_split_is_offered_another_number_only_when_the_Discogs_credit_names_the_recorded_artists_and_nobody_else(string artist, bool matches)
     {
         var collection = CollectionId.New();
         var label = LabelId.New();
@@ -122,8 +121,8 @@ public sealed class LabelDiscogsCatalogMatcherTests
             Credit.Create(collection, CreditId.New(), CreditContributor.FromArtist(Person.Create(collection, ArtistId.New(), "Paula Temple")), CreditTarget.ForRelease(release.Id), CreditRole.MainArtist)
         ];
         DiscogsLabelCatalogItem[] items = [new("123", "ABC001", artist, "Split", 2015, "File"), new("124", "ABC002", artist, "Split", 2015, "File")];
-        LabelDiscogsCatalogItemResponse[] result = LabelDiscogsCatalogMatcher.Match(label, items, [release], credits, []);
-        Assert.Equal(matches ? ["catalogNumber", "otherNumber"] : ["unmatched", "unmatched"], result.Select(item => item.MatchKind));
+        LabelDiscogsCatalogItemResponse[] result = LabelDiscogsCatalogMatcher.Match(label, items, [release], credits, [], []);
+        Assert.Equal(matches ? ["catalogNumber", "otherNumber"] : ["catalogNumber", "unmatched"], result.Select(item => item.MatchKind));
     }
 
     [Theory(DisplayName = "Unknown catalog numbers do not become identifiers")]
