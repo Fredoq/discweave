@@ -99,7 +99,8 @@ public static partial class LabelsEndpointRouteBuilderExtensions
     }
 
     private static async Task<IResult> GetDiscogsCatalogAsync(Guid labelId, int? page, DiscWeaveDbContext context,
-        ICurrentCollection collection, LabelDiscogsPreferencesStore store, IDiscogsLabelCatalogProvider provider, CancellationToken cancellationToken)
+        ICurrentCollection collection, LabelDiscogsPreferencesStore store, ConfirmedDiscogsMatchesStore confirmedMatches,
+        IDiscogsLabelCatalogProvider provider, CancellationToken cancellationToken)
     {
         if (!await HasLabelAsync(labelId, context, collection, cancellationToken))
         {
@@ -110,11 +111,12 @@ public static partial class LabelsEndpointRouteBuilderExtensions
         return requestedPage is < 1 or > 10000
             ? EndpointErrors.BadRequest("label.discogs.page_invalid", "Page must be between 1 and 10000")
             : await WithPreferencesStorageAsync(() => LoadDiscogsCatalogAsync(new LabelId(labelId), requestedPage,
-                context, collection, store, provider, cancellationToken));
+                context, collection, store, confirmedMatches, provider, cancellationToken));
     }
 
     private static async Task<IResult> LoadDiscogsCatalogAsync(LabelId labelId, int page, DiscWeaveDbContext context,
-        ICurrentCollection collection, LabelDiscogsPreferencesStore store, IDiscogsLabelCatalogProvider provider, CancellationToken cancellationToken)
+        ICurrentCollection collection, LabelDiscogsPreferencesStore store, ConfirmedDiscogsMatchesStore confirmedMatches,
+        IDiscogsLabelCatalogProvider provider, CancellationToken cancellationToken)
     {
         LabelDiscogsPreferences preferences = await store.ReadAsync(collection.CollectionId, labelId, cancellationToken);
         if (preferences.DiscogsLabelId is null)
@@ -128,8 +130,9 @@ public static partial class LabelsEndpointRouteBuilderExtensions
             return ExternalMetadataEndpointErrors.ToHttpResult(result.Error);
         }
 
+        IReadOnlySet<ConfirmedDiscogsMatch> confirmed = await confirmedMatches.ReadAsync(collection.CollectionId, cancellationToken);
         LabelDiscogsCatalogItemResponse[] items = await LabelDiscogsCatalogMatcher.MatchAsync(context, collection.CollectionId,
-            labelId, result.Value.Items, preferences.Prefixes, cancellationToken);
+            labelId, result.Value.Items, new LabelMatchHints(preferences.Prefixes, confirmed), cancellationToken);
         return Results.Ok(new LabelDiscogsCatalogResponse(items, result.Value.Page, result.Value.PageSize, result.Value.Total,
             result.Value.Pages, preferences.DiscogsLabelId, preferences.DiscogsLabelName ?? string.Empty));
     }

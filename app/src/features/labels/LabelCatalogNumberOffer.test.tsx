@@ -10,6 +10,8 @@ vi.mock('./labelDiscogsApi', () => ({
     page: vi.fn(),
     addNumber: vi.fn(),
     undoNumber: vi.fn(),
+    confirmMatch: vi.fn(),
+    undoMatch: vi.fn(),
   },
 }))
 
@@ -129,6 +131,42 @@ describe('Catalog number offer', () => {
     )
     await user.click(screen.getByRole('button', { name: 'Undo' }))
     expect(await screen.findByRole('button', same)).toBeVisible()
+  })
+
+  it('confirms a match whose number is already recorded and undoes it', async () => {
+    const { user, onCatalogChanged } = await open(
+      [
+        {
+          ...row,
+          title: 'The Remixes',
+          matchKind: 'possible',
+          matches: [{ ...album, catalogNumbers: ['50 WCD #06'] }],
+        },
+      ],
+      'Possible match',
+    )
+    const same = {
+      name: 'It is the same release Transistor Rhythm (50 WCD #06): 50WCD06',
+    }
+    await user.click(screen.getByRole('button', same))
+    expect(await screen.findByText('Catalog number match')).toBeVisible()
+    expect(screen.getByText(/matched to/)).toBeVisible()
+    expect(labelDiscogsApi.confirmMatch).toHaveBeenCalledWith(
+      'label-1',
+      'album',
+      '1',
+      expect.any(AbortSignal),
+    )
+    await user.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(await screen.findByRole('button', same)).toBeVisible()
+    expect(labelDiscogsApi.undoMatch).toHaveBeenCalledWith(
+      'label-1',
+      'album',
+      '1',
+      expect.any(AbortSignal),
+    )
+    expect(labelDiscogsApi.addNumber).not.toHaveBeenCalled()
+    expect(onCatalogChanged).not.toHaveBeenCalled()
   })
 
   it('offers each release when several share the artist and title', async () => {

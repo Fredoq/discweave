@@ -83,7 +83,11 @@ editions, and release histories often define what a collector owns.
 - A Various Artists release is compared by title only, whatever artist Discogs
   credits, because Discogs often names the artists of a split. With an unrelated
   number it is offered only when Discogs credits Various.
-- A possible match shares the base of the number: the prefix and the first
+- The same number on this label with neither a similar title nor a similar artist
+  is a possible match. The collector can confirm it, and undo that. The release
+  does not change, so the answer is a local, collection-scoped setting stored
+  separately from the SQLite archive. It is not part of the JSON export.
+- A different number is a possible match when it shares the base: the prefix and the first
   number after it. `50WEAPONS#008` and `50WEAPONS008DGTL` share a base. It also
   needs a similar title or artist, because a suffix can mean another release:
   `50WEAPONS03CD` is an album and `50WEAPONS#003` a single. The collector says
