@@ -1,6 +1,10 @@
 import { catalogEntityHref } from '../catalog/catalogLinks'
 import type { LabelDiscogsRelease } from './labelDiscogsApi'
-import { hasCatalogNumber, matchLabels } from './labelDiscogsModel'
+import {
+  canAddNumber,
+  hasCatalogNumber,
+  matchLabels,
+} from './labelDiscogsModel'
 
 type Match = LabelDiscogsRelease['matches'][number]
 type AddNumber = (target: {
@@ -66,8 +70,7 @@ export function LabelDiscogsReleaseList({
                     {item.matches.map((match) => (
                       <li key={match.releaseId}>
                         <MatchedRelease match={match} />
-                        {item.matchKind === 'otherNumber' &&
-                        item.matches.length > 1 ? (
+                        {canAddNumber(item) && item.matches.length > 1 ? (
                           <AddNumberButton
                             item={item}
                             match={match}
@@ -130,6 +133,10 @@ function AddNumberButton({
   onAddNumber: AddNumber
 }>) {
   const numbers = match.catalogNumbers.join(', ') || 'no recorded number'
+  const label =
+    item.matchKind === 'possible'
+      ? 'It is the same release'
+      : 'Add number to release'
   return (
     <button
       type="button"
@@ -142,9 +149,10 @@ function AddNumberButton({
           catalogNumber: item.catalogNumber,
         })
       }
-      aria-label={`Add number to release ${match.title} (${numbers}): ${item.catalogNumber}`}
+      title={`Adds ${item.catalogNumber} to ${match.title}`}
+      aria-label={`${label} ${match.title} (${numbers}): ${item.catalogNumber}`}
     >
-      Add number to release
+      {label}
     </button>
   )
 }
@@ -175,7 +183,7 @@ function RowActions({
     )
   return (
     <>
-      {item.matchKind === 'otherNumber' && item.matches.length === 1 ? (
+      {canAddNumber(item) && item.matches.length === 1 ? (
         <AddNumberButton
           item={item}
           match={item.matches[0]}

@@ -16,28 +16,28 @@ public static class LabelDiscogsCatalogMatcher
 
     public static async Task<LabelDiscogsCatalogItemResponse[]> MatchAsync(
         DiscWeaveDbContext context, CollectionId collectionId, LabelId labelId,
-        IReadOnlyList<DiscogsLabelCatalogItem> items, CancellationToken cancellationToken)
+        IReadOnlyList<DiscogsLabelCatalogItem> items, IReadOnlyList<string> prefixes, CancellationToken cancellationToken)
     {
         Release[] releases = await context.Releases.AsNoTracking().Include("_externalSources").Include(release => release.Labels)
             .Where(release => release.CollectionId == collectionId).ToArrayAsync(cancellationToken);
         Credit[] credits = await context.Credits.AsNoTracking().Where(credit => credit.CollectionId == collectionId).ToArrayAsync(cancellationToken);
         OwnedItem[] holdings = await context.OwnedItems.AsNoTracking().Where(item => item.CollectionId == collectionId).ToArrayAsync(cancellationToken);
-        return Match(labelId, items, releases, credits, holdings);
+        return Match(labelId, items, releases, credits, holdings, prefixes);
     }
 
     public static LabelDiscogsCatalogItemResponse[] Match(LabelId labelId, IReadOnlyList<DiscogsLabelCatalogItem> items,
-        IReadOnlyList<Release> releases, IReadOnlyList<Credit> credits, IReadOnlyList<OwnedItem> holdings)
+        IReadOnlyList<Release> releases, IReadOnlyList<Credit> credits, IReadOnlyList<OwnedItem> holdings, IReadOnlyList<string> prefixes)
     {
         ILookup<ReleaseId, string> artists = credits.Where(credit => credit.Target is ReleaseCreditTarget && credit.Roles.Contains("mainArtist"))
             .ToLookup(credit => ((ReleaseCreditTarget)credit.Target).ReleaseId, credit => credit.Contributor.Name);
         ILookup<ReleaseId, OwnershipStatus> statuses = holdings.ToLookup(item => item.ReleaseId, item => item.Holding.Status);
-        return [.. items.Select(item => Map(item, labelId, releases, artists, statuses))];
+        return [.. items.Select(item => Map(item, labelId, releases, artists, statuses, prefixes))];
     }
 
     private static LabelDiscogsCatalogItemResponse Map(DiscogsLabelCatalogItem item, LabelId labelId, IReadOnlyList<Release> releases,
-        ILookup<ReleaseId, string> artists, ILookup<ReleaseId, OwnershipStatus> statuses)
+        ILookup<ReleaseId, string> artists, ILookup<ReleaseId, OwnershipStatus> statuses, IReadOnlyList<string> prefixes)
     {
-        (string kind, Release[] matches) = FindMatches(item, labelId, releases, artists);
+        (string kind, Release[] matches) = FindMatches(item, labelId, releases, artists, prefixes);
         return new LabelDiscogsCatalogItemResponse
         {
             ExternalId = item.ExternalId,
@@ -54,7 +54,7 @@ public static class LabelDiscogsCatalogMatcher
     }
 
     private static (string Kind, Release[] Matches) FindMatches(DiscogsLabelCatalogItem item, LabelId labelId,
-        IReadOnlyList<Release> releases, ILookup<ReleaseId, string> artists)
+        IReadOnlyList<Release> releases, ILookup<ReleaseId, string> artists, IReadOnlyList<string> prefixes)
     {
         Release[] exact = [.. releases.Where(release => release.ExternalSources.Any(source =>
             source.ProviderName == "discogs" && source.ResourceType == "release" && source.ExternalId == item.ExternalId))];
@@ -64,18 +64,36 @@ public static class LabelDiscogsCatalogMatcher
         }
 
         string catalogKey = CatalogKey(item.CatalogNumber);
-        Release[] sameTitle = catalogKey.Length == 0 ? [] : [.. releases.Where(release => HasSameTitle(item, release))];
-        Release[] sameNumber = [.. sameTitle.Where(release =>
-            (release.IsVariousArtists || HasSameArtist(item, release, artists[release.Id])) &&
-            CatalogNumbers(release, labelId).Any(value => CatalogKey(value) == catalogKey))];
+        if (catalogKey.Length == 0)
+        {
+            return ("unmatched", []);
+        }
+
+        Release[] similar = [.. releases.Where(release => HasSimilarWording(item, release, artists[release.Id]))];
+        Release[] sameNumber = [.. similar.Where(release => CatalogNumbers(release, labelId).Any(value => CatalogKey(value) == catalogKey))];
         if (sameNumber.Length > 0)
         {
             return ("catalogNumber", sameNumber);
         }
 
-        Release[] otherNumber = [.. sameTitle.Where(release =>
-            HasSameArtist(item, release, artists[release.Id]) && CanTakeCatalogNumber(release, labelId))];
-        return otherNumber.Length > 0 ? ("otherNumber", otherNumber) : ("unmatched", []);
+        Release[] otherNumber = [.. releases.Where(release =>
+            HasSameTitle(item, release) && HasSameArtist(item, release, artists[release.Id]) && CanTakeCatalogNumber(release, labelId))];
+        if (otherNumber.Length > 0)
+        {
+            return ("otherNumber", otherNumber);
+        }
+
+        Release[] possible = LabelCatalogNumberBase.Find(item.CatalogNumber, prefixes) is { } numberBase
+            ? [.. similar.Where(release => CanTakeCatalogNumber(release, labelId) && CatalogNumbers(release, labelId).Any(value => LabelCatalogNumberBase.Find(value, prefixes) == numberBase))]
+            : [];
+        return possible.Length > 0 ? ("possible", possible) : ("unmatched", []);
+    }
+
+    // The artist shown for a various artists release says nothing about who is on it, so only its title can be compared.
+    private static bool HasSimilarWording(DiscogsLabelCatalogItem item, Release release, IEnumerable<string> artists)
+    {
+        return HasSameTitle(item, release) || ReleaseWording.HasSimilarTitle(item.Title, release.Summary.Title) || (!release.IsVariousArtists &&
+            (HasSameArtist(item, release, artists) || artists.Any(artist => ReleaseWording.HasSimilarArtist(item.Artist, artist))));
     }
 
     private static bool HasSameTitle(DiscogsLabelCatalogItem item, Release release)

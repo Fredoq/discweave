@@ -14,7 +14,12 @@ import { LabelMatchStatusFilter } from './LabelMatchStatusFilter'
 import { LabelDiscogsReleaseList } from './LabelDiscogsReleaseList'
 import { LabelDiscogsChooser } from './LabelDiscogsChooser'
 import { LabelCatalogPrefixPopover } from './LabelCatalogPrefixPopover'
-import { LabelCatalogFeedback, LabelCatalogFooter } from './LabelCatalogStatus'
+import {
+  LabelCatalogEmpty,
+  LabelCatalogFeedback,
+  LabelCatalogFooter,
+} from './LabelCatalogStatus'
+import { useCatalogAutoLoad } from './useCatalogAutoLoad'
 import './label-discogs.css'
 
 const emptyPrefixes: string[] = []
@@ -49,9 +54,16 @@ export function LabelDiscogsCatalog({
     [catalog.items, prefixes, query, showOther],
   )
   const visible = filterByMatchStatus(matching, matchStatus)
+  const narrowed = matchStatus !== 'all' || (prefixes.length > 0 && !showOther)
+  const autoLoad = useCatalogAutoLoad(
+    catalog,
+    visible.length,
+    narrowed && !query.trim(),
+  )
   const selectedId = preferences?.discogsLabelId
 
   function changeMatchStatus(next: MatchStatusFilter) {
+    autoLoad.reset()
     setMatchStatus(next)
     writeMatchStatusFilter(labelId, next)
   }
@@ -71,6 +83,7 @@ export function LabelDiscogsCatalog({
     setPrefixOpen(false)
   }
   async function applyLabel(id: string) {
+    autoLoad.reset()
     const saved = await catalog.save(id, id === selectedId ? prefixes : [])
     if (saved) {
       setChooserOpen(false)
@@ -81,6 +94,7 @@ export function LabelDiscogsCatalog({
   }
   async function applyPrefixes(next: string[]) {
     if (!selectedId) return false
+    autoLoad.reset()
     const saved = await catalog.save(selectedId, next)
     if (saved) {
       setPrefixOpen(false)
@@ -94,6 +108,7 @@ export function LabelDiscogsCatalog({
       <LabelCatalogFeedback
         catalog={catalog}
         hidden={chooserOpen || prefixOpen}
+        searching={autoLoad.searching}
       />
       {preferences && !selectedId ? (
         <div className="label-discogs-empty">
@@ -157,7 +172,10 @@ export function LabelDiscogsCatalog({
                 type="search"
                 value={query}
                 placeholder="Search loaded releases"
-                onChange={(event) => setQuery(event.target.value)}
+                onChange={(event) => {
+                  autoLoad.reset()
+                  setQuery(event.target.value)
+                }}
               />
             </label>
             <div className="label-prefix-anchor">
@@ -189,7 +207,10 @@ export function LabelDiscogsCatalog({
               aria-label="Reload catalog"
               title="Reload catalog"
               disabled={catalog.pending}
-              onClick={() => void catalog.retry()}
+              onClick={() => {
+                autoLoad.reset()
+                void catalog.retry()
+              }}
             >
               <RefreshCw size={14} />
             </button>
@@ -199,7 +220,10 @@ export function LabelDiscogsCatalog({
             pending={catalog.pending}
             showOther={showOther}
             onApply={(next) => void applyPrefixes(next)}
-            onToggleOther={() => setShowOther(!showOther)}
+            onToggleOther={() => {
+              autoLoad.reset()
+              setShowOther(!showOther)
+            }}
           />
           {catalog.page ? (
             <LabelMatchStatusFilter
@@ -214,17 +238,16 @@ export function LabelDiscogsCatalog({
             onWanted={(id) => void catalog.wanted(id)}
             onAddNumber={(target) => void catalog.addNumber(target)}
           />
-          {!catalog.pending && catalog.page && visible.length === 0 ? (
-            <p className="label-discogs-empty">
-              No loaded releases match these filters.
-            </p>
-          ) : null}
+          <LabelCatalogEmpty
+            page={catalog.pending ? null : catalog.page}
+            visibleCount={visible.length}
+          />
           <LabelCatalogFooter
             page={catalog.page}
             loadedCount={catalog.loadedCount}
             visibleCount={visible.length}
             pending={catalog.pending}
-            onLoadMore={() => void catalog.loadMore()}
+            onLoadMore={autoLoad.loadMore}
           />
         </>
       ) : null}

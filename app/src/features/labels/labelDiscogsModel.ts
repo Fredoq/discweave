@@ -4,6 +4,7 @@ export const matchLabels: Record<LabelDiscogsRelease['matchKind'], string> = {
   exact: 'Exact edition match',
   catalogNumber: 'Catalog number match',
   otherNumber: 'Same release, other number',
+  possible: 'Possible match',
   unmatched: 'Unmatched',
 }
 
@@ -19,10 +20,17 @@ export const matchStatusFilters: {
   { value: 'all', label: 'All' },
   { value: 'needsReview', label: 'Needs review' },
   { value: 'unmatched', label: matchLabels.unmatched },
+  { value: 'possible', label: matchLabels.possible },
   { value: 'otherNumber', label: matchLabels.otherNumber },
   { value: 'catalogNumber', label: matchLabels.catalogNumber },
   { value: 'exact', label: matchLabels.exact },
 ]
+
+// The collector can settle these entries by adding the Discogs number to the
+// release that was found.
+export function canAddNumber({ matchKind }: LabelDiscogsRelease) {
+  return matchKind === 'otherNumber' || matchKind === 'possible'
+}
 
 // Needs review holds the entries the collector still has to decide on: no
 // release was found, or a release was found under another number.
@@ -33,8 +41,7 @@ export function filterByMatchStatus(
   if (filter === 'all') return items
   if (filter === 'needsReview')
     return items.filter(
-      ({ matchKind }) =>
-        matchKind === 'unmatched' || matchKind === 'otherNumber',
+      (item) => item.matchKind === 'unmatched' || canAddNumber(item),
     )
   return items.filter(({ matchKind }) => matchKind === filter)
 }
@@ -91,10 +98,7 @@ export function withAddedCatalogNumber(
     const matches = item.matches.map((match) =>
       match.releaseId === releaseId ? { ...match, catalogNumbers } : match,
     )
-    if (
-      item.matchKind === 'otherNumber' &&
-      catalogSearchKey(item.catalogNumber) === key
-    )
+    if (canAddNumber(item) && catalogSearchKey(item.catalogNumber) === key)
       return {
         ...item,
         matchKind: 'catalogNumber',
@@ -102,6 +106,17 @@ export function withAddedCatalogNumber(
       }
     return { ...item, matches }
   })
+}
+export function catalogRowKey(item: LabelDiscogsRelease) {
+  return `${item.externalId}\u0000${item.catalogNumber}`
+}
+// Puts back the rows as they were and keeps the ones loaded since.
+export function withPreviousRows(
+  items: LabelDiscogsRelease[],
+  previous: LabelDiscogsRelease[],
+) {
+  const rows = new Map(previous.map((item) => [catalogRowKey(item), item]))
+  return items.map((item) => rows.get(catalogRowKey(item)) ?? item)
 }
 export function suggestedCatalogPrefix(value: string) {
   if (!hasCatalogNumber(value)) return ''
