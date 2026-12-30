@@ -6,6 +6,7 @@ using DiscWeave.Domain.Imports;
 using DiscWeave.Domain.SharedKernel.Errors;
 using DiscWeave.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace DiscWeave.Api.Features.Imports;
 
@@ -234,6 +235,8 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
             draftId,
             cancellationToken);
 
+        // A release added to the shared import at the same time must not end up in a finished import.
+        await using IDbContextTransaction transaction = await context.Database.BeginTransactionAsync(cancellationToken);
         ReleaseImportDraft? draft = await FindDraftAsync(context, currentCollection.CollectionId, sessionId, draftId, cancellationToken);
         if (draft is null)
         {
@@ -247,6 +250,7 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
                 ?? throw new InvalidOperationException("Release import session is required");
             await ReleaseImportConfirmationService.UpdateSessionStatusAsync(context, session, draft, cancellationToken);
             _ = await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             return Results.Ok(await ReleaseImportResponseMapper.ToDetailResponseAsync(session, context, currentCollection.CollectionId, cancellationToken));
         }
         catch (DomainException exception)

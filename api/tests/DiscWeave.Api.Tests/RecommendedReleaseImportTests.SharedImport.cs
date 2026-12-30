@@ -68,6 +68,25 @@ public sealed partial class RecommendedReleaseImportTests
         Assert.NotEqual(sessionId, nextSessionId);
     }
 
+    [Fact]
+    public async Task Recommended_release_added_while_the_last_one_is_skipped_stays_open_for_review()
+    {
+        FakeExternalMetadataProvider provider = Provider();
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
+            services => FakeExternalMetadataProvider.Register(services, provider));
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        (string sessionId, string draftId) = await OpenReleaseAsync(client, "12345");
+        provider.ReleaseDetailResult = OtherRelease("67890");
+
+        Task<JsonNode> skip = PostAsync(client, $"/api/imports/{sessionId}/drafts/{draftId}/skip", null);
+        Task<(string SessionId, string DraftId)> add = OpenReleaseAsync(client, "67890");
+        await Task.WhenAll(skip, add);
+
+        JsonNode open = Assert.Single(await ListImportsAsync(client))!;
+        Assert.Equal((await add).SessionId, open["id"]!.GetValue<string>());
+        Assert.Equal("readyForReview", open["status"]!.GetValue<string>());
+    }
+
     private static ExternalMetadataResult<ExternalMetadataReleaseDetail> OtherRelease(string id)
     {
         return Provider(id: id, url: $"https://www.discogs.com/release/{id}", title: "Another release").ReleaseDetailResult;
