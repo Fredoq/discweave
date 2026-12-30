@@ -27,10 +27,12 @@ internal static class LocalJsonFile
 
     public static async Task WriteListAsync<T>(string path, T[] values, CancellationToken cancellationToken)
     {
+        string directory = Path.GetDirectoryName(path)
+            ?? throw new ArgumentException("The settings file needs a folder", nameof(path));
         string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
-            _ = Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            _ = Directory.CreateDirectory(directory);
             await File.WriteAllTextAsync(temporary, JsonSerializer.Serialize(values), cancellationToken);
             if (!OperatingSystem.IsWindows())
             {
