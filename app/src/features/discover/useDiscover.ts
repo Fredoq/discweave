@@ -35,7 +35,6 @@ export function useDiscover(
   const busy = useRef(false)
   const mounted = useRef(false)
   const actionController = useRef<AbortController | null>(null)
-  const draftKeys = useRef(new Map<string, string>())
 
   useEffect(() => {
     mounted.current = true
@@ -122,22 +121,14 @@ export function useDiscover(
   }
 
   async function reviewWanted(release: DiscoverRelease, signal: AbortSignal) {
-    let key = draftKeys.current.get(release.externalId)
-    if (!key) {
-      key = crypto.randomUUID()
-      draftKeys.current.set(release.externalId, key)
-    }
-    const session = await createRecommendedReleaseDraft(
+    const { sessionId, draftId } = await createRecommendedReleaseDraft(
       release.externalId,
-      key,
       signal,
     )
     if (!mounted.current) return
-    const draft = session.drafts?.[0]
-    if (!draft) throw new Error('Missing review draft')
     const params = new URLSearchParams({
-      session: session.id,
-      draft: draft.id,
+      session: sessionId,
+      draft: draftId,
     })
     setNotice(
       'Check the release in Imports, then add it to Wanted or to your collection.',

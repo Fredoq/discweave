@@ -170,6 +170,11 @@ public sealed class ReleaseImportSession : IEntity<ReleaseImportSessionId>
     {
         Status = ReleaseImportSessionStatus.Completed;
         UpdatedAt = updatedAt;
+        // Unlike a folder, external metadata has nothing to scan again, so a finished import leaves the list.
+        if (SourceKind == ReleaseImportSourceKind.ExternalMetadata)
+        {
+            ArchivedAt ??= updatedAt;
+        }
     }
 
     public void Reopen(DateTimeOffset updatedAt)

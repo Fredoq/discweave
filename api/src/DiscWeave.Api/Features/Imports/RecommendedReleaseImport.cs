@@ -17,9 +17,18 @@ internal static class RecommendedReleaseImport
     private const string DiscogsProvider = "discogs";
     private const string ReleaseResource = "release";
 
-    internal static string Fingerprint(string releaseId)
+    /// <summary>Marks the import that holds every Discogs release waiting for review.</summary>
+    internal static string SharedFingerprint { get; } = Hash("recommended-releases:discogs");
+
+    /// <summary>Marks an import created when each Discogs release still had its own.</summary>
+    private static string SingleReleaseFingerprint(string releaseId)
     {
-        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes($"recommended-release:discogs:{releaseId}")));
+        return Hash($"recommended-release:discogs:{releaseId}");
+    }
+
+    private static string Hash(string value)
+    {
+        return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     }
 
     // This is a persisted workflow discriminator, not an authorization token.
@@ -32,10 +41,11 @@ internal static class RecommendedReleaseImport
             draft.ExternalSources.Count(source => source.ProviderCode == DiscogsProvider && source.ResourceType == ReleaseResource) == 1 &&
             draft.ExternalSources.All(source => source.ProviderCode == DiscogsProvider && source.ResourceType is ReleaseResource or "master") &&
             session.IdempotencyRequestFingerprint is PresentOptionalValue<string> fingerprint &&
-            fingerprint.Value == Fingerprint(ReleaseSource(draft).ExternalId);
+            (fingerprint.Value == SharedFingerprint ||
+                fingerprint.Value == SingleReleaseFingerprint(ReleaseSource(draft).ExternalId));
     }
 
-    private static ReleaseImportProviderReference ReleaseSource(ReleaseImportDraft draft)
+    internal static ReleaseImportProviderReference ReleaseSource(ReleaseImportDraft draft)
     {
         return draft.ExternalSources.Single(source => source.ResourceType == ReleaseResource);
     }

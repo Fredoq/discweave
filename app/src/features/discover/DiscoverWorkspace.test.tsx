@@ -146,7 +146,7 @@ describe('Discover workspace', () => {
       .fn<typeof fetch>()
       .mockResolvedValue(
         new Response(
-          JSON.stringify({ id: 'session-1', drafts: [{ id: 'draft-1' }] }),
+          JSON.stringify({ sessionId: 'session-1', draftId: 'draft-1' }),
           { status: 200 },
         ),
       )
@@ -160,21 +160,20 @@ describe('Discover workspace', () => {
     )
     expect(requestBody(fetchMock.mock.calls[0][1])).toEqual({
       discogsReleaseId: '123',
-      idempotencyKey: expect.any(String) as unknown,
     })
     expect(onNavigate).toHaveBeenCalledWith(
       '/imports?session=session-1&draft=draft-1',
     )
   })
 
-  it('retains the same idempotency key when retrying an uncertain draft creation', async () => {
+  it('asks for the same release again when retrying an uncertain draft creation', async () => {
     installDiscoverBridge()
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockRejectedValueOnce(new Error('Network failure'))
       .mockResolvedValueOnce(
         new Response(
-          JSON.stringify({ id: 'session-1', drafts: [{ id: 'draft-1' }] }),
+          JSON.stringify({ sessionId: 'session-1', draftId: 'draft-1' }),
           { status: 200 },
         ),
       )
