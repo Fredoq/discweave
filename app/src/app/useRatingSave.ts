@@ -55,6 +55,10 @@ export function useRatingSave({
   const saves = useRef(new Map<string, SavedRating>())
   const clock = useRef(0)
   const averagesRequest = useRef(0)
+  const averages = useRef<{
+    requestedAt: number
+    items: NonNullable<CatalogState['ratingAverages']>
+  } | null>(null)
   const isMounted = useRef(true)
   useEffect(() => {
     isMounted.current = true
@@ -123,9 +127,11 @@ export function useRatingSave({
   async function refreshAverages() {
     averagesRequest.current += 1
     const request = averagesRequest.current
+    const requestedAt = clock.current
     try {
       const ratingAverages = await fetchRatingAverages()
       if (isMounted.current && request === averagesRequest.current) {
+        averages.current = { requestedAt, items: ratingAverages }
         startTransition(() =>
           setCatalog((state) => ({ ...state, ratingAverages })),
         )
@@ -142,15 +148,20 @@ export function useRatingSave({
   }
 
   /**
-   * Loads the catalog and keeps ratings that were chosen while it was loading,
-   * because the loaded snapshot can be older than they are.
+   * Loads the catalog and keeps ratings and averages that changed while it was
+   * loading, because the loaded snapshot can be older than they are.
    */
   async function loadWithRatings(load: () => Promise<CatalogState>) {
     const startedAt = clock.current
     const loaded = await load()
+    const newer = averages.current
+    const snapshot =
+      newer && newer.requestedAt > startedAt
+        ? { ...loaded, ratingAverages: newer.items }
+        : loaded
     return [...saves.current.values()]
       .filter((save) => save.pending > 0 || save.settledAt > startedAt)
-      .reduce((state, save) => applyRatingEdit(state, save.latest), loaded)
+      .reduce((state, save) => applyRatingEdit(state, save.latest), snapshot)
   }
 
   return { saveRating, loadWithRatings }

@@ -1,4 +1,5 @@
-import { act, cleanup, render, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { use } from 'react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { AuthenticatedApp } from './AuthenticatedApp'
 import { renderWorkspace } from './renderWorkspace'
@@ -11,6 +12,7 @@ import {
   type CatalogState,
   type RatingAverage,
 } from '../features/catalog/catalogApi'
+import { RatingAveragesContext } from '../features/ratings/ratingAverages'
 import { releaseRecords } from '../features/releases/releasesData'
 
 vi.mock('./renderWorkspace', () => ({
@@ -44,6 +46,13 @@ const average: RatingAverage = {
   average: 4,
   ratedTrackCount: 1,
   trackCount: 1,
+}
+
+function ShownAverages() {
+  const { ratingAverages = [] } = use(RatingAveragesContext)
+  return ratingAverages.map((item) => (
+    <p key={item.criterionId}>average {item.average}</p>
+  ))
 }
 
 function deferred<T = void>() {
@@ -122,9 +131,10 @@ it('sends quick clicks in order and returns to the last saved rating on failure'
   expect(shownValue()).toBe(2)
 })
 
-it('keeps a rating chosen while an older catalog snapshot is loading', async () => {
+it('keeps a rating and averages changed while an older catalog snapshot is loading', async () => {
   await setup()
   const reload = deferred<CatalogState>()
+  vi.mocked(renderWorkspace).mockImplementation(() => <ShownAverages />)
   vi.mocked(loadCatalog).mockReturnValueOnce(reload.promise)
   vi.mocked(upsertRating).mockResolvedValue()
   await perform(() => workspace().onCatalogChanged())
@@ -132,4 +142,5 @@ it('keeps a rating chosen while an older catalog snapshot is loading', async () 
   await perform(() => reload.resolve(loaded))
   expect(loadCatalog).toHaveBeenCalledTimes(2)
   expect(shownValue()).toBe(4)
+  expect(screen.getByText('average 4')).toBeInTheDocument()
 })
