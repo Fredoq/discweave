@@ -48,15 +48,17 @@ public static partial class ExternalMetadataReleaseEndpointRouteBuilderExtension
 
     internal static ExternalMetadataReleaseDraftResponse ToDraftResponse(ExternalMetadataReleaseDetail detail)
     {
+        var remixers = new ReleaseRemixerPlacement(detail);
         return new ExternalMetadataReleaseDraftResponse(
             detail.Title,
             detail.Type,
             detail.Genres,
             detail.Year ?? detail.ReleaseDate?.Year,
             detail.ReleaseDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            [.. DraftArtistReferences(detail).Select(artist => ToDraftArtistCredit(artist, "mainArtist"))],
+            [.. DraftArtistReferences(detail).Select(artist => ToDraftArtistCredit(artist, "mainArtist")),
+                .. remixers.ForRelease.Select(ToDraftArtistCredit)],
             DraftLabels(detail),
-            [.. detail.Tracklist.Select((track, index) => ToDraftTrackResponse(detail, track, index + 1))],
+            [.. detail.Tracklist.Select((track, index) => ToDraftTrackResponse(detail, track, index, remixers))],
             [.. detail.RelatedSources
                 .Append(detail.Source)
                 .DistinctBy(source => new
@@ -85,27 +87,30 @@ public static partial class ExternalMetadataReleaseEndpointRouteBuilderExtension
     private static ExternalMetadataReleaseDraftTrackResponse ToDraftTrackResponse(
         ExternalMetadataReleaseDetail detail,
         ExternalMetadataReleaseTrack track,
-        int position)
+        int index,
+        ReleaseRemixerPlacement remixers)
     {
         return new ExternalMetadataReleaseDraftTrackResponse(
             track.Title,
-            position,
+            index + 1,
             track.Disc,
             track.Side,
             ToDurationSeconds(track.Duration),
-            DraftTrackCredits(detail, track),
+            DraftTrackCredits(detail, track, remixers.ForTrack(index)),
             [.. track.ExternalSources.Select(ToReleaseDraftProviderReference)]);
     }
 
     private static ExternalMetadataReleaseDraftArtistCreditResponse[] DraftTrackCredits(
         ExternalMetadataReleaseDetail detail,
-        ExternalMetadataReleaseTrack track)
+        ExternalMetadataReleaseTrack track,
+        IEnumerable<ExternalMetadataReleaseCredit> releaseRemixers)
     {
         IEnumerable<ExternalMetadataReleaseDraftArtistCreditResponse> mainArtists = DraftArtistReferences(track)
             .Where(artist => !string.IsNullOrWhiteSpace(artist.Name))
             .Select(artist => ToDraftArtistCredit(artist, "mainArtist"));
         IEnumerable<ExternalMetadataReleaseDraftArtistCreditResponse> trackCredits = detail.Credits
-            .Where(credit => TrackCreditMatches(credit, track))
+            .Where(credit => ReleaseRemixerPlacement.TrackCreditMatches(credit, track))
+            .Concat(releaseRemixers)
             .Where(credit => !string.IsNullOrWhiteSpace(credit.Name))
             .Select(ToDraftArtistCredit);
 
@@ -124,22 +129,5 @@ public static partial class ExternalMetadataReleaseEndpointRouteBuilderExtension
         return track.ArtistReferences is { Count: > 0 }
             ? track.ArtistReferences
             : [.. track.Artists.Select(artist => new ExternalMetadataArtistReference(artist, null))];
-    }
-
-    private static bool TrackCreditMatches(ExternalMetadataReleaseCredit credit, ExternalMetadataReleaseTrack track)
-    {
-        bool hasPosition = !string.IsNullOrWhiteSpace(credit.TrackPosition);
-        bool hasTitle = !string.IsNullOrWhiteSpace(credit.TrackTitle);
-        if (!hasPosition && !hasTitle)
-        {
-            return false;
-        }
-
-        bool positionMatches = !hasPosition ||
-            string.Equals(credit.TrackPosition, track.Position, StringComparison.OrdinalIgnoreCase);
-        bool titleMatches = !hasTitle ||
-            string.Equals(credit.TrackTitle, track.Title, StringComparison.OrdinalIgnoreCase);
-
-        return positionMatches && titleMatches;
     }
 }

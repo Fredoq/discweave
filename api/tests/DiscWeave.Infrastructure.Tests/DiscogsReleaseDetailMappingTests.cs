@@ -28,7 +28,7 @@ public sealed class DiscogsReleaseDetailMappingTests
                 { "type": "Barcode", "value": "5016839200371" },
                 { "type": "Matrix / Runout", "value": "FAC 73 A" }
               ],
-              "extraartists": [ { "name": "Producer Name", "role": "Producer" } ],
+              "extraartists": [ { "name": "Producer Name", "role": "Producer", "anv": "P. Name", "tracks": "A" } ],
               "tracklist": [
                 {
                   "type_": "heading",
@@ -82,7 +82,8 @@ public sealed class DiscogsReleaseDetailMappingTests
         Assert.Equal("A", track.Side);
         Assert.Equal(TimeSpan.FromSeconds(449), track.Duration);
         Assert.Contains("New Order", track.Artists);
-        Assert.Contains(result.Value.Credits, credit => credit.Name == "Producer Name" && credit.Role == "Producer" && credit.TrackTitle is null);
+        Assert.Contains(result.Value.Credits, credit => credit.Name == "Producer Name" && credit.Role == "Producer" && credit.TrackTitle is null &&
+            credit.Tracks == "A" && credit.CreditedAs == "P. Name");
         Assert.Contains(result.Value.Credits, credit => credit.Name == "Remixer Name" && credit.Role == "Remix" && credit.TrackTitle == "Blue Monday");
         Assert.DoesNotContain(result.Value.Credits, credit => credit.Name == "Heading Credit");
     }

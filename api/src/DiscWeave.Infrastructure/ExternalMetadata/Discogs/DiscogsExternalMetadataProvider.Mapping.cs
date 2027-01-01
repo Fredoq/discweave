@@ -169,7 +169,9 @@ public sealed partial class DiscogsExternalMetadataProvider
             artist.Role?.Trim() ?? string.Empty,
             EmptyToNull(trackTitle),
             EmptyToNull(trackPosition),
-            ArtistSource(artist));
+            ArtistSource(artist),
+            EmptyToNull(artist.Tracks),
+            EmptyToNull(artist.Anv));
     }
 
     private static ExternalMetadataSource Source(DiscogsSearchResult result, string resourceType)
