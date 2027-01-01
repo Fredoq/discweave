@@ -20,6 +20,13 @@ scope of deletion or mutation clear to the user.
 - Write tests for destructive workflows that affect domain data, imports,
   exports, or collection isolation.
 
+## Release Deletion
+
+Deleting a release also removes its credits, owned copies, and ratings, plus the
+tracks no other release or track relation uses, with their credits and ratings.
+Ratings of shared tracks stay. If another record, such as an import draft, still
+uses the release, the delete is refused with the reason and nothing changes.
+
 ## Safety Backups
 
 JSON restore and deleting an import session, an artist, or a release first

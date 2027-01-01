@@ -6,6 +6,7 @@ using DiscWeave.Application.Security;
 using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.Collection;
 using DiscWeave.Domain.Credits;
+using DiscWeave.Domain.Ratings;
 using DiscWeave.Domain.Relations;
 using DiscWeave.Domain.SharedKernel.Ids;
 using DiscWeave.Infrastructure.Persistence;
@@ -80,6 +81,15 @@ public static partial class ReleasesEndpointRouteBuilderExtensions
                     .Where(track => track.CollectionId == currentCollection.CollectionId && removableTrackIds.Contains(track.Id))
                     .ToArrayAsync(cancellationToken);
 
+            TrackId?[] ratedTrackIds = [.. removableTrackIds.Select(trackId => (TrackId?)trackId)];
+            RatingValue[] removableRatings = await context.RatingValues
+                .Where(rating =>
+                    rating.CollectionId == currentCollection.CollectionId &&
+                    (EF.Property<ReleaseId?>(rating, "_targetReleaseId") == release.Id ||
+                        ratedTrackIds.Contains(EF.Property<TrackId?>(rating, "_targetTrackId"))))
+                .ToArrayAsync(cancellationToken);
+
+            context.RatingValues.RemoveRange(removableRatings);
             context.Credits.RemoveRange(releaseCredits);
             context.Credits.RemoveRange(removableTrackCredits);
             context.OwnedItems.RemoveRange(releaseOwnedItems);
@@ -98,7 +108,9 @@ public static partial class ReleasesEndpointRouteBuilderExtensions
         }
         catch (ResourceHasDependentsException)
         {
-            return EndpointErrors.Conflict("release.delete_conflict", "Release has dependent data");
+            return EndpointErrors.Conflict(
+                "release.delete_conflict",
+                "Release was not deleted because other records, such as an import draft, still use it or its tracks");
         }
     }
 

@@ -1,5 +1,10 @@
 # OKF Maintenance Log
 
+## 2027-01-01
+
+- Deleting a release also removes its ratings and those of the tracks it takes
+  with it. See [Destructive Operations](workflows/destructive-operations.md).
+
 ## 2026-12-30
 
 - Releases opened with Add release share one import, a release already waiting is
