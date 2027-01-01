@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DiscWeave.Api.Tests;
 
-public sealed class ReleaseDeletionEndpointTests(SqliteFixture sqlite) : IClassFixture<SqliteFixture>
+public sealed class RatedCatalogDeletionEndpointTests(SqliteFixture sqlite) : IClassFixture<SqliteFixture>
 {
     [Theory(DisplayName = "Deleting a rated release removes its ratings and the ratings of the tracks it removes")]
     [InlineData(true, false)]
@@ -78,17 +78,42 @@ public sealed class ReleaseDeletionEndpointTests(SqliteFixture sqlite) : IClassF
         Assert.Equal(releaseId, Assert.Single(await RatedTargetIdsAsync(host)));
     }
 
-    [Fact(DisplayName = "Deleting a rated track returns a conflict instead of a server error")]
-    public async Task Deleting_a_rated_track_returns_a_conflict_instead_of_a_server_error()
+    [Fact(DisplayName = "Deleting a rated track on one release removes the track and its ratings")]
+    public async Task Deleting_a_rated_track_on_one_release_removes_the_track_and_its_ratings()
     {
         await using ApiTestHost host = await ApiTestHost.CreateAsync(sqlite);
         HttpClient client = await host.CreateAuthenticatedClientAsync();
-        (_, Guid trackId) = await CreateReleaseAsync(client, "Chrome Split");
+        Guid criterionId = await OverallCriterionIdAsync(client);
+        (Guid releaseId, Guid trackId) = await CreateReleaseAsync(client, "Chrome Split");
+        await RateAsync(client, "release", releaseId, criterionId);
+        await RateAsync(client, "track", trackId, criterionId);
+
+        using HttpResponseMessage response = await DeleteAsync(client, "track", trackId);
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        using HttpResponseMessage trackResponse = await client.GetAsync($"/api/tracks/{trackId}");
+        Assert.Equal(HttpStatusCode.NotFound, trackResponse.StatusCode);
+        Assert.Equal(releaseId, Assert.Single(await RatedTargetIdsAsync(host)));
+    }
+
+    [Fact(DisplayName = "Deleting a track that is on several releases returns a conflict and changes nothing")]
+    public async Task Deleting_a_track_that_is_on_several_releases_returns_a_conflict_and_changes_nothing()
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        (Guid releaseId, Guid trackId) = await CreateReleaseAsync(client, "Chrome Split");
+        (Guid otherReleaseId, _) = await CreateReleaseAsync(client, "Chrome Compilation", trackId);
         await RateAsync(client, "track", trackId, await OverallCriterionIdAsync(client));
 
         using HttpResponseMessage response = await DeleteAsync(client, "track", trackId);
 
-        await AssertConflictAsync(response, "track.delete_conflict");
+        await AssertConflictAsync(response, "track.delete_shared");
+        Assert.Equal(trackId, Assert.Single(await RatedTargetIdsAsync(host)));
+        foreach (Guid id in new[] { releaseId, otherReleaseId })
+        {
+            JsonElement release = await client.GetFromJsonAsync<JsonElement>($"/api/releases/{id}");
+            Assert.Equal(trackId, release.GetProperty("tracklist")[0].GetProperty("trackId").GetGuid());
+        }
     }
 
     private static async Task<Guid> OverallCriterionIdAsync(HttpClient client)

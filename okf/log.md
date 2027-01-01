@@ -3,7 +3,8 @@
 ## 2027-01-01
 
 - Deleting a release also removes its ratings and those of the tracks it takes
-  with it. See [Destructive Operations](workflows/destructive-operations.md).
+  with it. A rated track can be deleted unless it is on several releases. See
+  [Destructive Operations](workflows/destructive-operations.md).
 
 ## 2026-12-30
 

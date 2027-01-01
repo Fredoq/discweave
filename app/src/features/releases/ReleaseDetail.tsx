@@ -191,7 +191,7 @@ export function ReleaseDetail({
             ) : null}
             {onDelete ? (
               <DeleteSessionRecordButton
-                confirmationMessage="Delete this release and unused linked tracks?"
+                confirmationMessage="Delete this release, its ratings and unused linked tracks?"
                 onDelete={onDelete}
               />
             ) : null}

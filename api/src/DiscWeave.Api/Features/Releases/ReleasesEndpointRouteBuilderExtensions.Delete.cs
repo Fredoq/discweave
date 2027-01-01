@@ -110,7 +110,7 @@ public static partial class ReleasesEndpointRouteBuilderExtensions
         {
             return EndpointErrors.Conflict(
                 "release.delete_conflict",
-                "Release was not deleted because other records, such as an import draft, still use it or its tracks");
+                "Release was not deleted because other records, such as a playlist or an import draft, still use it or its tracks");
         }
     }
 
