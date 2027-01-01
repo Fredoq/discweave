@@ -8,6 +8,7 @@ internal static class RelationalPersistenceErrors
     private const string RatingValueTargetUniqueIndexPrefix = "IX_rating_values_collection_id_criterion_id_target_type_targe";
     private const int SqliteConstraintErrorCode = 19;
     private const int SqliteConstraintForeignKeyExtendedErrorCode = 787;
+    private const int SqliteConstraintTriggerExtendedErrorCode = 1811;
     private const int SqliteConstraintUniqueExtendedErrorCode = 2067;
 
     public static bool IsReferencedResourceMissing(DbUpdateException exception)
@@ -60,7 +61,10 @@ internal static class RelationalPersistenceErrors
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        return FindSqliteException(exception)?.SqliteExtendedErrorCode == SqliteConstraintForeignKeyExtendedErrorCode &&
+        // SQLite enforces ON DELETE RESTRICT as a trigger, so a blocked delete can report the trigger code
+        // instead of the foreign key one.
+        return FindSqliteException(exception)?.SqliteExtendedErrorCode is
+                SqliteConstraintForeignKeyExtendedErrorCode or SqliteConstraintTriggerExtendedErrorCode &&
             exception.Entries.Any(entry => entry.State == EntityState.Deleted);
     }
 

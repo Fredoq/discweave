@@ -109,7 +109,7 @@ export function TrackDetailHeader /* NOSONAR */(props: TrackDetailHeaderProps) {
           />
           {onDelete ? (
             <DeleteSessionRecordButton
-              confirmationMessage="Delete this track and remove its release links and credits?"
+              confirmationMessage="Delete this track and remove its release link, credits and ratings?"
               onDelete={onDelete}
             />
           ) : null}
