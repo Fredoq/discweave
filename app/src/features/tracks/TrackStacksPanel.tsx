@@ -36,8 +36,8 @@ import { useStackDropChooserDialog } from './useStackDropChooserDialog'
 import {
   buildStackRelationCommand,
   buildTrackStackRows,
-  canDragStackTrack,
   canDropOnStack,
+  eligibleStackSourceIds,
   existingStackRelationTypeCode,
   hasStackPath,
   stackRelationTypeOptions,
@@ -100,6 +100,10 @@ export function TrackStacksPanel({
       }),
     [dictionaries, relations, serverStacks, stackRelationTypeCodes, tracks],
   )
+  const draggableTrackIds = useMemo(
+    () => eligibleStackSourceIds(stackRows),
+    [stackRows],
+  )
   const visibleTrackIds = useMemo(
     () => new Set(visibleTracks.map((track) => track.id)),
     [visibleTracks],
@@ -142,12 +146,8 @@ export function TrackStacksPanel({
     firstDropChoiceRef,
   )
 
-  function startTrackDrag(
-    track: TrackRecord,
-    stack: TrackStackRow,
-    event: DragEvent,
-  ) {
-    if (!canDragStackTrack(track, stack, stackRows)) {
+  function startTrackDrag(track: TrackRecord, event: DragEvent) {
+    if (!draggableTrackIds.has(track.id)) {
       event.preventDefault()
       setDragSourceTrackId('')
       return
@@ -377,11 +377,7 @@ export function TrackStacksPanel({
           const originalOpenableFileCount = onOpenTrackLocalFiles
             ? openableFilesFromTrack(stack.original).length
             : 0
-          const canDragRoot = canDragStackTrack(
-            stack.original,
-            stack,
-            stackRows,
-          )
+          const canDragRoot = draggableTrackIds.has(stack.original.id)
           const isDropTarget =
             dragSourceTrack !== null && canDropOnStack(dragSourceTrack, stack)
           return (
@@ -421,9 +417,7 @@ export function TrackStacksPanel({
                   type="button"
                   onDragEnd={cancelTrackDrag}
                   onDragOver={(event) => dragOverStack(event, stack)}
-                  onDragStart={(event) =>
-                    startTrackDrag(stack.original, stack, event)
-                  }
+                  onDragStart={(event) => startTrackDrag(stack.original, event)}
                   onDrop={(event) => dropOnStack(event, stack)}
                   onClick={() => onSelectTrack(stack.original.id)}
                   onDoubleClick={
