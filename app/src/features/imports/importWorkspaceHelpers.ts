@@ -17,7 +17,19 @@ export function pendingRelationSuggestionId(pendingAction: string | null) {
     : null
 }
 
-export function enrichRelationSuggestionTitles(
+/** The selected draft's suggestions as the review panel and summaries show them. */
+export function visibleRelationSuggestions(
+  session: ReleaseImportSession | null,
+  selectedDraftId: string,
+  draft: ReleaseImportDraft | null,
+) {
+  return withoutLinkedTrackSuggestions(
+    enrichRelationSuggestionTitles(session, selectedDraftId),
+    draft,
+  )
+}
+
+function enrichRelationSuggestionTitles(
   session: ReleaseImportSession | null,
   selectedDraftId: string,
 ): ImportRelationSuggestion[] {
