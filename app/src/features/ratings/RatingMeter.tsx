@@ -1,5 +1,11 @@
 import { Sparkles } from 'lucide-react'
-import { type CSSProperties, useEffect, useRef } from 'react'
+import {
+  startTransition,
+  type CSSProperties,
+  useEffect,
+  useOptimistic,
+  useRef,
+} from 'react'
 import './rating-meter.css'
 import { ratingLabel, ratingStepFill, ratingSteps } from './ratingUtils'
 
@@ -50,8 +56,8 @@ export function RatingMeterInput({
   ariaLabel,
   compact = false,
   disabled = false,
-  standout = false,
-  value,
+  standout: savedStandout = false,
+  value: savedValue,
   onRate,
 }: Readonly<{
   ariaLabel: string
@@ -62,16 +68,24 @@ export function RatingMeterInput({
   onRate: (value: number, standout: boolean) => void
 }>) {
   // Saving is asynchronous, so a quick second click must see the first one.
-  const latest = useRef({ value, standout })
+  const latest = useRef({ value: savedValue, standout: savedStandout })
   useEffect(() => {
-    latest.current = { value, standout }
-  }, [value, standout])
+    latest.current = { value: savedValue, standout: savedStandout }
+  }, [savedValue, savedStandout])
+  // A large list takes time to render the new rating; the meter does not wait for it.
+  const [{ value, standout }, showRating] = useOptimistic<{
+    value?: number
+    standout: boolean
+  }>({ value: savedValue, standout: savedStandout })
 
   function rate(step: number) {
     const current = latest.current
     const nextStandout = step === 5 && current.value === 5 && !current.standout
     latest.current = { value: step, standout: nextStandout }
-    onRate(step, nextStandout)
+    startTransition(() => {
+      showRating(latest.current)
+      onRate(step, nextStandout)
+    })
   }
 
   return (

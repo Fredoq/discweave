@@ -24,7 +24,6 @@ import {
   deleteLabel,
   deleteOwnedItem,
   deletePlaylist,
-  deleteRating,
   deleteRatingCriterion,
   deleteRelation,
   deleteRelease,
@@ -44,10 +43,10 @@ import {
   updateRelease,
   updateTrack,
   uploadReleaseCover,
-  upsertRating,
   type CatalogState,
 } from '../features/catalog/catalogApi'
 import { usePlaylistSave } from './usePlaylistSave'
+import { useRatingSave } from './useRatingSave'
 import { applyTrackStackRelation } from './catalogTrackStackState'
 import type { StackRelationCommand } from '../features/catalog/api/ownedRelationsClient'
 import type { TrackRelationDto } from '../features/catalog/api/catalogTypes'
@@ -107,13 +106,17 @@ export function AuthenticatedApp({
   )
   const [catalogError, setCatalogError] = useState<string | null>(null)
   const onLogoutRef = useRef(onLogout)
-  const savePlaylist = usePlaylistSave({
-    sessionEmail,
+  const saveState = {
     onLogout,
     setCatalog,
     setCatalogSearchRefreshKey,
     setActionStatus,
     setCatalogError,
+  }
+  const savePlaylist = usePlaylistSave({ sessionEmail, ...saveState })
+  const { saveRating, loadWithRatings } = useRatingSave({
+    catalog,
+    ...saveState,
   })
   useEffect(() => {
     onLogoutRef.current = onLogout
@@ -127,7 +130,7 @@ export function AuthenticatedApp({
     setCatalogError(null)
 
     try {
-      setCatalog(await loadCatalog())
+      setCatalog(await loadWithRatings(loadCatalog))
       setHasLoadedFullCatalog(true)
       setCatalogStatus('ready')
       return true
@@ -531,17 +534,12 @@ export function AuthenticatedApp({
                 'Rating criterion deleted.',
               )
             },
-            onRateTarget: (...rating) => {
-              void runCatalogMutation(
-                () => upsertRating(...rating),
-                'Rating saved.',
-              )
+            onRateTarget: (...[targetType, targetId, criterionId, ...rest]) => {
+              const rating = { value: rest[0], standout: rest[1] === true }
+              void saveRating({ targetType, targetId, criterionId, rating })
             },
             onDeleteRating: (targetType, targetId, criterionId) => {
-              void runCatalogMutation(
-                () => deleteRating(targetType, targetId, criterionId),
-                'Rating cleared.',
-              )
+              void saveRating({ targetType, targetId, criterionId })
             },
             onDiscogsIntegrationStatusChange:
               handleDiscogsIntegrationStatusChange,

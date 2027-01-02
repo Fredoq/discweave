@@ -28,7 +28,7 @@ public sealed class DiscogsReleaseDetailMappingTests
                 { "type": "Barcode", "value": "5016839200371" },
                 { "type": "Matrix / Runout", "value": "FAC 73 A" }
               ],
-              "extraartists": [ { "name": "Producer Name", "role": "Producer" } ],
+              "extraartists": [ { "name": "Producer Name", "role": "Producer", "anv": "P. Name", "tracks": "A" } ],
               "tracklist": [
                 {
                   "type_": "heading",
@@ -82,7 +82,8 @@ public sealed class DiscogsReleaseDetailMappingTests
         Assert.Equal("A", track.Side);
         Assert.Equal(TimeSpan.FromSeconds(449), track.Duration);
         Assert.Contains("New Order", track.Artists);
-        Assert.Contains(result.Value.Credits, credit => credit.Name == "Producer Name" && credit.Role == "Producer" && credit.TrackTitle is null);
+        Assert.Contains(result.Value.Credits, credit => credit.Name == "Producer Name" && credit.Role == "Producer" && credit.TrackTitle is null &&
+            credit.Tracks == "A" && credit.CreditedAs == "P. Name");
         Assert.Contains(result.Value.Credits, credit => credit.Name == "Remixer Name" && credit.Role == "Remix" && credit.TrackTitle == "Blue Monday");
         Assert.DoesNotContain(result.Value.Credits, credit => credit.Name == "Heading Credit");
     }
@@ -112,6 +113,36 @@ public sealed class DiscogsReleaseDetailMappingTests
         Assert.True(result.IsSuccess);
         Assert.Null(result.Value.CatalogNumber);
         Assert.All(result.Value.LabelDetails, label => Assert.Null(label.CatalogNumber));
+    }
+
+    [Fact(DisplayName = "Release credits on a part of a positioned group list the group")]
+    public async Task Release_credits_on_a_part_of_a_positioned_group_list_the_group()
+    {
+        DiscogsExternalMetadataProvider provider = CreateProvider(JsonHandler(
+            // lang=json
+            """
+            {
+              "id": 1,
+              "title": "Medley",
+              "artists": [ { "name": "Sophie" } ],
+              "extraartists": [ { "name": "Shed", "role": "Remix", "tracks": "A1 to A2, B" } ],
+              "tracklist": [
+                {
+                  "type_": "index", "position": "A", "title": "Medley",
+                  "sub_tracks": [
+                    { "type_": "track", "position": "A1", "title": "One" },
+                    { "type_": "track", "position": "A2", "title": "Two" }
+                  ]
+                },
+                { "type_": "track", "position": "B", "title": "Other" }
+              ]
+            }
+            """));
+
+        ExternalMetadataResult<ExternalMetadataReleaseDetail> result =
+            await provider.GetReleaseAsync(new ExternalMetadataLookupQuery("1"), CancellationToken.None);
+
+        Assert.Equal("A to A, B", Assert.Single(result.Value.Credits).Tracks);
     }
 
     private static DiscogsExternalMetadataProvider CreateProvider(RecordingHttpMessageHandler handler)
