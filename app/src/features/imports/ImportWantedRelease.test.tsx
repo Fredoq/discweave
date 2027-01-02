@@ -94,6 +94,18 @@ describe('Files of a Wanted release', () => {
     expect(h.screen.getByText(/Vinyl stays in Wanted/)).toBeVisible()
   })
 
+  it('wait for new offers after the draft is edited', async () => {
+    const user = h.userEvent.setup()
+    await renderEditor([digitalMatch])
+    await h.screen.findByRole('radio', { name: /BeatportDecade/ })
+    const confirm = h.screen.getByRole('button', { name: 'Confirm' })
+    expect(confirm).toBeEnabled()
+
+    await user.type(h.screen.getByLabelText('Title'), '!')
+    expect(confirm).toBeDisabled()
+    await h.waitFor(() => expect(confirm).toBeEnabled())
+  })
+
   it('fill the digital copy of a release that is in the collection', async () => {
     const user = h.userEvent.setup()
     const onConfirm = await renderEditor([

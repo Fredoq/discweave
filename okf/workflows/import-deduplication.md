@@ -309,10 +309,12 @@ to: the same Discogs release, or the same title together with a shared main
 artist or at least half of the files matching its tracks. A release in Wanted is
 always eligible. A release in the collection is eligible only while it has room
 for the files: it has at most one digital copy, that copy is not sold, at least
-one file matches a row, and no matched row has a file already. The offer is
-preselected when a digital copy is wanted, and for a release in the collection
-when it is the same Discogs release, or when it has a digital copy and the draft
-has no Discogs release yet. The collector can always choose a separate release.
+one file matches a row, and no matched row has a file already. Only the
+best offer, the first in the list, can be preselected: when a digital copy is
+wanted, and for a release in the collection when it is the same Discogs release, or when it has a digital copy and the draft
+has no Discogs release yet. The collector can always choose
+another offer or a separate release. Confirmation waits while the offers are
+refreshed after an edit.
 
 Each file goes to one tracklist row, found by its linked Track, then by title,
 then by the same number and nearly the same length. A matched row keeps its

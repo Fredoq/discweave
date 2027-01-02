@@ -39,6 +39,19 @@ internal static partial class WantedReleaseImport
         return matched.Length > 0 && !matched.Any(row => rowsWithFile.Contains(row.Id));
     }
 
+    /// <summary>
+    /// A row without a file brings nothing to replace the file of a release row, so giving that
+    /// row another track would leave the old recording's file under the new track.
+    /// </summary>
+    private static bool WouldMisplaceFile(
+        ReleaseImportDraftTrack draftTrack,
+        ReleaseTrack row,
+        HashSet<ReleaseTrackId> rowsWithFile)
+    {
+        return draftTrack.IsWithoutFile && rowsWithFile.Contains(row.Id) &&
+            draftTrack.SelectedTrackId is { } selectedTrackId && selectedTrackId != row.TrackId;
+    }
+
     private static async Task<HashSet<ReleaseTrackId>> LoadRowsWithFileAsync(
         DiscWeaveDbContext context,
         CollectionId collectionId,

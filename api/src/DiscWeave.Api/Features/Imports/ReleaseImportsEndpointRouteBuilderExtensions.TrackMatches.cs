@@ -23,6 +23,13 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
         CancellationToken cancellationToken)
     {
         CollectionId collectionId = currentCollection.CollectionId;
+        if (HasMissingEntry(request.ArtistCredits) || HasMissingEntry(request.Tracks) ||
+            request.Tracks?.Any(track => HasMissingEntry(track.ArtistCredits)) == true)
+        {
+            return EndpointErrors.BadRequest(
+                "release_import.track_matches_invalid", "Tracks and artist credits cannot contain empty entries");
+        }
+
         try
         {
             var draft = ReleaseImportDraft.CreateLocalFiles(
@@ -63,6 +70,12 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
         {
             return EndpointErrors.BadRequest(exception.Code, exception.Message);
         }
+    }
+
+    private static bool HasMissingEntry<T>(IReadOnlyList<T>? entries)
+        where T : class
+    {
+        return entries?.Any(entry => entry is null) == true;
     }
 
     private static ReleaseImportDraftTrack ToMatchRow(ReleaseImportDraft draft, TrackMatchesTrackRequest request)

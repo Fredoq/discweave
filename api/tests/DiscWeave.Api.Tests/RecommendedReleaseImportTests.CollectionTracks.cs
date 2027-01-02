@@ -127,6 +127,61 @@ public sealed partial class RecommendedReleaseImportTests
         Assert.Contains("release_import.wanted_release_changed", await confirm.Content.ReadAsStringAsync());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Collection_track_never_takes_over_a_row_that_has_the_file_of_another_track(bool hasWantedCopy)
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
+            services => FakeExternalMetadataProvider.Register(services, Compilation()));
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        await ImportFolderAsync(client, "Earlier single", ("Creeper", "Benjamin Damage"));
+        await AddCompilationAsync(client, "newOwned");
+        JsonNode before = Assert.Single(await ReadReleasesAsync(client, "A verified release"));
+        if (hasWantedCopy)
+        {
+            _ = await PostAsync(client, "/api/owned-items", new
+            {
+                releaseId = before["id"]!.GetValue<string>(),
+                status = "wanted",
+                medium = new { type = "vinyl", description = "LP" }
+            });
+        }
+
+        string otherTrackId = await CreateTrackAsync(client, "Creeper", "Another artist");
+        JsonObject session = await ScanAsync(client, "A verified release", ("Izolat (Shed Remix)", "Phon.o"));
+        JsonNode draft = session["drafts"]![0]!;
+        draft["tracks"]![0]!["position"] = 2;
+        JsonObject row = CollectionRow(
+            [new JsonObject { ["id"] = otherTrackId, ["title"] = "Creeper" }], "Creeper", 1);
+        draft["tracks"]!.AsArray().Add(row);
+        string route = $"/api/imports/{session["id"]}/drafts/{draft["id"]}";
+        await SaveAsync(client, route, draft);
+        _ = await PostAsync(client, $"{route}/confirm?wantedReleaseId={before["id"]}", null);
+
+        JsonNode after = Assert.Single(await ReadReleasesAsync(client, "A verified release"));
+        JsonNode kept = after["tracklist"]![0]!;
+        Assert.Equal(before["tracklist"]![0]!["trackId"]!.GetValue<string>(), kept["trackId"]!.GetValue<string>());
+        _ = Assert.Single(kept["linkedLocalFiles"]!.AsArray());
+        JsonNode added = Assert.Single(after["tracklist"]!.AsArray(),
+            item => item!["trackId"]?.GetValue<string>() == otherTrackId)!;
+        Assert.Empty(added["linkedLocalFiles"]!.AsArray());
+    }
+
+    [Theory]
+    [InlineData("{\"tracks\":[null]}")]
+    [InlineData("{\"artistCredits\":[null]}")]
+    [InlineData("{\"tracks\":[{\"title\":\"Creeper\",\"artistCredits\":[null]}]}")]
+    public async Task Tracklist_matches_reject_empty_entries(string body)
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite);
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+            "/api/imports/track-matches", JsonNode.Parse(body));
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("release_import.track_matches_invalid", await response.Content.ReadAsStringAsync());
+    }
+
     [Fact]
     public async Task Tracklist_matches_follow_the_requested_order_and_tell_which_tracks_have_a_file()
     {

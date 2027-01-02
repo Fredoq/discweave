@@ -80,7 +80,8 @@ internal static partial class WantedReleaseImport
         foreach (Release release in candidates)
         {
             OwnedItem[] wantedCopies = [.. copies[release.Id].Where(IsWanted)];
-            Dictionary<ReleaseImportDraftTrackId, ReleaseTrack> rows = MatchRows(includedTracks, release, catalogTracks);
+            Dictionary<ReleaseImportDraftTrackId, ReleaseTrack> rows = MatchRows(
+                includedTracks, release, catalogTracks, rowsWithFile);
             if (wantedCopies.Length == 0 && !HasPlaceForFiles(files, rows, rowsWithFile))
             {
                 continue;
@@ -147,11 +148,12 @@ internal static partial class WantedReleaseImport
 
         Dictionary<TrackId, Track> catalogTracks = await LoadTracksAsync(
             context, collectionId, [release], cancellationToken);
-        Dictionary<ReleaseImportDraftTrackId, ReleaseTrack> rows = MatchRows(includedTracks, release, catalogTracks);
+        HashSet<ReleaseTrackId> rowsWithFile = await LoadRowsWithFileAsync(
+            context, collectionId, [release], cancellationToken);
+        Dictionary<ReleaseImportDraftTrackId, ReleaseTrack> rows = MatchRows(
+            includedTracks, release, catalogTracks, rowsWithFile);
         return copies.Any(IsWanted) || HasPlaceForFiles(
-            [.. includedTracks.Where(track => !track.IsWithoutFile)],
-            rows,
-            await LoadRowsWithFileAsync(context, collectionId, [release], cancellationToken))
+            [.. includedTracks.Where(track => !track.IsWithoutFile)], rows, rowsWithFile)
             ? new WantedReleaseTarget(release, rows)
             : throw TargetChanged();
     }
@@ -170,7 +172,8 @@ internal static partial class WantedReleaseImport
     private static Dictionary<ReleaseImportDraftTrackId, ReleaseTrack> MatchRows(
         IReadOnlyList<ReleaseImportDraftTrack> draftTracks,
         Release release,
-        Dictionary<TrackId, Track> catalogTracks)
+        Dictionary<TrackId, Track> catalogTracks,
+        HashSet<ReleaseTrackId> rowsWithFile)
     {
         ReleaseRow[] rows = [.. release.Tracklist.Select(row => ToRow(row, catalogTracks))];
         Dictionary<ReleaseImportDraftTrackId, ReleaseTrack> matches = [];
@@ -187,7 +190,8 @@ internal static partial class WantedReleaseImport
             {
                 ReleaseTrack[] free =
                 [
-                    .. rows.Where(row => !matches.ContainsValue(row.Track) && isMatch(draftTrack, row))
+                    .. rows.Where(row => !matches.ContainsValue(row.Track) && isMatch(draftTrack, row) &&
+                            !WouldMisplaceFile(draftTrack, row.Track, rowsWithFile))
                         .Select(row => row.Track)
                 ];
                 // The same title can repeat on a release; then only the number tells the rows apart.

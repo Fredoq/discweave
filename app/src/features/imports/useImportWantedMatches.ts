@@ -11,6 +11,8 @@ const editDelayMs = 400
 export type ImportWantedMatches = Readonly<{
   matches: ImportWantedMatch[]
   selectedId: string | null
+  /** The matches belong to an earlier state of the draft until the new ones load. */
+  isRefreshing: boolean
   select: (releaseId: string | null) => void
 }>
 
@@ -22,7 +24,10 @@ export function useImportWantedMatches(
   sessionId: string | undefined,
   draft: ReleaseImportDraft,
 ): ImportWantedMatches {
-  const [matches, setMatches] = useState<ImportWantedMatch[]>([])
+  const [loaded, setLoaded] = useState<{
+    key: string | null
+    matches: ImportWantedMatch[]
+  }>({ key: null, matches: [] })
   // Undefined until the collector chooses; null means a separate release.
   const [choice, setChoice] = useState<string | null>()
   const isEnabled =
@@ -56,11 +61,11 @@ export function useImportWantedMatches(
         hasLoaded.current = true
         findImportWantedMatches(sessionId, latestDraft.current).then(
           (found) => {
-            if (isCurrent) setMatches(found)
+            if (isCurrent) setLoaded({ key: matchKey, matches: found })
           },
           () => {
             // The offer is optional, so the draft can still become a new release.
-            if (isCurrent) setMatches([])
+            if (isCurrent) setLoaded({ key: matchKey, matches: [] })
           },
         )
       },
@@ -72,10 +77,11 @@ export function useImportWantedMatches(
     }
   }, [isEnabled, matchKey, sessionId])
 
-  const available = isEnabled ? matches : []
+  const available = isEnabled ? loaded.matches : []
   return {
     matches: available,
     selectedId: selectedMatch(available, choice, hasDiscogsSource(draft)),
+    isRefreshing: isEnabled && loaded.key !== matchKey,
     select: setChoice,
   }
 }
