@@ -76,7 +76,9 @@ function versionTrack(
     : undefined
   return (
     [source, target].find((track) =>
-      (track?.titleBeforeLink ?? track?.title)?.includes(token),
+      (track?.titleBeforeLink ?? track?.title)
+        ?.trimEnd()
+        .endsWith(`(${token})`),
     ) ?? source
   )
 }

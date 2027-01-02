@@ -84,4 +84,28 @@ describe('relation suggestions for linked import rows', () => {
     ).toEqual(items)
     expect(withoutLinkedTrackSuggestions(items, draft(linked))).toEqual([])
   })
+
+  it('is not confused by a base title that contains the version word', () => {
+    const items = [
+      suggestion({
+        token: 'Dub',
+        suggested: { source: base, target: version },
+      }),
+    ]
+    const versionRow = { title: 'Dub Life (Dub)' }
+    const baseRow = { title: 'Dub Life' }
+
+    expect(
+      withoutLinkedTrackSuggestions(
+        items,
+        draft(versionRow, { ...baseRow, selectedTrackId: 'dub-life' }),
+      ),
+    ).toEqual(items)
+    expect(
+      withoutLinkedTrackSuggestions(
+        items,
+        draft({ ...versionRow, selectedTrackId: 'dub-life-dub' }, baseRow),
+      ),
+    ).toEqual([])
+  })
 })
