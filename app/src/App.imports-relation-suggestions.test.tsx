@@ -26,6 +26,7 @@ function importSessionListResponse() {
 
 function importSessionDetailResponse(
   relationSuggestionDecision: 'pending' | 'accepted' = 'pending',
+  editSelectedTrackId: string | null = null,
 ) {
   return h.jsonResponse({
     id: 'import-session-1',
@@ -99,7 +100,7 @@ function importSessionDetailResponse(
             artistSuggestions: [],
             trackSuggestions: [],
             isSkipped: false,
-            selectedTrackId: null,
+            selectedTrackId: editSelectedTrackId,
             selectedArtistIds: [],
             issues: [],
           },
@@ -197,6 +198,29 @@ function importSessionDetailResponse(
 }
 
 describe('App import relation suggestions', () => {
+  it('does not suggest relations for a row linked to a collection track', async () => {
+    vi.stubGlobal('__discweaveUseRealCatalogApi', true)
+    window.history.pushState({}, '', '/imports')
+    h.mockFetch(
+      importSessionListResponse(),
+      importSessionDetailResponse('pending', 'collection-track'),
+    )
+    const user = h.userEvent.setup()
+
+    h.render(<h.App />)
+
+    await user.click(
+      await h.screen.findByRole('button', { name: /\/Users\/example\/Music/i }),
+    )
+
+    expect(
+      await h.screen.findByText('No relation suggestions for this session.'),
+    ).toBeInTheDocument()
+    expect(
+      h.screen.queryByRole('region', { name: 'Relation review summary' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('accepts a relation suggestion without overwriting an unsaved draft edit', async () => {
     vi.stubGlobal('__discweaveUseRealCatalogApi', true)
     window.history.pushState({}, '', '/imports')

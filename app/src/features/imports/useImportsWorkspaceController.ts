@@ -31,6 +31,7 @@ import { initialSessionDraft } from './importDraftStatusFilter'
 import {
   enrichRelationSuggestionTitles,
   pendingRelationSuggestionId,
+  withoutLinkedTrackSuggestions,
 } from './importWorkspaceHelpers'
 import { useImportRestoreController } from './useImportRestoreController'
 import { useLooseFileAttachmentController } from './useLooseFileAttachmentController'
@@ -96,8 +97,12 @@ export function useImportsWorkspaceController({
     useState<DesktopImportScanMode | null>(null)
 
   const relationSuggestions = useMemo(
-    () => enrichRelationSuggestionTitles(selectedSession, selectedDraftId),
-    [selectedDraftId, selectedSession],
+    () =>
+      withoutLinkedTrackSuggestions(
+        enrichRelationSuggestionTitles(selectedSession, selectedDraftId),
+        draft,
+      ),
+    [draft, selectedDraftId, selectedSession],
   )
   const pendingSuggestionId = pendingRelationSuggestionId(pendingAction)
 

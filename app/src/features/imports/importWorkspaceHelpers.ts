@@ -4,6 +4,8 @@ import type {
   ImportRelationSuggestionEndpoint,
   ImportRelationSuggestionPayload,
   ReleaseDto,
+  ReleaseImportDraft,
+  ReleaseImportDraftTrack,
   ReleaseImportLooseFileCandidate,
   ReleaseImportSession,
 } from '../catalog/catalogApi'
@@ -40,6 +42,43 @@ export function enrichRelationSuggestionTitles(
         enrichEndpointTitle(endpoint, draftTrackTitles),
       ),
     }))
+}
+
+/**
+ * Leaves out undecided parser suggestions for rows linked to a collection Track.
+ * Takes the draft being edited, so linking and unlinking apply before a save.
+ */
+export function withoutLinkedTrackSuggestions(
+  suggestions: ImportRelationSuggestion[],
+  draft: ReleaseImportDraft | null,
+): ImportRelationSuggestion[] {
+  const tracksById = new Map(draft?.tracks.map((track) => [track.id, track]))
+
+  return suggestions.filter(
+    (suggestion) =>
+      suggestion.decision !== 'pending' ||
+      suggestion.applicationMode === 'required' ||
+      !versionTrack(suggestion, tracksById)?.selectedTrackId,
+  )
+}
+
+/**
+ * The row the suggestion was made for: the one with the version in its title.
+ * It is the target when the parser rule points from the base to the version.
+ */
+function versionTrack(
+  { suggested, token }: ImportRelationSuggestion,
+  tracksById: ReadonlyMap<string, ReleaseImportDraftTrack>,
+) {
+  const source = tracksById.get(suggested.source.id)
+  const target = suggested.target
+    ? tracksById.get(suggested.target.id)
+    : undefined
+  return (
+    [source, target].find((track) =>
+      (track?.titleBeforeLink ?? track?.title)?.includes(token),
+    ) ?? source
+  )
 }
 
 export function attachmentInitialSearch(

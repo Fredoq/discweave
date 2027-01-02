@@ -97,6 +97,12 @@ collection for suggested endpoints, reviewed endpoints, and every target option;
 the UI does not rely on a previously loaded catalog page. IDs remain internal
 mutation identifiers rather than user-facing labels.
 
+A row linked to a collection Track gets no pending parser suggestions: the user
+has already said which recording it is, and missing relations between collection
+Tracks belong to the Review Workbench. Linking hides them at once and unlinking
+brings them back. A new version in the import is still offered a relation to a
+linked base row. Reviewed decisions and Required relations stay visible.
+
 ## Nested disc folders
 
 A desktop folder scan groups audio into one release per release folder. When
