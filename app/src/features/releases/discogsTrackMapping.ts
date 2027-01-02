@@ -60,11 +60,7 @@ export function isCompleteDiscogsTrackMapping(
     mappedDiscogsIndexes.add(row.discogsTrackIndex)
 
     if (row.matchKind === 'skipped' || row.matchKind === 'collection') {
-      if (
-        row.currentTrackId !== null ||
-        row.currentTrackIndex !== null ||
-        (row.matchKind === 'collection' && !row.collectionTrack)
-      ) {
+      if (!isCompleteRowWithoutFile(row)) {
         return false
       }
       continue
@@ -97,6 +93,15 @@ export function isCompleteDiscogsTrackMapping(
     currentTracks.every(
       (track) => mappedCurrentIds.has(track.id) || keptIds.has(track.id),
     )
+  )
+}
+
+/** A skipped or collection row takes no imported file, and a collection row names its track. */
+function isCompleteRowWithoutFile(row: DiscogsTrackMappingRow) {
+  return (
+    row.currentTrackId === null &&
+    row.currentTrackIndex === null &&
+    (row.matchKind !== 'collection' || row.collectionTrack !== undefined)
   )
 }
 

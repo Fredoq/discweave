@@ -77,7 +77,6 @@ public sealed partial class ReleaseImportConfirmationService
 
     private static async Task AddReleaseFileLinksAsync(
         DiscWeaveDbContext context,
-        CollectionId collectionId,
         Release release,
         IReadOnlyList<ReleaseImportDraftTrack> draftTracks,
         Dictionary<ReleaseImportDraftTrackId, TrackId> resolvedTrackIdsByDraftTrackId,
@@ -85,6 +84,7 @@ public sealed partial class ReleaseImportConfirmationService
         CancellationToken cancellationToken,
         bool linkOtherTracks = false)
     {
+        CollectionId collectionId = release.CollectionId;
         OwnedItem digitalOwnedItem = await GetOrCreateDigitalOwnedItemAsync(
             context,
             collectionId,

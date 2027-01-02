@@ -36,34 +36,14 @@ internal static partial class WantedReleaseImport
             .Where(item => item.CollectionId == collectionId)
             .ToArrayAsync(cancellationToken)).ToLookup(item => item.ReleaseId);
         ReleaseId[] releaseIds = [.. copies.Where(items => CanReceiveFiles([.. items])).Select(items => items.Key)];
-        string titleKey = TrackMatchTitle.VariantKey(draft.Title);
         HashSet<string> discogsIds =
         [
             .. draft.ExternalSources
                 .Where(source => source.ProviderCode == "discogs" && source.ResourceType == "release")
                 .Select(source => source.ExternalId)
         ];
-        // Most of the collection is ruled out by title, so tracklists load for the rest only.
-        var titles = await context.Releases.AsNoTracking()
-            .Where(release => release.CollectionId == collectionId && releaseIds.Contains(release.Id))
-            .Select(release => new
-            {
-                release.Id,
-                release.Summary.Title,
-                IsSameDiscogsRelease = EF.Property<List<ExternalSourceReference>>(release, "_externalSources").Any(source =>
-                    source.ProviderName == "discogs" && source.ResourceType == "release" && discogsIds.Contains(source.ExternalId))
-            })
-            .ToArrayAsync(cancellationToken);
-        ReleaseId[] candidateIds =
-        [
-            .. titles
-                .Where(release => release.IsSameDiscogsRelease || TrackMatchTitle.VariantKey(release.Title) == titleKey)
-                .Select(release => release.Id)
-        ];
-        Release[] candidates = await context.Releases.AsNoTracking()
-            .Include("_externalSources")
-            .Where(release => release.CollectionId == collectionId && candidateIds.Contains(release.Id))
-            .ToArrayAsync(cancellationToken);
+        Release[] candidates = await LoadCandidatesAsync(
+            context, collectionId, draft.Title, releaseIds, discogsIds, cancellationToken);
         if (candidates.Length == 0)
         {
             return [];
@@ -95,18 +75,8 @@ internal static partial class WantedReleaseImport
                 continue;
             }
 
-            matches.Add(new WantedReleaseMatchResponse(
-                release.Id.Value,
-                release.Summary.Title,
-                release.IsVariousArtists
-                    ? ["Various Artists"]
-                    : [.. artists[release.Id].Select(artist => artist.Name).Distinct(StringComparer.Ordinal)],
-                release.Summary.Metadata.Year is PresentOptionalValue<int> year ? year.Value : null,
-                [.. wantedCopies.Select(MediumCode).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-                isSameRelease,
-                matchedTracks,
-                files.Length,
-                copies[release.Id].Any(item => item.Holding.Medium.Type == OwnedItemType.Digital)));
+            matches.Add(ToMatch(
+                release, artists[release.Id], [.. copies[release.Id]], isSameRelease, matchedTracks, files.Length));
         }
 
         return

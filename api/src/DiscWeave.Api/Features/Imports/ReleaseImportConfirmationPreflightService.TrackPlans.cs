@@ -33,13 +33,11 @@ public static partial class ReleaseImportConfirmationPreflightService
             trackPlans.Add(includedPlan.Plan);
         }
 
-        foreach (ReleaseTrack row in await OtherRowsWithoutFileAsync(
-            context, collectionId, target, includedTracks, cancellationToken))
+        IReadOnlyList<ReleaseTrack> otherRows = await OtherRowsWithoutFileAsync(
+            context, collectionId, target, includedTracks, cancellationToken);
+        foreach (ReleaseTrack _ in otherRows.Where(row => target.LinkedFiles?.Find(row.TrackId) is not null))
         {
-            if (target.LinkedFiles?.Find(row.TrackId) is not null)
-            {
-                counters.CountPlan(ActionSkip, ActionCreate);
-            }
+            counters.CountPlan(ActionSkip, ActionCreate);
         }
 
         return new TrackPlanBuildResult(trackPlans, counters);

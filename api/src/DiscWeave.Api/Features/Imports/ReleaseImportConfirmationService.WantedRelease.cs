@@ -25,7 +25,6 @@ public sealed partial class ReleaseImportConfirmationService
         await AddMissingRowsAsync(scope, target, draftTracks, resolvedTrackMaps, cancellationToken);
         await AddReleaseFileLinksAsync(
             scope.Context,
-            scope.CollectionId,
             release,
             draftTracks,
             resolvedTrackMaps.TrackIdsByDraftTrackId,

@@ -152,7 +152,6 @@ public sealed partial class ReleaseImportConfirmationService
             {
                 await AddReleaseFileLinksAsync(
                     context,
-                    collectionId,
                     existingRelease,
                     tracks,
                     resolvedTrackIdsByDraftTrackId,
@@ -191,7 +190,6 @@ public sealed partial class ReleaseImportConfirmationService
             {
                 await AddReleaseFileLinksAsync(
                     context,
-                    collectionId,
                     partialDuplicateRelease,
                     tracks,
                     resolvedTrackIdsByDraftTrackId,
