@@ -169,15 +169,24 @@ public sealed partial class RecommendedReleaseImportTests
     }
 
     [Theory]
-    [InlineData("{\"tracks\":[null]}")]
-    [InlineData("{\"artistCredits\":[null]}")]
-    [InlineData("{\"tracks\":[{\"title\":\"Creeper\",\"artistCredits\":[null]}]}")]
-    public async Task Tracklist_matches_reject_empty_entries(string body)
+    [InlineData("tracks")]
+    [InlineData("artistCredits")]
+    [InlineData("trackArtistCredits")]
+    public async Task Tracklist_matches_reject_empty_entries(string emptyEntryIn)
     {
+        JsonObject body = emptyEntryIn == "trackArtistCredits"
+            ? new JsonObject
+            {
+                ["tracks"] = new JsonArray(new JsonObject
+                {
+                    ["title"] = "Creeper",
+                    ["artistCredits"] = new JsonArray((JsonNode?)null)
+                })
+            }
+            : new JsonObject { [emptyEntryIn] = new JsonArray((JsonNode?)null) };
         await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite);
         HttpClient client = await host.CreateAuthenticatedClientAsync();
-        using HttpResponseMessage response = await client.PostAsJsonAsync(
-            "/api/imports/track-matches", JsonNode.Parse(body));
+        using HttpResponseMessage response = await client.PostAsJsonAsync("/api/imports/track-matches", body);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Contains("release_import.track_matches_invalid", await response.Content.ReadAsStringAsync());
     }
