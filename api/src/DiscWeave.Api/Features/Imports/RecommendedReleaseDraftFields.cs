@@ -22,6 +22,7 @@ internal sealed partial class RecommendedReleaseDraftFields
     private readonly ExternalMetadataReleaseDraftResponse _release;
     private readonly CollectionDictionaryEntry[] _dictionary;
     private readonly ILookup<string, Artist> _artistsByName;
+    private readonly ExternalMetadataReleaseDraftArtistCreditResponse[] _mainArtists;
     private readonly bool _isVariousArtists;
 
     private RecommendedReleaseDraftFields(
@@ -32,7 +33,8 @@ internal sealed partial class RecommendedReleaseDraftFields
         _release = release;
         _dictionary = dictionary;
         _artistsByName = artistsByName;
-        _isVariousArtists = HasNoReleaseArtist(release);
+        _mainArtists = [.. release.ArtistCredits.Where(credit => credit.Role == MainArtistRole)];
+        _isVariousArtists = HasNoReleaseArtist(_mainArtists, release);
     }
 
     public static async Task<RecommendedReleaseDraftFields> LoadAsync(
@@ -99,7 +101,7 @@ internal sealed partial class RecommendedReleaseDraftFields
         [
             .. track.ArtistCredits
                 .Where(credit => !inheritsReleaseArtists || credit.Role != MainArtistRole ||
-                    !_release.ArtistCredits.Any(artist => IsSameArtist(artist, credit)))
+                    !_mainArtists.Any(artist => IsSameArtist(artist, credit)))
                 .SelectMany(ToCredits)
         ];
 
@@ -173,11 +175,13 @@ internal sealed partial class RecommendedReleaseDraftFields
     }
 
     /// <summary>Discogs names no artist, or "Various", when the tracks do not share one.</summary>
-    private static bool HasNoReleaseArtist(ExternalMetadataReleaseDraftResponse release)
+    private static bool HasNoReleaseArtist(
+        ExternalMetadataReleaseDraftArtistCreditResponse[] mainArtists,
+        ExternalMetadataReleaseDraftResponse release)
     {
-        return release.ArtistCredits.Count == 0
+        return mainArtists.Length == 0
             ? release.Tracklist.Any(track => track.ArtistCredits.Any(credit => credit.Role == MainArtistRole))
-            : release.ArtistCredits.All(credit => Normalize(credit.Name) is "various" or "variousartists");
+            : mainArtists.All(credit => Normalize(credit.Name) is "various" or "variousartists");
     }
 
     /// <summary>
@@ -191,7 +195,7 @@ internal sealed partial class RecommendedReleaseDraftFields
             .. track.ArtistCredits.Where(credit => credit.Role == MainArtistRole)
         ];
         return !_isVariousArtists && (trackArtists.Length == 0 ||
-            _release.ArtistCredits.All(artist => trackArtists.Any(credit => IsSameArtist(artist, credit))));
+            _mainArtists.All(artist => trackArtists.Any(credit => IsSameArtist(artist, credit))));
     }
 
     /// <summary>Discogs has different artists of one name, so known identifiers decide.</summary>

@@ -45,7 +45,7 @@ type DraftRatingsContextValue = {
   ratings: DraftRatings
   releaseCriteria: RatingCriterion[]
   trackCriteria: RatingCriterion[]
-  update: (ratings: DraftRatings) => void
+  update: (change: (current: DraftRatings) => DraftRatings) => void
 }
 
 const DraftRatingsContext = createContext<DraftRatingsContextValue | null>(null)
@@ -107,7 +107,9 @@ export function DraftRatingsProvider({
       ratings,
       releaseCriteria: criteriaFor(activeCriteria, 'release'),
       trackCriteria: criteriaFor(activeCriteria, 'track'),
-      update(next) {
+      update(change) {
+        // Rendering can lag behind quick clicks, so change what is stored.
+        const next = change(loadDraftRatings(draftId))
         saveDraftRatings(draftId, next)
         setRatings(next)
       },
@@ -183,10 +185,10 @@ export function ReleaseRatingBar() {
             name={criterion.name}
             rating={ratings.release[criterion.id]}
             onChange={(rating) =>
-              update({
-                ...ratings,
-                release: withDraftRating(ratings.release, criterion.id, rating),
-              })
+              update((current) => ({
+                ...current,
+                release: withDraftRating(current.release, criterion.id, rating),
+              }))
             }
           />
         ))}
@@ -197,7 +199,7 @@ export function ReleaseRatingBar() {
           <button
             className="button button-secondary"
             type="button"
-            onClick={() => update(emptyDraftRatings)}
+            onClick={() => update(() => emptyDraftRatings)}
           >
             Clear ratings
           </button>
@@ -304,17 +306,17 @@ function TrackCriterionField({
       name={showName ? criterion.name : undefined}
       rating={draftRating ?? linkedRating}
       onChange={(rating) =>
-        update({
-          ...ratings,
+        update((current) => ({
+          ...current,
           tracks: {
-            ...ratings.tracks,
+            ...current.tracks,
             [track.id]: withDraftRating(
-              ratings.tracks[track.id] ?? {},
+              current.tracks[track.id] ?? {},
               criterion.id,
               rating,
             ),
           },
-        })
+        }))
       }
     />
   )

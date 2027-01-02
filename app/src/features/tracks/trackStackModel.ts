@@ -167,12 +167,21 @@ export function stackRelationTypeChoiceLabel(
   )
 }
 
-export function canDragStackTrack(
-  track: TrackRecord,
-  stack: TrackStackRow,
+/** Every track that isEligibleStackSource accepts, found in one pass over the stacks. */
+export function eligibleStackSourceIds(
   stacks: TrackStackRow[],
-): boolean {
-  return track.id === stack.original.id && isEligibleStackSource(track, stacks)
+): ReadonlySet<string> {
+  const memberIds = new Set(
+    stacks.flatMap((stack) => stack.members.map((member) => member.track.id)),
+  )
+  return new Set(
+    stacks
+      .filter(
+        (stack) =>
+          stack.members.length === 0 && !memberIds.has(stack.original.id),
+      )
+      .map((stack) => stack.original.id),
+  )
 }
 
 export function isEligibleStackSource(

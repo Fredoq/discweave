@@ -116,6 +116,36 @@ public sealed partial class RecommendedReleaseImportTests
         }
     }
 
+    [Theory]
+    [InlineData("Shed", false)]
+    [InlineData("Various", true)]
+    public async Task Recommended_release_remixer_does_not_count_as_its_main_artist(string artist, bool isVariousArtists)
+    {
+        await using ApiTestHost host = await ApiTestHost.CreateAsync(_sqlite,
+            services => FakeExternalMetadataProvider.Register(services, Provider(formats: ["File"],
+                artists: [artist],
+                tracklist: [Track("Own", "1", "Shed", "14"), Track("Other (Phon.o Remix)", "2", "Shed", "14")],
+                credits:
+                [
+                    new ExternalMetadataReleaseCredit("Phon.o", "Remix", null, null, ArtistSource("12")),
+                    new ExternalMetadataReleaseCredit("Cosmin TRG", "Remix", null, null, ArtistSource("13"))
+                ])));
+        HttpClient client = await host.CreateAuthenticatedClientAsync();
+        JsonObject draft = (await CreateDraftAsync(client))["drafts"]![0]!.AsObject();
+
+        Assert.Equal(isVariousArtists, draft["isVariousArtists"]!.GetValue<bool>());
+        Assert.Equal(isVariousArtists ? [] : ["Shed mainArtist", "Cosmin TRG remixer"], Credits(draft));
+        Assert.All(draft["tracks"]!.AsArray(), track =>
+            Assert.Equal(!isVariousArtists, track!["inheritReleaseArtistCredits"]!.GetValue<bool>()));
+        Assert.Contains("Phon.o remixer", Credits(draft["tracks"]![1]!));
+        Assert.DoesNotContain("Phon.o remixer", Credits(draft["tracks"]![0]!));
+
+        static string[] Credits(JsonNode node)
+        {
+            return [.. node["artistCredits"]!.AsArray().Select(credit => $"{credit!["name"]} {credit["role"]}")];
+        }
+    }
+
     private static async Task<string> CreateTrackAsync(HttpClient client, string title, string artist)
     {
         using HttpResponseMessage response = await client.PostAsJsonAsync("/api/tracks", new

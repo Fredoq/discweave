@@ -176,15 +176,23 @@ export async function loadCatalog(): Promise<CatalogState> {
   }
 }
 
+export async function fetchRatingAverages(): Promise<RatingAverage[]> {
+  const testCatalogState = getInitialCatalogStateForTests()
+  if (testCatalogState) {
+    return testCatalogState.ratingAverages ?? []
+  }
+
+  const response = await getJson<{ items: RatingAverage[] }>(
+    '/api/rating-averages',
+  )
+  return response?.items ?? []
+}
+
 // Averages are derived data: a failed load must not block the catalog,
 // except for an expired session, which has to reach the sign-out handling.
 async function loadRatingAverages() {
   try {
-    const response = await getJson<{ items: RatingAverage[] }>(
-      '/api/rating-averages',
-    )
-
-    return response?.items ?? []
+    return await fetchRatingAverages()
   } catch (error) {
     if (error instanceof CatalogApiError && error.status === 401) {
       throw error

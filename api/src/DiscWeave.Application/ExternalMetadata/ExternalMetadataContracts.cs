@@ -249,12 +249,18 @@ public sealed record ExternalMetadataReleaseLabel(
     string? CatalogNumber,
     string? ExternalId = null);
 
+/// <summary>
+/// A provider credit. Tracks lists the positions a release-level credit is limited to, such as
+/// "A1, B1 to B3"; CreditedAs is the name printed on the release when it differs from the artist's own.
+/// </summary>
 public sealed record ExternalMetadataReleaseCredit(
     string Name,
     string Role,
     string? TrackTitle,
     string? TrackPosition,
-    ExternalMetadataSource? Source = null);
+    ExternalMetadataSource? Source = null,
+    string? Tracks = null,
+    string? CreditedAs = null);
 
 public sealed record ExternalMetadataReleaseTrack
 {

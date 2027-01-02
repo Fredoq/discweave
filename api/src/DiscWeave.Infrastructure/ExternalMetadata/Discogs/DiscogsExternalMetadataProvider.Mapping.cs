@@ -105,7 +105,8 @@ public sealed partial class DiscogsExternalMetadataProvider
     private static ExternalMetadataReleaseCredit[] ReleaseCredits(DiscogsReleaseDetailResponse response)
     {
         IEnumerable<ExternalMetadataReleaseCredit> releaseCredits = response.ExtraArtists
-            ?.Select(artist => ToReleaseCredit(artist, null, null)) ?? [];
+            ?.Select(artist => ToReleaseCredit(
+                artist with { Tracks = WithGroupPositions(artist.Tracks, response.Tracklist ?? []) }, null, null)) ?? [];
         IEnumerable<ExternalMetadataReleaseCredit> trackCredits = TracklistRows(response.Tracklist ?? [])
             .Where(IsTrackRow)
             .SelectMany(track => CreditedArtists(track)
@@ -169,7 +170,9 @@ public sealed partial class DiscogsExternalMetadataProvider
             artist.Role?.Trim() ?? string.Empty,
             EmptyToNull(trackTitle),
             EmptyToNull(trackPosition),
-            ArtistSource(artist));
+            ArtistSource(artist),
+            EmptyToNull(artist.Tracks),
+            EmptyToNull(artist.Anv));
     }
 
     private static ExternalMetadataSource Source(DiscogsSearchResult result, string resourceType)

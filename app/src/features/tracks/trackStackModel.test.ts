@@ -5,8 +5,8 @@ import type { RelationRecord } from '../relations/relationsData'
 import {
   buildStackRelationCommand,
   buildTrackStackRows,
-  canDragStackTrack,
   existingStackRelationTypeCode,
+  eligibleStackSourceIds,
   hasStackPath,
   isEligibleOriginalDiscoverySource,
   isEligibleStackSource,
@@ -138,13 +138,9 @@ describe('track stack assignment model', () => {
   })
 
   it('only lets a standalone row original start a drag', () => {
-    const { localRows, member, root, source } = projections()
-    const sourceRow = localRows.find((row) => row.original.id === source.id)!
-    const rootRow = localRows.find((row) => row.original.id === root.id)!
+    const { localRows, source } = projections()
 
-    expect(canDragStackTrack(source, sourceRow, localRows)).toBe(true)
-    expect(canDragStackTrack(root, rootRow, localRows)).toBe(false)
-    expect(canDragStackTrack(member, rootRow, localRows)).toBe(false)
+    expect([...eligibleStackSourceIds(localRows)]).toEqual([source.id])
   })
 
   it('builds the identifier command with an explicit promotion flag', () => {
