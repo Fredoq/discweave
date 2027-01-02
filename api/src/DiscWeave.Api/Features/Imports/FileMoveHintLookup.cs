@@ -30,7 +30,7 @@ internal sealed class FileMoveHintLookup
         List<MoveHintSource> sources = [];
         foreach (ReleaseImportDraftTrack track in tracks)
         {
-            if (track.SourceKind == ReleaseImportSourceKind.ExternalMetadata)
+            if (track.SourceKind == ReleaseImportSourceKind.ExternalMetadata || track.IsWithoutFile)
             {
                 continue;
             }

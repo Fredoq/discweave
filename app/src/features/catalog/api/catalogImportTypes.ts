@@ -31,6 +31,8 @@ export type TrackMatch = {
     disc?: string | null
     side?: string | null
   } | null
+  /** A digital copy in the collection has a file for this track. */
+  hasFile?: boolean
 }
 
 export type ImportIssue = {
@@ -185,6 +187,16 @@ export type ReleaseImportDraftTrack =
       localFile: ReleaseImportLocalFile
     })
   | (ReleaseImportDraftTrackBase & {
+      /** A row added to a folder import for a track whose file is not in the folder. */
+      sourceKind: 'localFiles'
+      filePath: null
+      relativePath: null
+      format: null
+      sizeBytes: null
+      lastModifiedAt: null
+      localFile: null
+    })
+  | (ReleaseImportDraftTrackBase & {
       sourceKind: 'externalMetadata'
       filePath: null
       relativePath: null
@@ -293,10 +305,12 @@ export type ImportWantedMatch = {
   title: string
   artistNames: string[]
   year?: number | null
+  /** Empty for a release that is in the collection, not in Wanted. */
   wantedMediums: ('digital' | 'vinyl' | 'cd' | 'cassette' | 'other')[]
   isSameDiscogsRelease: boolean
   matchedTrackCount: number
   includedTrackCount: number
+  hasDigitalCopy?: boolean
 }
 
 export type ReleaseImportConfirmationSummary = {

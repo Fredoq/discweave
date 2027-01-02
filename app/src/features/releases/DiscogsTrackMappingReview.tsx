@@ -1,4 +1,15 @@
-import type { ExternalMetadataReleaseDraftTrackDto } from '../catalog/catalogApi'
+import { Fragment, useState } from 'react'
+import type {
+  CatalogDictionaries,
+  ExternalMetadataReleaseDetailDto,
+  TrackMatch,
+} from '../catalog/catalogApi'
+import { useDiscogsCollectionMatches } from '../imports/useDiscogsCollectionMatches'
+import {
+  DiscogsCollectionTrack,
+  DiscogsCollectionTrackPicker,
+} from './DiscogsCollectionTrack'
+import { DiscogsTrackMappingResult } from './DiscogsTrackMappingResult'
 import type {
   DiscogsCurrentTrackForMapping,
   DiscogsTrackMappingRow,
@@ -9,7 +20,8 @@ import { warningText as formatWarningText } from './discogsTrackMappingWarning'
 type DiscogsTrackMappingReviewProps = {
   confirmedMappingKeys: ReadonlySet<string>
   currentTracks: readonly DiscogsCurrentTrackForMapping[]
-  discogsTracks: readonly ExternalMetadataReleaseDraftTrackDto[]
+  dictionaries: CatalogDictionaries
+  discogsDraft: ExternalMetadataReleaseDetailDto['draft']
   keptTrackIds: ReadonlySet<string>
   mapping: readonly DiscogsTrackMappingRow[]
   onSelectTrack: (discogsTrackIndex: number, currentTrackId: string) => void
@@ -18,12 +30,14 @@ type DiscogsTrackMappingReviewProps = {
   onUndoKeep: (currentTrackId: string) => void
   onSkipDiscogsRow: (discogsTrackIndex: number) => void
   onRestoreDiscogsRow: (discogsTrackIndex: number) => void
+  onUseCollectionTrack: (discogsTrackIndex: number, match: TrackMatch) => void
 }
 
 export function DiscogsTrackMappingReview({
   confirmedMappingKeys,
   currentTracks,
-  discogsTracks,
+  dictionaries,
+  discogsDraft,
   keptTrackIds,
   mapping,
   onSelectTrack,
@@ -32,10 +46,23 @@ export function DiscogsTrackMappingReview({
   onUndoKeep,
   onSkipDiscogsRow,
   onRestoreDiscogsRow,
+  onUseCollectionTrack,
 }: Readonly<DiscogsTrackMappingReviewProps>) {
+  const discogsTracks = discogsDraft.tracklist
+  const [openPickerIndex, setOpenPickerIndex] = useState<number | null>(null)
+  const collectionMatches = useDiscogsCollectionMatches(
+    discogsDraft,
+    dictionaries,
+    mapping.some((row) => row.matchKind === 'unmatched'),
+  )
   const skippedRows = mapping.filter((row) => row.matchKind === 'skipped')
   const activeMapping = mapping.filter((row) => row.matchKind !== 'skipped')
-  const partialMode = skippedRows.length > 0 || keptTrackIds.size > 0
+  const collectionCount = mapping.filter(
+    (row) => row.matchKind === 'collection',
+  ).length
+  // Collection tracks are placed by the Discogs order, so the files follow it too.
+  const partialMode =
+    collectionCount === 0 && (skippedRows.length > 0 || keptTrackIds.size > 0)
   const movedCount = partialMode
     ? 0
     : activeMapping.filter((row) => {
@@ -87,61 +114,101 @@ export function DiscogsTrackMappingReview({
                 discogsTrackMappingKey(row),
               )
 
+              const matches = collectionMatches[row.discogsTrackIndex] ?? []
+              const isPickerOpen =
+                row.matchKind === 'unmatched' &&
+                openPickerIndex === row.discogsTrackIndex
+              const applyCollectionTrack = (match: TrackMatch) => {
+                setOpenPickerIndex(null)
+                onUseCollectionTrack(row.discogsTrackIndex, match)
+              }
+
               return (
-                <tr key={row.discogsTrackIndex}>
-                  <td>
-                    <label className="discogs-mapping-select">
-                      <span className="visually-hidden">
-                        Imported file for Discogs track {discogsTrackLabel}
-                      </span>
-                      <select
-                        aria-label={`Imported file for Discogs track ${discogsTrackLabel}`}
-                        value={row.currentTrackId ?? ''}
-                        onChange={(event) =>
-                          onSelectTrack(
-                            row.discogsTrackIndex,
-                            event.target.value,
+                <Fragment key={row.discogsTrackIndex}>
+                  <tr>
+                    <td>
+                      {row.collectionTrack ? (
+                        <DiscogsCollectionTrack match={row.collectionTrack} />
+                      ) : (
+                        <label className="discogs-mapping-select">
+                          <span className="visually-hidden">
+                            Imported file for Discogs track {discogsTrackLabel}
+                          </span>
+                          <select
+                            aria-label={`Imported file for Discogs track ${discogsTrackLabel}`}
+                            value={row.currentTrackId ?? ''}
+                            onChange={(event) =>
+                              onSelectTrack(
+                                row.discogsTrackIndex,
+                                event.target.value,
+                              )
+                            }
+                          >
+                            <option value="">Select imported file</option>
+                            {currentTracks.map((track) => (
+                              <option key={track.id} value={track.id}>
+                                {track.fileName} (Position {track.position})
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      )}
+                    </td>
+                    <td>
+                      {discogsTrack ? (
+                        <>
+                          <strong>{discogsTrack.title}</strong>
+                          <span>
+                            Position {discogsTrack.position} ·{' '}
+                            {durationLabel(discogsTrack.durationSeconds)}
+                          </span>
+                        </>
+                      ) : (
+                        <span>Discogs track unavailable</span>
+                      )}
+                    </td>
+                    <td>
+                      <DiscogsTrackMappingResult
+                        collectionMatch={matches.find(
+                          ({ match }) => match === 'exact',
+                        )}
+                        isPickerOpen={isPickerOpen}
+                        onTogglePicker={() =>
+                          setOpenPickerIndex(
+                            isPickerOpen ? null : row.discogsTrackIndex,
                           )
                         }
-                      >
-                        <option value="">Select imported file</option>
-                        {currentTracks.map((track) => (
-                          <option key={track.id} value={track.id}>
-                            {track.fileName} (Position {track.position})
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </td>
-                  <td>
-                    {discogsTrack ? (
-                      <>
-                        <strong>{discogsTrack.title}</strong>
-                        <span>
-                          Position {discogsTrack.position} ·{' '}
-                          {durationLabel(discogsTrack.durationSeconds)}
-                        </span>
-                      </>
-                    ) : (
-                      <span>Discogs track unavailable</span>
-                    )}
-                  </td>
-                  <td>
-                    <MappingResult
-                      currentTrack={currentTrack}
-                      isConfirmed={isConfirmed}
-                      onConfirm={() => onConfirmMatch(row)}
-                      onKeep={
-                        currentTrack
-                          ? () => onKeepTrack(currentTrack.id)
-                          : undefined
-                      }
-                      onSkip={() => onSkipDiscogsRow(row.discogsTrackIndex)}
-                      row={row}
-                      discogsTrack={discogsTrack}
-                    />
-                  </td>
-                </tr>
+                        onUndoCollectionTrack={() =>
+                          onRestoreDiscogsRow(row.discogsTrackIndex)
+                        }
+                        onUseCollectionTrack={applyCollectionTrack}
+                        currentTrack={currentTrack}
+                        isConfirmed={isConfirmed}
+                        onConfirm={() => onConfirmMatch(row)}
+                        onKeep={
+                          currentTrack
+                            ? () => onKeepTrack(currentTrack.id)
+                            : undefined
+                        }
+                        onSkip={() => onSkipDiscogsRow(row.discogsTrackIndex)}
+                        row={row}
+                        discogsTrack={discogsTrack}
+                      />
+                    </td>
+                  </tr>
+                  {isPickerOpen ? (
+                    <tr>
+                      <td colSpan={3}>
+                        <DiscogsCollectionTrackPicker
+                          discogsTrack={discogsTrack}
+                          matches={matches}
+                          rowNumber={discogsTrackLabel}
+                          onSelect={applyCollectionTrack}
+                        />
+                      </td>
+                    </tr>
+                  ) : null}
+                </Fragment>
               )
             })}
           </tbody>
@@ -234,118 +301,13 @@ export function DiscogsTrackMappingReview({
       </p>
       <p aria-live="polite" className="discogs-mapping-outcome">
         {activeMapping.filter((row) => row.currentTrackId).length} tracks to
-        update · {keptTrackIds.size} kept unchanged · {skippedRows.length}{' '}
-        Discogs row
+        update
+        {collectionCount > 0
+          ? ` · ${collectionCount} from your collection`
+          : ''}{' '}
+        · {keptTrackIds.size} kept unchanged · {skippedRows.length} Discogs row
         {skippedRows.length === 1 ? '' : 's'} skipped
       </p>
-    </div>
-  )
-}
-
-function MappingResult({
-  currentTrack,
-  discogsTrack,
-  isConfirmed,
-  onConfirm,
-  onKeep,
-  onSkip,
-  row,
-}: Readonly<{
-  currentTrack: DiscogsCurrentTrackForMapping | undefined
-  discogsTrack: ExternalMetadataReleaseDraftTrackDto | undefined
-  isConfirmed: boolean
-  onConfirm: () => void
-  onKeep: (() => void) | undefined
-  onSkip: () => void
-  row: DiscogsTrackMappingRow
-}>) {
-  if (row.matchKind === 'unmatched') {
-    return (
-      <div className="discogs-mapping-result">
-        <span className="badge discogs-mapping-status">No safe match</span>
-        <span>{row.reason}</span>
-        <button
-          aria-label={`Skip Discogs row ${row.discogsTrackIndex + 1}`}
-          className="button button-secondary button-compact"
-          type="button"
-          onClick={onSkip}
-        >
-          Skip
-        </button>
-      </div>
-    )
-  }
-
-  if (row.matchKind === 'review') {
-    return (
-      <div className="discogs-mapping-result">
-        <span className="badge discogs-mapping-status">
-          {isConfirmed ? 'Confirmed' : 'Needs review'}
-        </span>
-        <span>{row.reason}</span>
-        <button
-          aria-disabled={isConfirmed}
-          aria-label={
-            isConfirmed
-              ? `Match confirmed for ${currentTrack?.fileName ?? 'imported file'}`
-              : undefined
-          }
-          className="button button-secondary button-compact"
-          type="button"
-          onClick={isConfirmed ? undefined : onConfirm}
-        >
-          {isConfirmed
-            ? 'Confirmed'
-            : `Confirm match for ${currentTrack?.fileName ?? 'imported file'}`}
-        </button>
-        {onKeep ? (
-          <button
-            className="button button-secondary button-compact"
-            type="button"
-            onClick={onKeep}
-          >
-            Keep my metadata
-          </button>
-        ) : null}
-        <button
-          aria-label={`Skip Discogs row ${row.discogsTrackIndex + 1}`}
-          className="button button-secondary button-compact"
-          type="button"
-          onClick={onSkip}
-        >
-          Skip
-        </button>
-      </div>
-    )
-  }
-
-  return (
-    <div className="discogs-mapping-result">
-      <span className="badge discogs-mapping-status">Matched</span>
-      {onKeep ? (
-        <button
-          className="button button-secondary button-compact"
-          type="button"
-          onClick={onKeep}
-        >
-          Keep my metadata
-        </button>
-      ) : null}
-      <button
-        aria-label={`Skip Discogs row ${row.discogsTrackIndex + 1}`}
-        className="button button-secondary button-compact"
-        type="button"
-        onClick={onSkip}
-      >
-        Skip
-      </button>
-      {currentTrack &&
-      discogsTrack &&
-      currentTrack.position !== discogsTrack.position ? (
-        <span>
-          Moves {currentTrack.position} → {discogsTrack.position}
-        </span>
-      ) : null}
     </div>
   )
 }

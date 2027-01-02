@@ -14,7 +14,10 @@ export type ImportWantedMatches = Readonly<{
   select: (releaseId: string | null) => void
 }>
 
-/** Wanted releases these files may belong to, and the one that receives them. */
+/**
+ * Releases in Wanted or in the collection that these files may belong to, and
+ * the one that receives them.
+ */
 export function useImportWantedMatches(
   sessionId: string | undefined,
   draft: ReleaseImportDraft,
@@ -72,20 +75,39 @@ export function useImportWantedMatches(
   const available = isEnabled ? matches : []
   return {
     matches: available,
-    selectedId: selectedMatch(available, choice),
+    selectedId: selectedMatch(available, choice, hasDiscogsSource(draft)),
     select: setChoice,
   }
 }
 
-/** Files are a digital copy, so only a wanted digital copy is chosen in advance. */
+/**
+ * Files are a digital copy, so only a wanted digital copy or a release that
+ * surely has a place for them is chosen in advance.
+ */
 function selectedMatch(
   matches: ImportWantedMatch[],
   choice: string | null | undefined,
+  hasDiscogsRelease: boolean,
 ) {
   if (choice === null || matches.some((match) => match.releaseId === choice)) {
     return choice ?? null
   }
-  return matches[0]?.wantedMediums.includes('digital')
-    ? matches[0].releaseId
-    : null
+  const first = matches[0]
+  if (!first) return null
+  const isLikely =
+    first.wantedMediums.length > 0
+      ? first.wantedMediums.includes('digital')
+      : first.isSameDiscogsRelease ||
+        // Another Discogs release of the same title is another edition.
+        (Boolean(first.hasDigitalCopy) && !hasDiscogsRelease)
+  return isLikely ? first.releaseId : null
+}
+
+function hasDiscogsSource(draft: ReleaseImportDraft) {
+  return Boolean(
+    draft.externalSources?.some(
+      ({ providerCode, resourceType }) =>
+        providerCode === 'discogs' && resourceType === 'release',
+    ),
+  )
 }

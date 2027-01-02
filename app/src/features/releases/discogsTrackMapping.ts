@@ -1,4 +1,7 @@
-import type { ExternalMetadataReleaseDraftTrackDto } from '../catalog/catalogApi'
+import type {
+  ExternalMetadataReleaseDraftTrackDto,
+  TrackMatch,
+} from '../catalog/catalogApi'
 
 export type DiscogsCurrentTrackForMapping = {
   id: string
@@ -12,8 +15,10 @@ export type DiscogsTrackMappingRow = {
   currentTrackId: string | null
   currentTrackIndex: number | null
   discogsTrackIndex: number
-  matchKind: 'exact' | 'review' | 'unmatched' | 'skipped'
+  /** 'collection' rows use a track from the collection instead of an imported file. */
+  matchKind: 'exact' | 'review' | 'unmatched' | 'skipped' | 'collection'
   reason: string
+  collectionTrack?: TrackMatch
 }
 
 export function discogsTrackMappingKey(row: DiscogsTrackMappingRow) {
@@ -54,8 +59,12 @@ export function isCompleteDiscogsTrackMapping(
     }
     mappedDiscogsIndexes.add(row.discogsTrackIndex)
 
-    if (row.matchKind === 'skipped') {
-      if (row.currentTrackId !== null || row.currentTrackIndex !== null) {
+    if (row.matchKind === 'skipped' || row.matchKind === 'collection') {
+      if (
+        row.currentTrackId !== null ||
+        row.currentTrackIndex !== null ||
+        (row.matchKind === 'collection' && !row.collectionTrack)
+      ) {
         return false
       }
       continue
@@ -89,6 +98,21 @@ export function isCompleteDiscogsTrackMapping(
       (track) => mappedCurrentIds.has(track.id) || keptIds.has(track.id),
     )
   )
+}
+
+/** Uses a collection track for a Discogs row; the row's imported file, if any, is released. */
+export function withCollectionTrack(
+  row: DiscogsTrackMappingRow,
+  collectionTrack: TrackMatch,
+): DiscogsTrackMappingRow {
+  return {
+    currentTrackId: null,
+    currentTrackIndex: null,
+    discogsTrackIndex: row.discogsTrackIndex,
+    matchKind: 'collection',
+    reason: 'Track from your collection',
+    collectionTrack,
+  }
 }
 
 export function buildDiscogsTrackMapping(

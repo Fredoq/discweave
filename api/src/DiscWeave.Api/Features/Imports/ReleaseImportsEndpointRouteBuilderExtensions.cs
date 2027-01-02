@@ -23,6 +23,7 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
 
         _ = group.MapGet("", ListImportsAsync).WithName("ListReleaseImports");
         _ = group.MapGet("/track-candidates", SearchTrackCandidatesAsync).WithName("SearchImportTrackCandidates");
+        _ = group.MapPost("/track-matches", FindTrackMatchesAsync).WithName("FindImportTrackMatches");
         _ = group.MapGet("/{sessionId:guid}", GetImportAsync).WithName("GetReleaseImport");
         _ = group.MapGet("/desktop-downloads/macos", DownloadMacOsDesktopAsync).WithName("DownloadMacOsDesktop");
         _ = group.MapPost("/desktop-folder-scans", AcceptDesktopFolderScanAsync)

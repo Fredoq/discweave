@@ -1,5 +1,13 @@
 # OKF Maintenance Log
 
+## 2027-01-02
+
+- A folder import can take tracks that the folder lacks from the collection,
+  together with their files, and files can fill the gaps of a release that is
+  already in the collection. Files added to a Wanted release also bring in the
+  files its other tracks have. See
+  [Import Deduplication](workflows/import-deduplication.md).
+
 ## 2027-01-01
 
 - Deleting a release also removes its ratings and those of the tracks it takes

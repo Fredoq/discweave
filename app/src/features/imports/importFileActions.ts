@@ -29,7 +29,7 @@ export function isImportReleaseTrashAvailable() {
 }
 
 export function importTrackFilePath(track: ReleaseImportDraftTrack) {
-  return track.sourceKind === 'localFiles' ? track.filePath.trim() : ''
+  return track.filePath?.trim() ?? ''
 }
 
 export function canTrashImportDraft(draft: ReleaseImportDraft) {

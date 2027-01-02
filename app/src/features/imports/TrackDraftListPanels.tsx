@@ -273,7 +273,7 @@ function TrackDraftDetailHeader({
         <p>
           {sourceKind === 'externalMetadata'
             ? 'Metadata-only track row'
-            : selectedTrack.relativePath}
+            : (selectedTrack.relativePath ?? 'File is not in this folder')}
         </p>
       </div>
       <div className="imports-track-detail-actions">
@@ -445,6 +445,8 @@ function trackMasterSummary(
       .map((credit) => importArtistCreditName(credit, artists))
       .filter(Boolean)
       .join(', ') ||
-    (sourceKind === 'externalMetadata' ? 'Metadata row' : track.relativePath)
+    (sourceKind === 'externalMetadata'
+      ? 'Metadata row'
+      : (track.relativePath ?? 'File is not in this folder'))
   )
 }

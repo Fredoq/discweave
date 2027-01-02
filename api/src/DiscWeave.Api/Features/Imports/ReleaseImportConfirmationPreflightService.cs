@@ -29,7 +29,6 @@ public static partial class ReleaseImportConfirmationPreflightService
 
         ReleaseImportDraft draft = draftContext.Draft;
         ReleaseImportDraftTrack[] allTracks = await LoadDraftTracksAsync(context, collectionId, draft.Id, cancellationToken);
-        EnsureLocalFileDescriptors(allTracks);
         ReleaseImportDraftTrack[] includedTracks = [.. allTracks.Where(track => !track.IsSkipped)];
         ReleaseImportDraftTrack[] skippedTracks = [.. allTracks.Where(track => track.IsSkipped)];
         List<ImportIssueResponse> blockingErrors = BlockingErrors(draft, includedTracks);
@@ -218,9 +217,7 @@ public static partial class ReleaseImportConfirmationPreflightService
         ReleaseImportDraftId draftId,
         CancellationToken cancellationToken)
     {
-        ReleaseImportDraftTrack[] tracks = await context.ReleaseImportDraftTracks
-            .Where(track => track.CollectionId == collectionId && track.DraftId == draftId)
-            .ToArrayAsync(cancellationToken);
+        ReleaseImportDraftTrack[] tracks = await context.LoadEditedTracksAsync(collectionId, draftId, cancellationToken);
 
         return
         [

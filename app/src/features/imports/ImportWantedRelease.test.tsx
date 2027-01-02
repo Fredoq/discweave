@@ -93,4 +93,35 @@ describe('Files of a Wanted release', () => {
     ).toBeChecked()
     expect(h.screen.getByText(/Vinyl stays in Wanted/)).toBeVisible()
   })
+
+  it('fill the digital copy of a release that is in the collection', async () => {
+    const user = h.userEvent.setup()
+    const onConfirm = await renderEditor([
+      { ...digitalMatch, wantedMediums: [], hasDigitalCopy: true },
+    ])
+
+    expect(
+      await h.screen.findByRole('heading', {
+        name: 'Already in the collection',
+      }),
+    ).toBeVisible()
+    expect(h.screen.getByText(/They fill its digital copy/)).toBeVisible()
+    await user.click(h.screen.getByRole('button', { name: 'Confirm' }))
+    expect(onConfirm).toHaveBeenLastCalledWith('wanted-1')
+  })
+
+  it('stay a separate release when the collection has no digital copy of it', async () => {
+    await renderEditor([
+      {
+        ...digitalMatch,
+        isSameDiscogsRelease: false,
+        wantedMediums: [],
+        hasDigitalCopy: false,
+      },
+    ])
+
+    expect(
+      await h.screen.findByRole('radio', { name: /Separate release/ }),
+    ).toBeChecked()
+  })
 })

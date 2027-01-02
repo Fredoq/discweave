@@ -82,7 +82,8 @@ public sealed partial class ReleaseImportConfirmationService
         IReadOnlyList<ReleaseImportDraftTrack> draftTracks,
         Dictionary<ReleaseImportDraftTrackId, TrackId> resolvedTrackIdsByDraftTrackId,
         Dictionary<ReleaseImportDraftTrackId, ReleaseTrackId> resolvedReleaseTrackIdsByDraftTrackId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool linkOtherTracks = false)
     {
         OwnedItem digitalOwnedItem = await GetOrCreateDigitalOwnedItemAsync(
             context,
@@ -97,7 +98,11 @@ public sealed partial class ReleaseImportConfirmationService
 
         foreach (ReleaseImportDraftTrack draftTrack in draftTracks.Where(track => !track.IsSkipped))
         {
-            ReleaseImportLocalFileDescriptor localFileDescriptor = RequiredLocalFile(draftTrack);
+            if (draftTrack.LocalFile is not PresentOptionalValue<ReleaseImportLocalFileDescriptor> { Value: { } localFileDescriptor })
+            {
+                continue;
+            }
+
             ReleaseTrack releaseTrack = ResolveReleaseTrackForDraftTrack(
                 release,
                 releaseTracksByTrackId,
@@ -118,6 +123,11 @@ public sealed partial class ReleaseImportConfirmationService
                 releaseTrack.Id,
                 localFile.Id,
                 cancellationToken);
+        }
+
+        if (linkOtherTracks || draftTracks.Any(track => track.IsWithoutFile))
+        {
+            await LinkExistingTrackFilesAsync(context, release, digitalOwnedItem.Id, cancellationToken);
         }
     }
 

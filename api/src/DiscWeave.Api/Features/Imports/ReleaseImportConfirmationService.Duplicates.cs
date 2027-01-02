@@ -56,7 +56,9 @@ public sealed partial class ReleaseImportConfirmationService
         CancellationToken cancellationToken)
     {
         TrackId[] selectedTrackIds = [.. tracks.Select(track => track.SelectedTrackId).OfType<TrackId>()];
-        if (selectedTrackIds.Length == 0 || selectedTrackIds.Length >= tracks.Length)
+        // Tracks that were picked from other releases say nothing about which release this is.
+        if (selectedTrackIds.Length == 0 || selectedTrackIds.Length >= tracks.Length ||
+            tracks.Any(track => track.IsWithoutFile))
         {
             return null;
         }

@@ -105,6 +105,7 @@ public sealed partial class ReleaseImportConfirmationService
         return item;
     }
 
+    /// <summary>Rows without a file take the one their track has on another release.</summary>
     private static async Task LinkExistingTrackFilesAsync(
         DiscWeaveDbContext context,
         Release release,
@@ -113,10 +114,16 @@ public sealed partial class ReleaseImportConfirmationService
     {
         LinkedTrackFiles files = await LinkedTrackFiles.LoadAsync(
             context, release.CollectionId, [.. release.Tracklist.Select(row => row.TrackId)], cancellationToken);
-        ReleaseTrackId[] linkedRowIds = await context.DigitalTrackFileLinks
+        await context.DigitalTrackFileLinks
             .Where(link => link.CollectionId == release.CollectionId && link.DigitalOwnedItemId == digitalOwnedItemId)
-            .Select(link => link.ReleaseTrackId)
-            .ToArrayAsync(cancellationToken);
+            .LoadAsync(cancellationToken);
+        // Links added by this confirmation are not saved yet.
+        HashSet<ReleaseTrackId> linkedRowIds =
+        [
+            .. context.DigitalTrackFileLinks.Local
+                .Where(link => link.DigitalOwnedItemId == digitalOwnedItemId)
+                .Select(link => link.ReleaseTrackId)
+        ];
         foreach (ReleaseTrack row in release.Tracklist.Where(row => !linkedRowIds.Contains(row.Id)))
         {
             if (files.Find(row.TrackId) is { } fileId)

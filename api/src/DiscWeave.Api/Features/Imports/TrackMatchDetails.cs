@@ -10,7 +10,8 @@ namespace DiscWeave.Api.Features.Imports;
 internal sealed record TrackMatchDetails(
     Track Track,
     IReadOnlyList<string> Artists,
-    TrackMatchReleaseResponse? Release)
+    TrackMatchReleaseResponse? Release,
+    bool HasFile)
 {
     public static async Task<IReadOnlyDictionary<TrackId, TrackMatchDetails>> LoadAsync(
         DiscWeaveDbContext context,
@@ -47,12 +48,16 @@ internal sealed record TrackMatchDetails(
             .DistinctBy(row => row.TrackId)
             .ToDictionary(row => row.TrackId, row => row.Release);
 
+        LinkedTrackFiles files = await LinkedTrackFiles.LoadAsync(
+            context, collectionId, [.. trackIds.Select(id => (TrackId?)id)], cancellationToken);
+
         return tracks.ToDictionary(
             track => track.Id,
             track => new TrackMatchDetails(
                 track,
                 [.. (artistsByTrack.GetValueOrDefault(track.Id) ?? []).Select(artist => artist.Name)],
-                releaseByTrack.GetValueOrDefault(track.Id)));
+                releaseByTrack.GetValueOrDefault(track.Id),
+                files.Find(track.Id) is not null));
     }
 
     public TrackMatchResponse ToResponse(string match)
@@ -68,7 +73,8 @@ internal sealed record TrackMatchDetails(
             Artists,
             Track.Metadata.VersionYear is PresentOptionalValue<int> year ? year.Value : null,
             Track.Details.Duration is PresentOptionalValue<TimeSpan> duration ? (int)duration.Value.TotalSeconds : null,
-            Release);
+            Release,
+            HasFile);
     }
 
     private static string? TextOrNull(IOptionalValue<string> value)

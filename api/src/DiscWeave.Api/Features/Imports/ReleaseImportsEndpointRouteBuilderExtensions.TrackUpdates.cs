@@ -23,6 +23,7 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
             .Where(track => track.CollectionId == draft.CollectionId && track.DraftId == draft.Id)
             .ToArrayAsync(cancellationToken);
         Dictionary<Guid, ReleaseImportDraftTrack> tracksById = tracks.ToDictionary(track => track.Id.Value);
+        await SyncRowsWithoutFileAsync(request.Tracks, draft, tracksById, context, cancellationToken);
         TrackId[] requestedSelectedTrackIds =
         [
             .. request.Tracks
@@ -105,6 +106,52 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
 
                 track.UpdateEditableFields(fields);
             }
+        }
+    }
+
+    /// <summary>
+    /// The collector adds and removes rows without a file, so the request lists all of them.
+    /// Rows with a file always stay, because they come from the scan.
+    /// </summary>
+    private static async Task SyncRowsWithoutFileAsync(
+        IReadOnlyList<ReleaseImportDraftTrackUpdateRequest> requests,
+        ReleaseImportDraft draft,
+        Dictionary<Guid, ReleaseImportDraftTrack> tracksById,
+        DiscWeaveDbContext context,
+        CancellationToken cancellationToken)
+    {
+        if (draft.SourceKind != ReleaseImportSourceKind.LocalFiles)
+        {
+            return;
+        }
+
+        HashSet<Guid> requestedIds = [.. requests.Select(track => track.Id)];
+        foreach (ReleaseImportDraftTrack removed in tracksById.Values
+            .Where(track => track.IsWithoutFile && !requestedIds.Contains(track.Id.Value))
+            .ToArray())
+        {
+            _ = tracksById.Remove(removed.Id.Value);
+            _ = context.ReleaseImportDraftTracks.Remove(removed);
+        }
+
+        ReleaseImportDraftTrackId[] addedIds =
+        [
+            .. requests
+                .Where(track => track.IsWithoutFile && track.Id != Guid.Empty && !tracksById.ContainsKey(track.Id))
+                .Select(track => new ReleaseImportDraftTrackId(track.Id))
+                .Distinct()
+        ];
+        if (addedIds.Length == 0 ||
+            await context.ReleaseImportDraftTracks.AnyAsync(track => addedIds.Contains(track.Id), cancellationToken))
+        {
+            return;
+        }
+
+        foreach (ReleaseImportDraftTrackId id in addedIds)
+        {
+            var added = ReleaseImportDraftTrack.CreateWithoutFile(draft.CollectionId, draft.Id, id);
+            _ = context.ReleaseImportDraftTracks.Add(added);
+            tracksById.Add(id.Value, added);
         }
     }
 }

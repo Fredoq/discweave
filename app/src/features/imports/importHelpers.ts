@@ -368,7 +368,7 @@ export function supportsCoverSelection(draft: ReleaseImportDraft) {
 export function localDraftLookupTracks(draft: ReleaseImportDraft) {
   if (draft.sourceKind !== 'localFiles') return undefined
   return draft.tracks
-    .filter((track) => !track.isSkipped)
+    .filter((track) => !track.isSkipped && track.filePath != null)
     .map((track, index) => ({
       id: track.id,
       title: track.title,

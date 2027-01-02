@@ -18,6 +18,7 @@ import {
   buildDiscogsTrackMapping,
   discogsTrackMappingKey,
   isCompleteDiscogsTrackMapping,
+  withCollectionTrack,
   type DiscogsCurrentTrackForMapping,
   type DiscogsTrackMappingRow,
 } from './discogsTrackMapping'
@@ -217,7 +218,8 @@ function DiscogsCandidateReviewContent({
             <DiscogsTrackMappingReview
               confirmedMappingKeys={confirmedMappingKeys}
               currentTracks={currentTracks}
-              discogsTracks={detail.draft.tracklist}
+              dictionaries={dictionaries}
+              discogsDraft={detail.draft}
               keptTrackIds={keptTrackIds}
               mapping={trackMapping}
               onSelectTrack={(discogsTrackIndex, currentTrackId) => {
@@ -246,7 +248,7 @@ function DiscogsCandidateReviewContent({
                           }),
                         )
                         return {
-                          ...row,
+                          discogsTrackIndex,
                           currentTrackId,
                           currentTrackIndex,
                           matchKind: 'review' as const,
@@ -347,6 +349,16 @@ function DiscogsCandidateReviewContent({
                   }
                 })
               }}
+              onUseCollectionTrack={(discogsTrackIndex, match) => {
+                setMappingState((state) => ({
+                  ...state,
+                  mapping: state.mapping?.map((row) =>
+                    row.discogsTrackIndex === discogsTrackIndex
+                      ? withCollectionTrack(row, match)
+                      : row,
+                  ),
+                }))
+              }}
               onRestoreDiscogsRow={(discogsTrackIndex) => {
                 setMappingState((state) => ({
                   ...state,
@@ -433,7 +445,7 @@ function mappingContextKeyFor(
 }
 function unmatchedMappingRow(row: DiscogsTrackMappingRow, reason?: string) {
   return {
-    ...row,
+    discogsTrackIndex: row.discogsTrackIndex,
     currentTrackId: null,
     currentTrackIndex: null,
     matchKind: 'unmatched' as const,
