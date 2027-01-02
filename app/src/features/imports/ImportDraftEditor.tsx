@@ -564,7 +564,7 @@ export function DraftEditor({
           </button>
           <button
             className="button button-primary"
-            disabled={!isValid || actionsDisabled}
+            disabled={!isValid || actionsDisabled || wanted.isRefreshing}
             type="button"
             onClick={() => onConfirm(wanted.selectedId)}
           >

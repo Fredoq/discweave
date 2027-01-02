@@ -47,6 +47,11 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
     public IOptionalValue<ReleaseImportLocalFileDescriptor> LocalFile => _localFile is null
         ? Optional.Missing<ReleaseImportLocalFileDescriptor>()
         : Optional.From(_localFile);
+
+    /// <summary>
+    /// A tracklist row that the collector added to a folder import for a track without a file in that folder.
+    /// </summary>
+    public bool IsWithoutFile => SourceKind == ReleaseImportSourceKind.LocalFiles && _localFile is null;
     public TimeSpan? Duration { get; private set; }
     public int? Position { get; private set; }
     public string? Disc { get; private set; }
@@ -90,6 +95,20 @@ public sealed partial class ReleaseImportDraftTrack : IEntity<ReleaseImportDraft
             id,
             ReleaseImportSourceKind.LocalFiles,
             localFile);
+    }
+
+    /// <summary>Adds a row to a folder import for a track whose file is not in the folder.</summary>
+    public static ReleaseImportDraftTrack CreateWithoutFile(
+        CollectionId collectionId,
+        ReleaseImportDraftId draftId,
+        ReleaseImportDraftTrackId id)
+    {
+        return new ReleaseImportDraftTrack(
+            collectionId,
+            draftId,
+            id,
+            ReleaseImportSourceKind.LocalFiles,
+            null);
     }
 
     public static ReleaseImportDraftTrack CreateExternalMetadata(

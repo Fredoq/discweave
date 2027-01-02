@@ -5,15 +5,8 @@ import type {
   ReleaseImportTrackMode,
   TrackMatch,
 } from '../catalog/catalogApi'
-import { TrackTitle } from '../tracks/TrackTitle'
-import { trackTitleText } from '../tracks/untitledTrack'
-import {
-  formatDurationSeconds,
-  trackMatchBadge,
-  trackMatchFacts,
-  trackMatchReason,
-  trackMatchRelease,
-} from './importTrackMatches'
+import { formatDurationSeconds } from './importTrackMatches'
+import { TrackMatchOption } from './TrackMatchOption'
 import { useImportTrackCandidates } from './useImportTrackCandidates'
 
 type ImportTrackTargetPickerProps = Readonly<{
@@ -52,8 +45,7 @@ export function ImportTrackTargetPicker({
         <span id={headingId}>Add this track as</span>
         {duration ? (
           <small>
-            {track.sourceKind === 'localFiles' ? 'This file' : 'This track'}:{' '}
-            {duration}
+            {track.filePath == null ? 'This track' : 'This file'}: {duration}
           </small>
         ) : null}
       </div>
@@ -145,55 +137,6 @@ function TrackModeOption({
       <span className="import-track-target-copy">
         <strong>{title}</strong>
         <small>{hint}</small>
-      </span>
-    </label>
-  )
-}
-
-type TrackMatchOptionProps = Readonly<{
-  groupName: string
-  isSelected: boolean
-  match: TrackMatch
-  track: ReleaseImportDraftTrack
-  onSelect: (match: TrackMatch) => void
-}>
-
-function TrackMatchOption({
-  groupName,
-  isSelected,
-  match,
-  track,
-  onSelect,
-}: TrackMatchOptionProps) {
-  const badge = trackMatchBadge(match)
-  const facts = trackMatchFacts(match)
-  const release = trackMatchRelease(match)
-  const reason = trackMatchReason(match, track)
-  const value = { title: match.name, hasNoTitle: match.hasNoTitle }
-
-  return (
-    <label className="import-track-target-option">
-      <input
-        aria-label={[trackTitleText(value), badge, facts, release, reason]
-          .filter(Boolean)
-          .join(', ')}
-        checked={isSelected}
-        name={groupName}
-        type="radio"
-        onChange={() => onSelect(match)}
-      />
-      <span className="import-track-target-copy">
-        <strong>
-          <TrackTitle {...value} />
-          {badge ? (
-            <span className={`import-track-match-badge is-${match.match}`}>
-              {badge}
-            </span>
-          ) : null}
-        </strong>
-        <span>{facts}</span>
-        {release ? <span>{release}</span> : null}
-        {reason ? <small>{reason}</small> : null}
       </span>
     </label>
   )

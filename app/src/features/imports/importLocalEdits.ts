@@ -138,7 +138,7 @@ export function importEditableFiles(
   }
 
   return draft.tracks.flatMap((track) => {
-    if (track.sourceKind !== 'localFiles' || track.isSkipped) {
+    if (track.filePath == null || track.isSkipped) {
       return []
     }
 

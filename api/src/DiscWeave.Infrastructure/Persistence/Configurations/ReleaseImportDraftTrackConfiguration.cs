@@ -56,6 +56,7 @@ internal sealed class ReleaseImportDraftTrackConfiguration : IEntityTypeConfigur
         _ = builder.Ignore(track => track.SelectedArtistIds);
         _ = builder.Ignore(track => track.Issues);
         _ = builder.Ignore(track => track.LocalFile);
+        _ = builder.Ignore(track => track.IsWithoutFile);
         _ = builder.Ignore(track => track.ExternalSources);
 
         _ = builder.OwnsOne<ReleaseImportLocalFileDescriptor>("_localFile", localFile =>

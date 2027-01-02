@@ -17,7 +17,7 @@ public static partial class ReleaseImportScanService
     {
         ReleaseImportDraftTrack[] localFileTracks =
         [
-            .. tracks.Where(track => track.SourceKind == ReleaseImportSourceKind.LocalFiles)
+            .. tracks.Where(track => track.SourceKind == ReleaseImportSourceKind.LocalFiles && !track.IsWithoutFile)
         ];
         if (localFileTracks.Length == 0)
         {

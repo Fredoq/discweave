@@ -87,8 +87,8 @@ export function ImportConfirmationDialog({
 
         {preflight.outcome === 'wantedRelease' ? (
           <p className="imports-status">
-            The Wanted release keeps its details, tracks, and cover. A missing
-            cover is taken from this import.
+            The release keeps its details, tracks, and cover. A missing cover is
+            taken from this import.
           </p>
         ) : null}
         {preflight.outcome !== 'wantedRelease' &&
@@ -224,7 +224,7 @@ function outcomeLabel(outcome: ReleaseImportConfirmationPreflight['outcome']) {
     case 'newRelease':
       return 'New release'
     case 'wantedRelease':
-      return 'Wanted release'
+      return 'Existing release'
     case 'exactDuplicate':
       return 'Duplicate match'
     case 'partialDuplicate':

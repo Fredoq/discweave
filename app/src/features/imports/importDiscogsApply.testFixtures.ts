@@ -9,7 +9,7 @@ import {
 } from '../releases/discogsTrackMapping'
 import { applyDiscogsReleaseToImportDraft } from './importDiscogsApply'
 
-function localTrack(
+export function localTrack(
   id: string,
   title: string,
   relativePath: string,

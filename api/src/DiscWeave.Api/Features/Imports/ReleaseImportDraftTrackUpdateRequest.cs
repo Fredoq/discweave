@@ -20,4 +20,5 @@ public sealed record ReleaseImportDraftTrackUpdateRequest(
     bool HasExplicitVersionYear = false,
     bool? HasNoTitle = null,
     string? TitleBeforeLink = null,
-    bool HadNoTitleBeforeLink = false);
+    bool HadNoTitleBeforeLink = false,
+    bool IsWithoutFile = false);

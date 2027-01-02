@@ -8,7 +8,7 @@ namespace DiscWeave.Api.Features.Imports;
 public sealed partial class ReleaseImportConfirmationService
 {
     /// <summary>
-    /// Adds the files to a release that is already in Wanted. Details, tracks, and credits the
+    /// Adds the files to a release that is already in Wanted or in the collection. Details, tracks, and credits the
     /// release has stay as they are; the import only fills what is missing.
     /// </summary>
     private async Task AddToWantedReleaseAsync(
@@ -25,12 +25,12 @@ public sealed partial class ReleaseImportConfirmationService
         await AddMissingRowsAsync(scope, target, draftTracks, resolvedTrackMaps, cancellationToken);
         await AddReleaseFileLinksAsync(
             scope.Context,
-            scope.CollectionId,
             release,
             draftTracks,
             resolvedTrackMaps.TrackIdsByDraftTrackId,
             resolvedTrackMaps.ReleaseTrackIdsByDraftTrackId,
-            cancellationToken);
+            cancellationToken,
+            linkOtherTracks: true);
         if (!release.Summary.Metadata.CoverImage.HasValue)
         {
             release.UpdateSummary(release.Summary.WithMetadata(await ApplyCoverAsync(

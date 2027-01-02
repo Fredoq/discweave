@@ -20,6 +20,7 @@ import type {
   ImportSessionFilter,
   ImportWantedMatch,
   ReleaseDto,
+  ReleaseImportArtistCredit,
   ReleaseImportConfirmationPreflight,
   ReleaseImportDraft,
   ReleaseImportMusicBrainzRowDto,
@@ -60,6 +61,27 @@ export async function searchImportTrackCandidates(query: string) {
   return getJson<ListResponse<TrackMatch>>(
     `/api/imports/track-candidates?${params.toString()}`,
   )
+}
+
+/** Collection tracks for each row of a tracklist, in the order of the rows. */
+export async function findImportTrackMatches(request: {
+  isVariousArtists: boolean
+  artistCredits: ReleaseImportArtistCredit[]
+  tracks: {
+    title: string
+    durationSeconds: number | null
+    artistCredits: ReleaseImportArtistCredit[]
+    inheritReleaseArtistCredits: boolean
+  }[]
+}) {
+  return sendJson<TrackMatch[][]>('/api/imports/track-matches', 'POST', {
+    ...request,
+    artistCredits: importArtistCreditPayloads(request.artistCredits),
+    tracks: request.tracks.map((track) => ({
+      ...track,
+      artistCredits: importArtistCreditPayloads(track.artistCredits),
+    })),
+  })
 }
 
 export async function archiveImportSession(sessionId: string) {
@@ -260,6 +282,8 @@ function importDraftUpdatePayload(draft: ReleaseImportDraft) {
         id: track.id,
         filePath: track.filePath,
         relativePath: track.relativePath,
+        isWithoutFile:
+          track.sourceKind === 'localFiles' && track.filePath == null,
         position: track.position,
         disc: track.disc,
         side: track.side,

@@ -22,12 +22,18 @@ import {
   effectiveTrackArtistCredits,
 } from './importHelpers'
 import { isCompleteDiscogsTrackMapping } from '../releases/discogsTrackMapping'
+import {
+  collectionRow,
+  isRowWithoutFile,
+  orderedWithCollectionRows,
+  withLinkedTrackDetails,
+} from './importCollectionRows'
 
 export function applyDiscogsReleaseToImportDraft({
   artists,
   detail,
   dictionaries,
-  draft,
+  draft: currentDraft,
   groups,
   includeExternalSources = true,
   keptTrackIds = [],
@@ -45,6 +51,16 @@ export function applyDiscogsReleaseToImportDraft({
   trackMapping?: readonly DiscogsTrackMappingRow[]
 }): ReleaseImportDraft {
   const discogsDraft = detail.draft
+  // A new mapping chooses collection tracks again.
+  const draft =
+    groups.tracklist && trackMapping
+      ? {
+          ...currentDraft,
+          tracks: currentDraft.tracks.filter(
+            (track) => !isRowWithoutFile(track),
+          ),
+        }
+      : currentDraft
   const applicableTracks = draft.tracks.filter((track) => !track.isSkipped)
   if (groups.tracklist && trackMapping) {
     validateDiscogsTrackMapping(
@@ -176,6 +192,14 @@ function applyDiscogsTracklist(
           Boolean(track),
         )
     : discogsTracks
+  const collectionTracks = new Map(
+    trackMapping?.flatMap((row) =>
+      row.collectionTrack
+        ? [[row.discogsTrackIndex, row.collectionTrack] as const]
+        : [],
+    ),
+  )
+  const keepsPositions = partialTracklist && collectionTracks.size === 0
   const needsVariousArtists = discogsTracklistNeedsVariousArtists(
     appliedDiscogsTracks,
     {
@@ -190,55 +214,71 @@ function applyDiscogsTracklist(
       .flatMap((credit) => artistCreditKeys(credit)),
   )
 
+  function mergeTrack(
+    track: ReleaseImportDraft['tracks'][number],
+    discogsTrack: (typeof discogsTracks)[number],
+  ): ReleaseImportDraft['tracks'][number] {
+    const discogsCredits = importCreditsFromDiscogsCredits(
+      discogsTrack.artistCredits,
+      artists,
+      dictionaries,
+    )
+    const splitCredits = needsVariousArtists
+      ? {
+          artistCredits: discogsCredits,
+          inheritReleaseArtistCredits: false,
+        }
+      : splitTrackCreditsForInheritance(discogsCredits, releaseMainArtistKeys)
+
+    return withTrackArtistCredits(
+      {
+        ...track,
+        position: keepsPositions
+          ? track.position
+          : discogsTrack.position || track.position,
+        disc: keepsPositions ? track.disc : (discogsTrack.disc ?? null),
+        side: keepsPositions ? track.side : (discogsTrack.side ?? null),
+        title: discogsTrack.title,
+        hasNoTitle: isUntitledPlaceholder(discogsTrack.title),
+        durationSeconds:
+          discogsTrack.durationSeconds ?? track.durationSeconds ?? null,
+        inheritReleaseArtistCredits: splitCredits.inheritReleaseArtistCredits,
+        externalSources: includeExternalSources
+          ? unionDraftSources(
+              track.externalSources ?? [],
+              discogsTrack.externalSources ?? [],
+            )
+          : track.externalSources,
+      },
+      splitCredits.artistCredits,
+    )
+  }
+
+  const tracks = applyTracklist(
+    draft.tracks,
+    discogsTracks,
+    trackMapping,
+    partialTracklist,
+    mergeTrack,
+  )
+  const collectionRows = [...collectionTracks].map(([index, match]) =>
+    withLinkedTrackDetails(
+      mergeTrack(collectionRow(match), discogsTracks[index]),
+      match,
+    ),
+  )
+  const placedIds = new Set([
+    ...(trackMapping ?? []).flatMap((row) => row.currentTrackId ?? []),
+    ...collectionRows.map(({ id }) => id),
+  ])
+
   return {
     ...draft,
     isVariousArtists: needsVariousArtists ? true : draft.isVariousArtists,
-    tracks: applyTracklist(
-      draft.tracks,
-      discogsTracks,
-      trackMapping,
-      partialTracklist,
-      (track, discogsTrack) => {
-        const discogsCredits = importCreditsFromDiscogsCredits(
-          discogsTrack.artistCredits,
-          artists,
-          dictionaries,
-        )
-        const splitCredits = needsVariousArtists
-          ? {
-              artistCredits: discogsCredits,
-              inheritReleaseArtistCredits: false,
-            }
-          : splitTrackCreditsForInheritance(
-              discogsCredits,
-              releaseMainArtistKeys,
-            )
-
-        return withTrackArtistCredits(
-          {
-            ...track,
-            position: partialTracklist
-              ? track.position
-              : discogsTrack.position || track.position,
-            disc: partialTracklist ? track.disc : (discogsTrack.disc ?? null),
-            side: partialTracklist ? track.side : (discogsTrack.side ?? null),
-            title: discogsTrack.title,
-            hasNoTitle: isUntitledPlaceholder(discogsTrack.title),
-            durationSeconds:
-              discogsTrack.durationSeconds ?? track.durationSeconds ?? null,
-            inheritReleaseArtistCredits:
-              splitCredits.inheritReleaseArtistCredits,
-            externalSources: includeExternalSources
-              ? unionDraftSources(
-                  track.externalSources ?? [],
-                  discogsTrack.externalSources ?? [],
-                )
-              : track.externalSources,
-          },
-          splitCredits.artistCredits,
-        )
-      },
-    ),
+    tracks:
+      collectionRows.length > 0
+        ? orderedWithCollectionRows([...tracks, ...collectionRows], placedIds)
+        : tracks,
   }
 }
 
@@ -422,7 +462,7 @@ function normalizeDiscogsGenre(genre: string) {
   return genre.trim().replace(/^genre\s+/i, '')
 }
 
-function importCreditsFromDiscogsCredits(
+export function importCreditsFromDiscogsCredits(
   credits: ExternalMetadataReleaseDraftArtistCreditDto[],
   artists: ArtistRecord[],
   dictionaries: CatalogDictionaries,

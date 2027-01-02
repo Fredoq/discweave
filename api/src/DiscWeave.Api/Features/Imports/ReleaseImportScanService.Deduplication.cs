@@ -69,7 +69,7 @@ public static partial class ReleaseImportScanService
         var matches = new Dictionary<ReleaseImportDraftTrackId, TrackId>();
         ReleaseImportDraftTrack[] localFileTracks =
         [
-            .. tracks.Where(track => track.SourceKind == ReleaseImportSourceKind.LocalFiles)
+            .. tracks.Where(track => track.SourceKind == ReleaseImportSourceKind.LocalFiles && !track.IsWithoutFile)
         ];
         if (localFileTracks.Length == 0)
         {

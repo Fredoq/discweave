@@ -11,8 +11,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DiscWeave.Api.Features.Imports;
 
-/// <summary>Finds the Wanted release that imported files belong to and maps files to its tracklist.</summary>
-internal static class WantedReleaseImport
+/// <summary>
+/// Finds the release that imported files belong to, in Wanted or in the collection without these
+/// files, and maps files to its tracklist.
+/// </summary>
+internal static partial class WantedReleaseImport
 {
     private const string MainArtistRole = "mainArtist";
     private static readonly TimeSpan DurationTolerance = TimeSpan.FromSeconds(3);
@@ -29,27 +32,18 @@ internal static class WantedReleaseImport
             return [];
         }
 
-        OwnedItem[] wantedItems = await context.OwnedItems.AsNoTracking()
-            .Where(item => item.CollectionId == collectionId &&
-                EF.Property<OwnershipStatus>(item, "_status") == OwnershipStatus.Wanted)
-            .ToArrayAsync(cancellationToken);
-        ReleaseId[] wantedIds = [.. wantedItems.Select(item => item.ReleaseId).Distinct()];
-        Release[] wantedReleases = await context.Releases.AsNoTracking()
-            .Include("_externalSources")
-            .Where(release => release.CollectionId == collectionId && wantedIds.Contains(release.Id))
-            .ToArrayAsync(cancellationToken);
-        string titleKey = TrackMatchTitle.VariantKey(draft.Title);
+        ILookup<ReleaseId, OwnedItem> copies = (await context.OwnedItems.AsNoTracking()
+            .Where(item => item.CollectionId == collectionId)
+            .ToArrayAsync(cancellationToken)).ToLookup(item => item.ReleaseId);
+        ReleaseId[] releaseIds = [.. copies.Where(items => CanReceiveFiles([.. items])).Select(items => items.Key)];
         HashSet<string> discogsIds =
         [
             .. draft.ExternalSources
                 .Where(source => source.ProviderCode == "discogs" && source.ResourceType == "release")
                 .Select(source => source.ExternalId)
         ];
-        Release[] candidates =
-        [
-            .. wantedReleases.Where(release => IsSameDiscogsRelease(release, discogsIds) ||
-                TrackMatchTitle.VariantKey(release.Summary.Title) == titleKey)
-        ];
+        Release[] candidates = await LoadCandidatesAsync(
+            context, collectionId, draft.Title, releaseIds, discogsIds, cancellationToken);
         if (candidates.Length == 0)
         {
             return [];
@@ -59,29 +53,30 @@ internal static class WantedReleaseImport
             context, collectionId, candidates, cancellationToken);
         Dictionary<TrackId, Track> catalogTracks = await LoadTracksAsync(
             context, collectionId, candidates, cancellationToken);
-        ILookup<ReleaseId, string> mediums = wantedItems.ToLookup(item => item.ReleaseId, MediumCode);
+        HashSet<ReleaseTrackId> rowsWithFile = await LoadRowsWithFileAsync(
+            context, collectionId, candidates, cancellationToken);
+        ReleaseImportDraftTrack[] files = [.. includedTracks.Where(track => !track.IsWithoutFile)];
         List<WantedReleaseMatchResponse> matches = [];
         foreach (Release release in candidates)
         {
-            int matchedTracks = MatchRows(includedTracks, release, catalogTracks).Count;
-            bool isSameRelease = IsSameDiscogsRelease(release, discogsIds);
-            // Many releases share a title, so a title alone is not enough.
-            if (!isSameRelease && !HasSameArtist(draft, artists[release.Id]) && matchedTracks * 2 < includedTracks.Count)
+            OwnedItem[] wantedCopies = [.. copies[release.Id].Where(IsWanted)];
+            Dictionary<ReleaseImportDraftTrackId, ReleaseTrack> rows = MatchRows(
+                includedTracks, release, catalogTracks, rowsWithFile);
+            if (wantedCopies.Length == 0 && !HasPlaceForFiles(files, rows, rowsWithFile))
             {
                 continue;
             }
 
-            matches.Add(new WantedReleaseMatchResponse(
-                release.Id.Value,
-                release.Summary.Title,
-                release.IsVariousArtists
-                    ? ["Various Artists"]
-                    : [.. artists[release.Id].Select(artist => artist.Name).Distinct(StringComparer.Ordinal)],
-                release.Summary.Metadata.Year is PresentOptionalValue<int> year ? year.Value : null,
-                [.. mediums[release.Id].Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-                isSameRelease,
-                matchedTracks,
-                includedTracks.Count));
+            int matchedTracks = files.Count(track => rows.ContainsKey(track.Id));
+            bool isSameRelease = IsSameDiscogsRelease(release, discogsIds);
+            // Many releases share a title, so a title alone is not enough.
+            if (!isSameRelease && !HasSameArtist(draft, artists[release.Id]) && matchedTracks * 2 < files.Length)
+            {
+                continue;
+            }
+
+            matches.Add(ToMatch(
+                release, artists[release.Id], [.. copies[release.Id]], isSameRelease, matchedTracks, files.Length));
         }
 
         return
@@ -105,27 +100,39 @@ internal static class WantedReleaseImport
         if (draft.SourceKind != ReleaseImportSourceKind.LocalFiles)
         {
             throw new DomainException(
-                "release_import.wanted_release_files_required", "Only imported files can be added to a Wanted release");
+                "release_import.wanted_release_files_required", "Only imported files can be added to an existing release");
         }
 
         var typedReleaseId = new ReleaseId(releaseId);
         Release? release = await context.Releases.Include("_externalSources").SingleOrDefaultAsync(
             candidate => candidate.CollectionId == collectionId && candidate.Id == typedReleaseId,
             cancellationToken);
-        bool isWanted = release is not null && await context.OwnedItems.AnyAsync(
-            item => item.CollectionId == collectionId &&
-                EF.Property<ReleaseId>(item, "_releaseId") == typedReleaseId &&
-                EF.Property<OwnershipStatus>(item, "_status") == OwnershipStatus.Wanted,
-            cancellationToken);
-        if (release is null || !isWanted)
+        OwnedItem[] copies = await context.OwnedItems
+            .Where(item => item.CollectionId == collectionId &&
+                EF.Property<ReleaseId>(item, "_releaseId") == typedReleaseId)
+            .ToArrayAsync(cancellationToken);
+        if (release is null || !CanReceiveFiles(copies))
         {
-            throw new DomainException(
-                "release_import.wanted_release_changed", "The selected release is no longer in Wanted; choose again");
+            throw TargetChanged();
         }
 
         Dictionary<TrackId, Track> catalogTracks = await LoadTracksAsync(
             context, collectionId, [release], cancellationToken);
-        return new WantedReleaseTarget(release, MatchRows(includedTracks, release, catalogTracks));
+        HashSet<ReleaseTrackId> rowsWithFile = await LoadRowsWithFileAsync(
+            context, collectionId, [release], cancellationToken);
+        Dictionary<ReleaseImportDraftTrackId, ReleaseTrack> rows = MatchRows(
+            includedTracks, release, catalogTracks, rowsWithFile);
+        return copies.Any(IsWanted) || HasPlaceForFiles(
+            [.. includedTracks.Where(track => !track.IsWithoutFile)], rows, rowsWithFile)
+            ? new WantedReleaseTarget(release, rows)
+            : throw TargetChanged();
+    }
+
+    private static DomainException TargetChanged()
+    {
+        return new DomainException(
+            "release_import.wanted_release_changed",
+            "The selected release can no longer receive these files; choose again");
     }
 
     /// <summary>
@@ -135,7 +142,8 @@ internal static class WantedReleaseImport
     private static Dictionary<ReleaseImportDraftTrackId, ReleaseTrack> MatchRows(
         IReadOnlyList<ReleaseImportDraftTrack> draftTracks,
         Release release,
-        Dictionary<TrackId, Track> catalogTracks)
+        Dictionary<TrackId, Track> catalogTracks,
+        HashSet<ReleaseTrackId> rowsWithFile)
     {
         ReleaseRow[] rows = [.. release.Tracklist.Select(row => ToRow(row, catalogTracks))];
         Dictionary<ReleaseImportDraftTrackId, ReleaseTrack> matches = [];
@@ -152,7 +160,8 @@ internal static class WantedReleaseImport
             {
                 ReleaseTrack[] free =
                 [
-                    .. rows.Where(row => !matches.ContainsValue(row.Track) && isMatch(draftTrack, row))
+                    .. rows.Where(row => !matches.ContainsValue(row.Track) && isMatch(draftTrack, row) &&
+                            !WouldMisplaceFile(draftTrack, row.Track, rowsWithFile))
                         .Select(row => row.Track)
                 ];
                 // The same title can repeat on a release; then only the number tells the rows apart.

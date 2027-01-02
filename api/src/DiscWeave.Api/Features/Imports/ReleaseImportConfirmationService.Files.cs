@@ -77,13 +77,14 @@ public sealed partial class ReleaseImportConfirmationService
 
     private static async Task AddReleaseFileLinksAsync(
         DiscWeaveDbContext context,
-        CollectionId collectionId,
         Release release,
         IReadOnlyList<ReleaseImportDraftTrack> draftTracks,
         Dictionary<ReleaseImportDraftTrackId, TrackId> resolvedTrackIdsByDraftTrackId,
         Dictionary<ReleaseImportDraftTrackId, ReleaseTrackId> resolvedReleaseTrackIdsByDraftTrackId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        bool linkOtherTracks = false)
     {
+        CollectionId collectionId = release.CollectionId;
         OwnedItem digitalOwnedItem = await GetOrCreateDigitalOwnedItemAsync(
             context,
             collectionId,
@@ -97,7 +98,11 @@ public sealed partial class ReleaseImportConfirmationService
 
         foreach (ReleaseImportDraftTrack draftTrack in draftTracks.Where(track => !track.IsSkipped))
         {
-            ReleaseImportLocalFileDescriptor localFileDescriptor = RequiredLocalFile(draftTrack);
+            if (draftTrack.LocalFile is not PresentOptionalValue<ReleaseImportLocalFileDescriptor> { Value: { } localFileDescriptor })
+            {
+                continue;
+            }
+
             ReleaseTrack releaseTrack = ResolveReleaseTrackForDraftTrack(
                 release,
                 releaseTracksByTrackId,
@@ -118,6 +123,11 @@ public sealed partial class ReleaseImportConfirmationService
                 releaseTrack.Id,
                 localFile.Id,
                 cancellationToken);
+        }
+
+        if (linkOtherTracks || draftTracks.Any(track => track.IsWithoutFile))
+        {
+            await LinkExistingTrackFilesAsync(context, release, digitalOwnedItem.Id, cancellationToken);
         }
     }
 

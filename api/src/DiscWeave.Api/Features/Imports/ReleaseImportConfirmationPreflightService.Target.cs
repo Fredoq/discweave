@@ -28,13 +28,19 @@ public static partial class ReleaseImportConfirmationPreflightService
 
         if (wantedRelease is not null)
         {
+            TrackId?[] trackIds =
+            [
+                .. wantedRelease.Release.Tracklist.Select(row => row.TrackId),
+                .. includedTracks.Select(track => track.SelectedTrackId)
+            ];
             return new PreflightTarget(
                 OutcomeWantedRelease,
                 wantedRelease.Release,
                 await FindDigitalOwnedItemAsync(context, collectionId, wantedRelease.Release.Id, cancellationToken),
                 PlansLocalFileWork: true,
                 wantedRelease,
-                ChangesTracklist: includedTracks.Any(track => wantedRelease.KeptRow(track) is null));
+                ChangesTracklist: includedTracks.Any(track => wantedRelease.KeptRow(track) is null),
+                LinkedFiles: await LinkedTrackFiles.LoadAsync(context, collectionId, trackIds, cancellationToken));
         }
 
         Release? exactDuplicate = await ReleaseImportConfirmationService.FindExistingReleaseForSelectedTracksAsync(
@@ -60,6 +66,10 @@ public static partial class ReleaseImportConfirmationPreflightService
             Outcome(exactDuplicate, partialDuplicate, false),
             targetRelease,
             digitalOwnedItem,
-            draft.SourceKind == ReleaseImportSourceKind.LocalFiles);
+            draft.SourceKind == ReleaseImportSourceKind.LocalFiles,
+            LinkedFiles: includedTracks.Any(track => track.IsWithoutFile)
+                ? await LinkedTrackFiles.LoadAsync(
+                    context, collectionId, [.. includedTracks.Select(track => track.SelectedTrackId)], cancellationToken)
+                : null);
     }
 }

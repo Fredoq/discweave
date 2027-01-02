@@ -10,24 +10,31 @@ const mediumNames = {
   other: 'Other',
 } as const
 
-/** Offers to add the files to a release that is already in Wanted. */
+/** Offers to add the files to a release that is already in Wanted or in the collection. */
 export function ImportWantedReleaseSection({
   disabled,
   wanted,
 }: Readonly<{ disabled: boolean; wanted: ImportWantedMatches }>) {
   if (wanted.matches.length === 0) return null
+  const hasOwned = wanted.matches.some(isOwned)
+  const place = [
+    wanted.matches.every(isOwned) ? '' : 'Wanted',
+    hasOwned ? 'the collection' : '',
+  ]
+    .filter(Boolean)
+    .join(' or ')
 
   return (
     <section
-      aria-label="Wanted release"
+      aria-label={hasOwned ? 'Existing release' : 'Wanted release'}
       className="release-form-section imports-release-section"
     >
       <div className="release-form-section-header">
         <div>
-          <h3>Already in Wanted</h3>
+          <h3>Already in {place}</h3>
           <p>
-            The Wanted release keeps its details and gets these files. Tracks it
-            does not have are added.
+            The release keeps its details and gets these files. Tracks it does
+            not have are added.
           </p>
         </div>
       </div>
@@ -61,7 +68,7 @@ export function ImportWantedReleaseSection({
           ))}
           <label className="import-track-target-option">
             <input
-              aria-label="Separate release, Leaves the Wanted release as it is"
+              aria-label="Separate release, Leaves the existing release as it is"
               checked={wanted.selectedId === null}
               name="import-wanted-release"
               type="radio"
@@ -69,13 +76,18 @@ export function ImportWantedReleaseSection({
             />
             <span className="import-track-target-copy">
               <strong>Separate release</strong>
-              <small>Leaves the Wanted release as it is</small>
+              <small>Leaves the existing release as it is</small>
             </span>
           </label>
         </div>
       </fieldset>
     </section>
   )
+}
+
+/** Releases in the collection have no wanted copy. */
+function isOwned(match: ImportWantedMatch) {
+  return match.wantedMediums.length === 0
 }
 
 function matchLabel(match: ImportWantedMatch) {
@@ -98,6 +110,11 @@ function matchedFiles(match: ImportWantedMatch) {
 }
 
 function copyChange(match: ImportWantedMatch) {
+  if (isOwned(match)) {
+    return match.hasDigitalCopy
+      ? 'They fill its digital copy.'
+      : 'A digital copy is added.'
+  }
   if (match.wantedMediums.includes('digital')) {
     return 'The digital copy becomes Owned.'
   }

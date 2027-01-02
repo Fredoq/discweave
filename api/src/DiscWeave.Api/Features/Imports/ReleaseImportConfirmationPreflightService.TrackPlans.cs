@@ -1,7 +1,10 @@
+using DiscWeave.Domain.Catalog;
 using DiscWeave.Domain.Collection;
 using DiscWeave.Domain.Imports;
 using DiscWeave.Domain.SharedKernel.Ids;
+using DiscWeave.Domain.SharedKernel.Optional;
 using DiscWeave.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
 
 namespace DiscWeave.Api.Features.Imports;
 
@@ -30,7 +33,43 @@ public static partial class ReleaseImportConfirmationPreflightService
             trackPlans.Add(includedPlan.Plan);
         }
 
+        IReadOnlyList<ReleaseTrack> otherRows = await OtherRowsWithoutFileAsync(
+            context, collectionId, target, includedTracks, cancellationToken);
+        foreach (ReleaseTrack _ in otherRows.Where(row => target.LinkedFiles?.Find(row.TrackId) is not null))
+        {
+            counters.CountPlan(ActionSkip, ActionCreate);
+        }
+
         return new TrackPlanBuildResult(trackPlans, counters);
+    }
+
+    /// <summary>Rows of an existing release that this import does not touch and that have no file yet.</summary>
+    private static async Task<IReadOnlyList<ReleaseTrack>> OtherRowsWithoutFileAsync(
+        DiscWeaveDbContext context,
+        CollectionId collectionId,
+        PreflightTarget target,
+        IReadOnlyList<ReleaseImportDraftTrack> includedTracks,
+        CancellationToken cancellationToken)
+    {
+        if (target.WantedRelease is not { } wantedRelease)
+        {
+            return [];
+        }
+
+        ReleaseTrackId[] linkedRowIds = target.DigitalOwnedItem is { } digitalOwnedItem
+            ? await context.DigitalTrackFileLinks.AsNoTracking()
+                .Where(link => link.CollectionId == collectionId && link.DigitalOwnedItemId == digitalOwnedItem.Id)
+                .Select(link => link.ReleaseTrackId)
+                .ToArrayAsync(cancellationToken)
+            : [];
+        HashSet<ReleaseTrackId> coveredRowIds =
+        [
+            .. linkedRowIds,
+            .. includedTracks
+                .Select(track => wantedRelease.RowsByDraftTrackId.GetValueOrDefault(track.Id)?.Id)
+                .OfType<ReleaseTrackId>()
+        ];
+        return [.. wantedRelease.Release.Tracklist.Where(row => !coveredRowIds.Contains(row.Id))];
     }
 
     private static ReleaseImportConfirmationTrackPlanResponse SkippedTrackPlan(ReleaseImportDraftTrack skippedTrack)
@@ -62,9 +101,18 @@ public static partial class ReleaseImportConfirmationPreflightService
             _ => throw new InvalidOperationException("Release import track mode is not supported")
         };
 
-        if (includedTrack.SourceKind == ReleaseImportSourceKind.ExternalMetadata)
+        if (includedTrack.LocalFile is not PresentOptionalValue<ReleaseImportLocalFileDescriptor> { Value: { } localFileDescriptor })
         {
-            string linkedFileAction = target.LinkedFiles?.Find(includedTrack.SelectedTrackId) is null ? ActionSkip : ActionCreate;
+            TrackId? catalogTrackId = includedTrack.SelectedTrackId ?? target.WantedRelease?.KeptRow(includedTrack)?.TrackId;
+            string linkedFileAction = target.LinkedFiles?.Find(catalogTrackId) is null
+                ? ActionSkip
+                : await FileLinkActionAsync(target, null, includedTrack, context, collectionId, cancellationToken);
+            if (linkedFileAction == ActionRelink)
+            {
+                // A row that already has a file keeps it.
+                linkedFileAction = ActionUnchanged;
+            }
+
             return new IncludedTrackPlan(
                 new ReleaseImportConfirmationTrackPlanResponse(
                     includedTrack.Id.Value,
@@ -79,7 +127,6 @@ public static partial class ReleaseImportConfirmationPreflightService
                 linkedFileAction);
         }
 
-        ReleaseImportLocalFileDescriptor localFileDescriptor = RequiredLocalFile(includedTrack);
         LocalAudioFile? localFile = await FindLocalAudioFileAsync(context, collectionId, localFileDescriptor, cancellationToken);
         string localFileAction = localFile is null ? ActionCreate : ActionUpdate;
         string fileLinkAction = await FileLinkActionAsync(

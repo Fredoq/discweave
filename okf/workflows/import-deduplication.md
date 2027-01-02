@@ -202,6 +202,26 @@ and omits Tracks, the stored nullable track version year is retained; a later
 response reports that explicit null state so the client does not invent a year
 for a kept row.
 
+### Tracks from the collection
+
+A folder may hold only some tracks of a release because the others are already
+in the collection with another release. A Discogs row without an imported file
+can therefore use a collection Track instead of being skipped. The review suggests
+Tracks by the same exact and possible rules as import rows and offers a search;
+it never chooses one by itself.
+
+Such a row is a draft track of a folder import that links the Track and has no
+local-file descriptor. It is the only kind of row the editor adds or removes:
+saving a draft keeps every scanned row. Rows without a file keep the title,
+length, and year of their Track, take their place from Discogs, and are left out
+of file matching, tag edits, and moving files to Trash. Applying a tracklist
+again replaces them.
+
+Confirmation links the file that the Track has on another release, the largest
+one when it has several, and creates no audio file; a Track without a file simply
+stays without one. A draft with such rows never extends a partial duplicate,
+because its borrowed Tracks say nothing about which release it is.
+
 ## External review provenance
 
 External metadata review keeps provider-neutral release and track references in
@@ -290,18 +310,28 @@ Show archived; the next Add release starts a new one. An import of a
 single original release is archived the same way when it is decided. Folder
 imports stay in the list because their folder can be scanned again.
 
-When files are imported later, the editor offers the Wanted release they belong
-to. A release is offered when it has the same Discogs release, or the same title
-together with a shared main artist or at least half of the files matching its
-tracks. The offer is preselected when a digital copy is wanted; the collector
-can always choose a separate release. Each file goes to one tracklist row, found
-by its linked Track, then by title, then by the same number and nearly the same
-length. A matched row keeps its Track, title, and credits, unless the collector
-linked the file to another Track; then only the row's Track changes. A file
-without a row adds one, and a release-only row receives the new Track. The Wanted
+When files are imported later, the editor offers the existing release they belong
+to: the same Discogs release, or the same title together with a shared main
+artist or at least half of the files matching its tracks. A release in Wanted is
+always eligible. A release in the collection is eligible only while it has room
+for the files: it has at most one digital copy, that copy is not sold, at least
+one file matches a row, and no matched row has a file already. Only the
+best offer, the first in the list, can be preselected: when a digital copy is
+wanted, and for a release in the collection when it is the same Discogs release, or when it has a digital copy and the draft
+has no Discogs release yet. The collector can always choose
+another offer or a separate release. Confirmation waits while the offers are
+refreshed after an edit.
+
+Each file goes to one tracklist row, found by its linked Track, then by title,
+then by the same number and nearly the same length. A matched row keeps its
+Track, title, and credits, unless the collector linked the file to another Track;
+then only the row's Track changes. A file
+without a row adds one, and a release-only row receives the new Track. The
 release keeps its details; only a missing cover and missing external sources come
-from the import, and never those of a different edition. Confirmation changes the wanted digital copy to Owned, or adds an
-Owned digital copy and leaves a wanted physical copy as it is.
+from the import, and never those of a different edition. Confirmation changes the
+wanted digital copy to Owned, fills an Owned one, or adds an Owned digital copy
+and leaves a physical copy as it is. Rows that still have no file then take the
+file their Track has on another release.
 
 Accepted parser-generated BestEffort relation suggestions preserve their
 reviewed source and target endpoints. Confirmation and preflight use the same

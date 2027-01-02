@@ -152,7 +152,6 @@ public sealed partial class ReleaseImportConfirmationService
             {
                 await AddReleaseFileLinksAsync(
                     context,
-                    collectionId,
                     existingRelease,
                     tracks,
                     resolvedTrackIdsByDraftTrackId,
@@ -191,7 +190,6 @@ public sealed partial class ReleaseImportConfirmationService
             {
                 await AddReleaseFileLinksAsync(
                     context,
-                    collectionId,
                     partialDuplicateRelease,
                     tracks,
                     resolvedTrackIdsByDraftTrackId,
@@ -251,28 +249,13 @@ public sealed partial class ReleaseImportConfirmationService
             {
                 throw new InvalidOperationException("Source kind mismatch between release import draft and track");
             }
-
-            if (track.SourceKind == ReleaseImportSourceKind.LocalFiles)
-            {
-                _ = RequiredLocalFile(track);
-            }
         }
     }
 
     private static string TrackOrderKey(ReleaseImportDraftTrack track)
     {
-        return track.SourceKind == ReleaseImportSourceKind.LocalFiles
-            ? RequiredLocalFile(track).RelativePath
+        return track.LocalFile is PresentOptionalValue<ReleaseImportLocalFileDescriptor> localFile
+            ? localFile.Value.RelativePath
             : track.Title;
     }
-
-    private static ReleaseImportLocalFileDescriptor RequiredLocalFile(ReleaseImportDraftTrack track)
-    {
-        return track.LocalFile is PresentOptionalValue<ReleaseImportLocalFileDescriptor> localFile
-            ? localFile.Value
-            : throw new DomainException(
-                "release_import.local_file_required",
-                "Local file import track is missing its local file descriptor");
-    }
-
 }

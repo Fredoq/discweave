@@ -3,7 +3,6 @@ using DiscWeave.Application.Security;
 using DiscWeave.Domain.Imports;
 using DiscWeave.Domain.SharedKernel.Errors;
 using DiscWeave.Infrastructure.Persistence;
-using Microsoft.EntityFrameworkCore;
 
 namespace DiscWeave.Api.Features.Imports;
 
@@ -28,9 +27,8 @@ public static partial class ReleaseImportsEndpointRouteBuilderExtensions
         try
         {
             await ApplyDraftUpdateAsync(request, draft, context, cancellationToken);
-            ReleaseImportDraftTrack[] tracks = await context.ReleaseImportDraftTracks
-                .Where(track => track.CollectionId == draft.CollectionId && track.DraftId == draft.Id)
-                .ToArrayAsync(cancellationToken);
+            ReleaseImportDraftTrack[] tracks = await context.LoadEditedTracksAsync(
+                draft.CollectionId, draft.Id, cancellationToken);
             return Results.Ok(await WantedReleaseImport.FindMatchesAsync(
                 context,
                 draft.CollectionId,

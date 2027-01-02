@@ -26,6 +26,8 @@ whether there are physical or digital gaps.
   Owned item, local audio file, or digital track-file link.
 - Local files are a digital copy: linking imported files to a release changes its
   Wanted digital item to Owned.
+- One audio file can serve several releases: a digital copy links the file its
+  Track already has on another release, and no file is copied.
 
 ## Contextual Copies
 

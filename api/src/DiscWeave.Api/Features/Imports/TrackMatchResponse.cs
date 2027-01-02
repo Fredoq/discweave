@@ -5,7 +5,7 @@ namespace DiscWeave.Api.Features.Imports;
 /// Match is "exact" or "possible" for automatic matches, "linked" for a selected track
 /// that no longer matches the row, and "search" for manual search results. Reason is
 /// "titleAndArtists", "sharedArtist", "titleVariant", "noTitle", or "remixerCredit" for
-/// automatic matches.
+/// automatic matches. HasFile tells whether a digital copy in the collection has a file for it.
 /// </summary>
 public sealed record TrackMatchResponse(
     Guid Id,
@@ -18,6 +18,7 @@ public sealed record TrackMatchResponse(
     IReadOnlyList<string> Artists,
     int? VersionYear,
     int? DurationSeconds,
-    TrackMatchReleaseResponse? Release);
+    TrackMatchReleaseResponse? Release,
+    bool HasFile);
 
 public sealed record TrackMatchReleaseResponse(Guid Id, string Title, int Position, string? Disc, string? Side);

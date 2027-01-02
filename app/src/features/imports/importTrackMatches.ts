@@ -45,6 +45,12 @@ export function trackMatchRelease(match: TrackMatch) {
   return `On ${title}, ${location.join(', ')}`
 }
 
+export function trackMatchFile(match: TrackMatch) {
+  return match.hasFile
+    ? 'Its file will be linked to this release'
+    : 'No file in the collection'
+}
+
 export function trackMatchReason(
   match: TrackMatch,
   track: Pick<ReleaseImportDraftTrack, 'durationSeconds'>,
