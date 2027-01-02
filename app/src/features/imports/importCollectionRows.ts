@@ -54,50 +54,71 @@ export function withLinkedTrackDetails(
 }
 
 /**
- * Sorts a tracklist that got collection tracks. Rows placed by Discogs keep their
- * positions, and a file that Discogs does not list moves past the end of its disc
- * when its position is taken.
+ * Sorts a tracklist that got collection tracks the way a release is sorted. Rows
+ * placed by Discogs keep their positions, and a file that Discogs does not list
+ * moves past the end of its disc and side when its position is taken.
  */
 export function orderedWithCollectionRows(
   tracks: ReleaseImportDraft['tracks'],
   placedIds: ReadonlySet<string>,
 ): ReleaseImportDraft['tracks'] {
-  const discOf = (track: ReleaseImportDraftTrack) => track.disc?.trim() ?? ''
   const included = tracks.filter((track) => !track.isSkipped)
   const taken = new Set(
-    included
-      .filter((track) => placedIds.has(track.id))
-      .map((track) => `${discOf(track)}\u0000${track.position}`),
+    included.filter((track) => placedIds.has(track.id)).map(positionKey),
   )
   const lastPositions = new Map<string, number>()
   for (const track of included) {
-    const disc = discOf(track)
+    const section = sectionKey(track)
     lastPositions.set(
-      disc,
-      Math.max(lastPositions.get(disc) ?? 0, track.position ?? 0),
+      section,
+      Math.max(lastPositions.get(section) ?? 0, track.position ?? 0),
     )
   }
 
-  const discOrder = [...new Set(tracks.map(discOf))].sort((left, right) =>
-    left.localeCompare(right, undefined, { numeric: true }),
-  )
   return tracks
     .map((track) => {
-      const disc = discOf(track)
-      const key = `${disc}\u0000${track.position}`
       if (track.isSkipped || placedIds.has(track.id)) return track
+      const key = positionKey(track)
       if (track.position && !taken.has(key)) {
         taken.add(key)
         return track
       }
-      const position = (lastPositions.get(disc) ?? 0) + 1
-      lastPositions.set(disc, position)
+      const section = sectionKey(track)
+      const position = (lastPositions.get(section) ?? 0) + 1
+      lastPositions.set(section, position)
       return { ...track, position }
     })
     .sort(
       (left, right) =>
         Number(left.isSkipped) - Number(right.isSkipped) ||
-        discOrder.indexOf(discOf(left)) - discOrder.indexOf(discOf(right)) ||
+        compareMarkers(left.disc, right.disc) ||
+        compareMarkers(left.side, right.side) ||
         (left.position ?? 0) - (right.position ?? 0),
     )
+}
+
+/** Numbers are unique within one side of one disc. */
+function sectionKey(track: ReleaseImportDraftTrack) {
+  return [track.disc, track.side]
+    .map((marker) => marker?.trim().toLowerCase() ?? '')
+    .join('\u0000')
+}
+
+function positionKey(track: ReleaseImportDraftTrack) {
+  return `${sectionKey(track)}\u0000${track.position}`
+}
+
+/** A release lists rows without a disc or side last. */
+function compareMarkers(
+  left: string | null | undefined,
+  right: string | null | undefined,
+) {
+  const [first, second] = [left?.trim() ?? '', right?.trim() ?? '']
+  return (
+    Number(!first) - Number(!second) ||
+    first.localeCompare(second, undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    })
+  )
 }

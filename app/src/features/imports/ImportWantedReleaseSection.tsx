@@ -16,17 +16,17 @@ export function ImportWantedReleaseSection({
   wanted,
 }: Readonly<{ disabled: boolean; wanted: ImportWantedMatches }>) {
   if (wanted.matches.length === 0) return null
-  const ownedCount = wanted.matches.filter(isOwned).length
-  const place =
-    ownedCount === 0
-      ? 'Wanted'
-      : ownedCount === wanted.matches.length
-        ? 'the collection'
-        : 'Wanted or the collection'
+  const hasOwned = wanted.matches.some(isOwned)
+  const place = [
+    wanted.matches.every(isOwned) ? '' : 'Wanted',
+    hasOwned ? 'the collection' : '',
+  ]
+    .filter(Boolean)
+    .join(' or ')
 
   return (
     <section
-      aria-label={ownedCount === 0 ? 'Wanted release' : 'Existing release'}
+      aria-label={hasOwned ? 'Existing release' : 'Wanted release'}
       className="release-form-section imports-release-section"
     >
       <div className="release-form-section-header">

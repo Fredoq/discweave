@@ -14,6 +14,7 @@ import {
   localTrack,
   trackMappingFixture,
 } from './importDiscogsApply.testFixtures'
+import { orderedWithCollectionRows } from './importCollectionRows'
 import { localDraftLookupTracks } from './importHelpers'
 import { importEditableFiles } from './importLocalEdits'
 
@@ -127,6 +128,25 @@ describe('Discogs rows that use collection tracks', () => {
       result.tracks.map(({ id, position }) => [id, position]).at(-1),
     ).toEqual(['file-2', 4])
     expect(new Set(result.tracks.map(({ position }) => position)).size).toBe(4)
+  })
+
+  it('numbers each side separately', () => {
+    const row = (id: string, side: string, position: number) => ({
+      ...localTrack(id, id, `${id}.m4a`, position),
+      side,
+    })
+    const ordered = orderedWithCollectionRows(
+      [row('kept-b1', 'B', 1), row('kept-a1', 'A', 1), row('a1', 'A', 1)],
+      new Set(['a1']),
+    )
+
+    expect(
+      ordered.map(({ id, side, position }) => [id, side, position]),
+    ).toEqual([
+      ['a1', 'A', 1],
+      ['kept-a1', 'A', 2],
+      ['kept-b1', 'B', 1],
+    ])
   })
 
   it('offers only rows with a file for matching and for file edits', () => {
