@@ -10,11 +10,12 @@ namespace DiscWeave.Api.Features.ExternalMetadata;
 /// </summary>
 internal sealed partial class ReleaseRemixerPlacement
 {
-    private readonly List<ExternalMetadataReleaseCredit> _releaseCredits = [];
+    private readonly List<ExternalMetadataReleaseCredit> _releaseCredits;
     private readonly ILookup<int, ExternalMetadataReleaseCredit> _trackCredits;
 
     public ReleaseRemixerPlacement(ExternalMetadataReleaseDetail detail)
     {
+        var releaseCredits = new List<ExternalMetadataReleaseCredit>();
         var trackCredits = new List<(int Index, ExternalMetadataReleaseCredit Credit)>();
         foreach (ExternalMetadataReleaseCredit credit in detail.Credits
             .Where(credit => IsReleaseLevel(credit) && IsRemixer(credit)))
@@ -25,7 +26,7 @@ internal sealed partial class ReleaseRemixerPlacement
             tracks = tracks.Length > 0 ? tracks : TracksNaming(credit, detail.Tracklist);
             if (tracks.Length == 0)
             {
-                _releaseCredits.Add(remixer);
+                releaseCredits.Add(remixer);
             }
 
             trackCredits.AddRange(tracks
@@ -33,7 +34,11 @@ internal sealed partial class ReleaseRemixerPlacement
                 .Select(index => (index, remixer)));
         }
 
-        _trackCredits = trackCredits.ToLookup(item => item.Index, item => item.Credit);
+        // "Remix" and "Remix [Additional]" by one artist are one remixer credit.
+        _releaseCredits = [.. releaseCredits.DistinctBy(ArtistKey)];
+        _trackCredits = trackCredits
+            .DistinctBy(item => (item.Index, ArtistKey(item.Credit)))
+            .ToLookup(item => item.Index, item => item.Credit);
     }
 
     /// <summary>Remixers that no track could be found for.</summary>
@@ -51,6 +56,11 @@ internal sealed partial class ReleaseRemixerPlacement
                 string.Equals(credit.TrackPosition, track.Position, StringComparison.OrdinalIgnoreCase)) &&
             (string.IsNullOrWhiteSpace(credit.TrackTitle) ||
                 string.Equals(credit.TrackTitle, track.Title, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static string ArtistKey(ExternalMetadataReleaseCredit credit)
+    {
+        return credit.Source is { } source ? $"id:{source.ExternalId}" : $"name:{credit.Name.ToUpperInvariant()}";
     }
 
     private static bool IsReleaseLevel(ExternalMetadataReleaseCredit credit)

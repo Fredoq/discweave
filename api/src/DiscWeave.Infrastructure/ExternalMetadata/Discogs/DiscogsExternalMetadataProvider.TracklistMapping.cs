@@ -65,6 +65,22 @@ public sealed partial class DiscogsExternalMetadataProvider
             .DistinctBy(artist => (artist.Id, artist.Name, artist.Role));
     }
 
+    /// <summary>
+    /// A group with its own position is one track, so in a list such as "A1 to A3, B" the
+    /// positions of its parts become the position of the group.
+    /// </summary>
+    private static string? WithGroupPositions(string? positions, IReadOnlyList<DiscogsTrackResponse> tracklist)
+    {
+        ILookup<string, string> groups = TracklistRows(tracklist)
+            .SelectMany(row => (row.SubTracks ?? []).Select(part => (Part: part.Position?.Trim(), Group: row.Position?.Trim())))
+            .Where(item => !string.IsNullOrEmpty(item.Part) && !string.IsNullOrEmpty(item.Group))
+            .ToLookup(item => item.Part!, item => item.Group!, StringComparer.OrdinalIgnoreCase);
+
+        return positions is null
+            ? null
+            : ListedPositionRegex().Replace(positions, match => groups[match.Value].FirstOrDefault() ?? match.Value);
+    }
+
     private static ExternalMetadataReleaseTrack MapReleaseTrack(DiscogsTrackResponse track, string? disc, string? side)
     {
         return new ExternalMetadataReleaseTrack(
@@ -125,6 +141,9 @@ public sealed partial class DiscogsExternalMetadataProvider
         Match match = TrackPositionSideRegex().Match(position.Trim());
         return match.Success ? match.Groups["side"].Value.ToUpperInvariant() : null;
     }
+
+    [GeneratedRegex("[^\\s,]+", RegexOptions.CultureInvariant)]
+    private static partial Regex ListedPositionRegex();
 
     [GeneratedRegex("^side\\s+(?<side>[A-Za-z0-9]+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex SideHeadingRegex();

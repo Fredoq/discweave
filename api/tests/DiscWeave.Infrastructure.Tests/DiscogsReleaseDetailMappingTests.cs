@@ -115,6 +115,36 @@ public sealed class DiscogsReleaseDetailMappingTests
         Assert.All(result.Value.LabelDetails, label => Assert.Null(label.CatalogNumber));
     }
 
+    [Fact(DisplayName = "Release credits on a part of a positioned group list the group")]
+    public async Task Release_credits_on_a_part_of_a_positioned_group_list_the_group()
+    {
+        DiscogsExternalMetadataProvider provider = CreateProvider(JsonHandler(
+            // lang=json
+            """
+            {
+              "id": 1,
+              "title": "Medley",
+              "artists": [ { "name": "Sophie" } ],
+              "extraartists": [ { "name": "Shed", "role": "Remix", "tracks": "A1 to A2, B" } ],
+              "tracklist": [
+                {
+                  "type_": "index", "position": "A", "title": "Medley",
+                  "sub_tracks": [
+                    { "type_": "track", "position": "A1", "title": "One" },
+                    { "type_": "track", "position": "A2", "title": "Two" }
+                  ]
+                },
+                { "type_": "track", "position": "B", "title": "Other" }
+              ]
+            }
+            """));
+
+        ExternalMetadataResult<ExternalMetadataReleaseDetail> result =
+            await provider.GetReleaseAsync(new ExternalMetadataLookupQuery("1"), CancellationToken.None);
+
+        Assert.Equal("A to A, B", Assert.Single(result.Value.Credits).Tracks);
+    }
+
     private static DiscogsExternalMetadataProvider CreateProvider(RecordingHttpMessageHandler handler)
     {
         HttpClient httpClient = new(handler)

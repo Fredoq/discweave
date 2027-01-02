@@ -49,14 +49,17 @@ public static partial class ExternalMetadataReleaseEndpointRouteBuilderExtension
     internal static ExternalMetadataReleaseDraftResponse ToDraftResponse(ExternalMetadataReleaseDetail detail)
     {
         var remixers = new ReleaseRemixerPlacement(detail);
+        IReadOnlyList<ExternalMetadataArtistReference> mainArtists = DraftArtistReferences(detail);
+        // Without a main artist, the tracks would inherit the remixer as theirs.
+        IReadOnlyList<ExternalMetadataReleaseCredit> releaseRemixers = mainArtists.Count > 0 ? remixers.ForRelease : [];
         return new ExternalMetadataReleaseDraftResponse(
             detail.Title,
             detail.Type,
             detail.Genres,
             detail.Year ?? detail.ReleaseDate?.Year,
             detail.ReleaseDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            [.. DraftArtistReferences(detail).Select(artist => ToDraftArtistCredit(artist, "mainArtist")),
-                .. remixers.ForRelease.Select(ToDraftArtistCredit)],
+            [.. mainArtists.Select(artist => ToDraftArtistCredit(artist, "mainArtist")),
+                .. releaseRemixers.Select(ToDraftArtistCredit)],
             DraftLabels(detail),
             [.. detail.Tracklist.Select((track, index) => ToDraftTrackResponse(detail, track, index, remixers))],
             [.. detail.RelatedSources

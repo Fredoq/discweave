@@ -110,6 +110,25 @@ describe('import draft ratings', () => {
     expect(loadDraftRatings(draft.id).tracks.t1).toEqual({})
   })
 
+  it('keeps both ratings when the second click comes before a render', () => {
+    render(<Ratings />)
+    const bar = (group: string, value: string) =>
+      within(screen.getAllByRole('group', { name: group })[0]).getByRole(
+        'button',
+        { name: value },
+      )
+
+    act(() => {
+      bar('Release Overall rating', '4').click()
+      bar('Nespole Overall rating', '3').click()
+    })
+
+    expect(loadDraftRatings(draft.id)).toEqual({
+      release: { overall: { value: 4, standout: false } },
+      tracks: { t1: { overall: { value: 3, standout: false } } },
+    })
+  })
+
   it('starts a linked row from the existing track rating', async () => {
     const user = userEvent.setup()
     catalogApi.loadTargetRatings.mockResolvedValue([

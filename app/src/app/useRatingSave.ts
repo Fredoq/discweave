@@ -70,7 +70,8 @@ export function useRatingSave({
   async function saveRating(edit: RatingEdit) {
     const key = ratingEditKey(edit)
     let entry = saves.current.get(key)
-    if (!entry || entry.pending === 0) {
+    // An entry outlives its save: the rendered catalog can lag behind it.
+    if (!entry) {
       entry = {
         latest: edit,
         confirmed: currentRating(catalog, edit),
@@ -102,11 +103,11 @@ export function useRatingSave({
         return
       }
       const isLatest = save.latest === edit
-      if (isLatest) save.latest = save.confirmed
+      // A newer choice is on its way, so this failure no longer matters.
+      if (!isLatest) return
+      save.latest = save.confirmed
       startTransition(() => {
-        if (isLatest) {
-          setCatalog((state) => applyRatingEdit(state, save.confirmed))
-        }
+        setCatalog((state) => applyRatingEdit(state, save.confirmed))
         setCatalogError(catalogErrorMessage(error))
       })
       return
@@ -159,9 +160,18 @@ export function useRatingSave({
       newer && newer.requestedAt > startedAt
         ? { ...loaded, ratingAverages: newer.items }
         : loaded
-    return [...saves.current.values()]
-      .filter((save) => save.pending > 0 || save.settledAt > startedAt)
-      .reduce((state, save) => applyRatingEdit(state, save.latest), snapshot)
+    let merged = snapshot
+    for (const [key, save] of saves.current) {
+      if (save.pending > 0 || save.settledAt > startedAt) {
+        merged = applyRatingEdit(merged, save.latest)
+      } else {
+        saves.current.set(key, {
+          ...save,
+          confirmed: currentRating(loaded, save.latest),
+        })
+      }
+    }
+    return merged
   }
 
   return { saveRating, loadWithRatings }
