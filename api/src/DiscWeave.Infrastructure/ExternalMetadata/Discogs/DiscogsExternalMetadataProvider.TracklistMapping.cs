@@ -72,9 +72,9 @@ public sealed partial class DiscogsExternalMetadataProvider
     private static string? WithGroupPositions(string? positions, IReadOnlyList<DiscogsTrackResponse> tracklist)
     {
         ILookup<string, string> groups = TracklistRows(tracklist)
-            .SelectMany(row => (row.SubTracks ?? []).Select(part => (Part: part.Position?.Trim(), Group: row.Position?.Trim())))
-            .Where(item => !string.IsNullOrEmpty(item.Part) && !string.IsNullOrEmpty(item.Group))
-            .ToLookup(item => item.Part!, item => item.Group!, StringComparer.OrdinalIgnoreCase);
+            .SelectMany(row => (row.SubTracks ?? []).Select(part => (Part: EmptyToNull(part.Position) ?? "", Group: EmptyToNull(row.Position) ?? "")))
+            .Where(item => item.Part.Length > 0 && item.Group.Length > 0)
+            .ToLookup(item => item.Part, item => item.Group, StringComparer.OrdinalIgnoreCase);
 
         return positions is null
             ? null
